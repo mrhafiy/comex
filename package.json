@@ -1,0 +1,19 @@
+{
+  "name": "comex",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "solid-js": "^1.9.3",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "vite-plugin-solid": "^2.11.0"
+  }
+}

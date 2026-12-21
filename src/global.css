@@ -1,0 +1,116 @@
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: linear-gradient(180deg, #f6efe2 0%, #fcfaf6 45%, #f4ede1 100%);
+  color: #1c1917;
+  min-height: 100vh;
+}
+.shell { max-width: 460px; margin: 0 auto; padding: 18px 16px 124px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.brand { display: flex; align-items: center; gap: 11px; }
+.crest {
+  width: 42px; height: 42px; border-radius: 14px;
+  background: linear-gradient(145deg, #065f46 0%, #022c22 100%);
+  border: 1.5px solid #d97706;
+  box-shadow: 0 6px 16px rgba(6, 78, 59, 0.22);
+  display: grid; place-items: center; font-weight: 900; color: #fde68a; font-size: 1rem;
+}
+.brand-name { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 1.18rem; color: #064e3b; letter-spacing: 0.2px; }
+.brand-tag { font-size: 0.72rem; color: #78716c; font-weight: 500; }
+.auth-btn {
+  font-size: 0.74rem; padding: 7px 14px; border-radius: 999px;
+  background: #064e3b; color: #fef3c7; border: 1px solid #d97706;
+  font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(6, 78, 59, 0.18);
+}
+.user-pill {
+  font-size: 0.74rem; padding: 6px 12px; border-radius: 999px;
+  background: #ecfdf5; color: #065f46;
+  border: 1px solid #a7f3d0; font-weight: 700;
+}
+.vault-hero {
+  background: linear-gradient(155deg, #064e3b 0%, #022c22 100%);
+  border: 1.5px solid #d97706;
+  border-radius: 26px; padding: 12px 20px 20px; margin-bottom: 16px;
+  color: #fffbeb;
+  box-shadow: 0 18px 36px rgba(6, 78, 59, 0.22);
+}
+.price-eyebrow { font-size: 0.68rem; color: #fde68a; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; }
+.price-main {
+  font-family: Georgia, serif;
+  font-size: 2.15rem; font-weight: 700; color: #fef08a;
+  margin: 2px 0;
+}
+.price-sub { font-size: 0.78rem; color: #d1fae5; }
+.metrics {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  margin-top: 15px; padding-top: 14px; border-top: 1px solid rgba(253, 230, 138, 0.2);
+}
+.metric-box { background: rgba(0, 0, 0, 0.25); padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(253, 230, 138, 0.14); }
+.metric-box span { font-size: 0.66rem; color: #a7f3d0; text-transform: uppercase; letter-spacing: 0.05em; display: block; }
+.metric-box strong { font-size: 0.94rem; color: #ffffff; font-weight: 700; }
+.panel {
+  background: #ffffff;
+  border: 1px solid #e7dec8;
+  border-radius: 24px; padding: 20px; margin-bottom: 16px;
+  box-shadow: 0 10px 28px rgba(120, 90, 40, 0.07);
+}
+.panel-head { font-family: Georgia, serif; font-size: 1.06rem; font-weight: 700; color: #064e3b; margin-bottom: 14px; }
+.seg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+.seg-btn {
+  background: #faf7f0; border: 1px solid #e7dec8;
+  color: #44403c; padding: 10px 4px; border-radius: 14px; font-size: 0.8rem; font-weight: 600;
+  cursor: pointer; text-align: center; transition: all 0.15s ease;
+}
+.seg-btn.active {
+  border-color: #b45309; color: #78350f;
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  box-shadow: 0 4px 12px rgba(180, 83, 9, 0.14);
+}
+label { display: block; font-size: 0.74rem; color: #57534e; font-weight: 600; margin-bottom: 6px; }
+input {
+  width: 100%; padding: 13px 15px; border-radius: 14px;
+  border: 1px solid #d6cbb5; background: #fcfaf5;
+  color: #1c1917; font-size: 0.92rem; margin-bottom: 14px; outline: none;
+}
+input:focus { border-color: #065f46; box-shadow: 0 0 0 3px rgba(6, 95, 70, 0.1); }
+.quote-strip {
+  background: #faf6ed; border: 1px dashed #d6cbb5;
+  border-radius: 14px; padding: 12px 15px; margin-bottom: 16px;
+  display: flex; justify-content: space-between; font-size: 0.84rem; color: #44403c;
+}
+.cta-gold {
+  width: 100%; padding: 15px; border-radius: 16px; border: 1px solid #92400e;
+  background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
+  color: #ffffff; font-weight: 800; font-size: 0.95rem; letter-spacing: 0.2px;
+  cursor: pointer; box-shadow: 0 8px 20px rgba(180, 83, 9, 0.25);
+}
+.list-card {
+  background: #faf7f0; border: 1px solid #e7dec8;
+  border-radius: 16px; padding: 14px; margin-bottom: 10px;
+}
+.tag-verified {
+  font-size: 0.66rem; padding: 3px 9px; border-radius: 999px;
+  background: #d1fae5; color: #065f46; font-weight: 700; letter-spacing: 0.03em;
+}
+.act-btn {
+  background: #064e3b; color: #fef3c7;
+  border: none; padding: 7px 12px;
+  border-radius: 10px; font-size: 0.72rem; font-weight: 600; cursor: pointer;
+}
+/* Floating Glass Boutique Dock */
+.dock-wrap { position: fixed; bottom: 14px; left: 16px; right: 16px; display: flex; justify-content: center; z-index: 50; }
+.dock {
+  width: 100%; max-width: 428px;
+  background: rgba(255, 253, 249, 0.94); backdrop-filter: blur(16px);
+  border: 1px solid #e7dec8; border-radius: 22px;
+  display: flex; justify-content: space-around; padding: 9px 8px;
+  box-shadow: 0 12px 32px rgba(60, 40, 10, 0.14);
+}
+.dock-tab {
+  flex: 1; background: none; border: none; color: #78716c;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 0.72rem; font-weight: 600; padding: 6px 0; border-radius: 14px; cursor: pointer;
+}
+.dock-tab.active {
+  color: #064e3b; background: #fef3c7; font-weight: 800;
+}

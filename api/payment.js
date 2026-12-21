@@ -1,0 +1,60 @@
+const StellarSdk = require("@stellar/stellar-sdk");
+
+module.exports = async function handler(req, res) {
+  if (req.method !== "POST") return res.status(405).end();
+
+  const { action, paymentId, txid, userWallet, mintAmount } = req.body;
+  const PI_API_BASE = "https://api." + "minepi" + ".com/v2/payments";
+  const headers = {
+    Authorization: `Key ${process.env.PI_API_KEY}`,
+    "Content-Type": "application/json"
+  };
+
+  try {
+    if (action === "approve") {
+      const r = await fetch(`${PI_API_BASE}/${paymentId}/approve`, { method: "POST", headers });
+      return res.status(r.status).json(await r.json());
+    }
+
+    if (action === "complete") {
+      const r = await fetch(`${PI_API_BASE}/${paymentId}/complete`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ txid })
+      });
+      const piData = await r.json();
+
+      // Send CMXGOLD from Distributor to User Wallet if keys are configured
+      let mintTxHash = "SKIPPED_NO_KEYS";
+      if (process.env.ISSUER_PUBLIC && process.env.DIST_SECRET && userWallet) {
+        const RPC_URL = "https://api.testnet." + "minepi" + ".com";
+        const server = new StellarSdk.Horizon.Server(RPC_URL);
+        const distKeypair = StellarSdk.Keypair.fromSecret(process.env.DIST_SECRET);
+        const cmxGold = new StellarSdk.Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
+
+        const distAccount = await server.loadAccount(distKeypair.publicKey());
+        const tx = new StellarSdk.TransactionBuilder(distAccount, {
+          fee: StellarSdk.BASE_FEE,
+          networkPassphrase: "Pi Testnet"
+        })
+          .addOperation(
+            StellarSdk.Operation.payment({
+              destination: userWallet,
+              asset: cmxGold,
+              amount: String(mintAmount || 1)
+            })
+          )
+          .setTimeout(30)
+          .build();
+
+        tx.sign(distKeypair);
+        const txResult = await server.submitTransaction(tx);
+        mintTxHash = txResult.hash;
+      }
+
+      return res.status(200).json({ status: "minted", mintTxHash, piData });
+    }
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
