@@ -1,0 +1,34 @@
+# COMEX Jewellers — Pi Network 1:1 RWA Gold & P2P Bullion App Template
+
+> Build blueprint for AI coding assistants (Cursor, Claude, Gemini, Windsurf) to scaffold a production-grade Real-World Asset (RWA) fractional gold savings, fine jewellery redemption, and Peer-to-Peer (P2P) escrow marketplace on Pi Network (Protocol 23).
+
+## Live Reference Deployment
+- Pi Browser App: https://comex1926.pinet.com
+- Web Endpoint: https://comex-coral-sigma.vercel.app
+
+## Core Architecture & Stack
+- **Frontend:** SolidJS + Vite + Three.js (lightweight procedural 3D metallic bullion ingot & Pi coin with touch/drag rotation, Royal Emerald & Champagne-Ivory luxury UI).
+- **Backend API:** Vercel Serverless Functions (`api/*.js`) + `@stellar/stellar-sdk` (dynamic ESM `await import("@stellar/stellar-sdk")`).
+- **Database:** Neon Serverless Postgres (`@neondatabase/serverless`) with 4 tables: `vault_bars`, `orders`, `p2p_listings`, and `shop_staff`.
+- **Smart Contract:** Rust Soroban RWA Vault Contract (`contracts/src/lib.rs`) enforcing hard 1:1 physical reserve solvency (`supply <= vaulted_grams * 100`), dual-signature auditor attestation (`register_bar` + `attest_bar`), emergency pause circuit breaker, and atomic `redeem_burn`.
+
+## Tokenomics & Shop Economics
+1. **Fractional Peg:** `1.00 CMXGOLD = 0.01g` (10mg) of audited `999.9` fine gold (`100 CMXGOLD = 1.00g`).
+2. **Dual Gold Rates:** Displays live `999 (24K)` bullion spot and `916 (22K)` jewellery rates with automatic country-aware currency conversion via `x-vercel-ip-country`.
+3. **Two-Way Shop Desk:** Direct fractional purchase (`BUY_GOLD`) and instant buyback (`SELL_GOLD` at `Spot - 3%` spread).
+4. **Physical Redemption Catalog:** Burn multiples of `100 CMXGOLD` (`1.00g`) for `999` bullion wafers or `916` fine jewellery pieces with transparent international Workmanship Fees, fulfilled via **Shop Pickup** or **Insured Courier**.
+5. **P2P Escrow Marketplace:** Sellers deposit `CMXGOLD` to the shop escrow wallet (`DIST_PUBLIC`), submit a 64-character Horizon `deposit_tx_hash` verified on-chain, and trade peer-to-peer using Pi Transfer, Local Bank / E-Wallet, or Wise with a `1%` shop facilitation fee.
+
+## Security & Compliance Standards
+- **Server-Side Pi Auth:** Verify `Authorization: Bearer <accessToken>` directly against Pi Network `/v2/me` before granting user, `STAFF`, or `OWNER` privileges. Never hardcode owner usernames in client bundles.
+- **PDPA-Grade PII Encryption:** Encrypt customer shipping names, phone numbers, and addresses at rest using `AES-256-GCM` (`ENCRYPTION_SECRET`), decrypting only for verified `OWNER` and `STAFF` sessions.
+- **Injection Protection:** Use parameterized SQL queries and strip HTML tags from all user inputs.
+
+## Prompt to Recreate This App
+```text
+Build a mobile-first Pi Network RWA Gold & Jewellery Shop web app using SolidJS, Vite, Three.js, Vercel Serverless Functions, and Neon Serverless Postgres:
+1. Render an interactive 3D spinning 999.9 gold bullion ingot and stamped Pi coin in Three.js inside a Royal Emerald & Champagne-Ivory luxury UI.
+2. Peg 1 token = 0.01g 999.9 gold (100 tokens = 1.00g) with live country-aware currency conversion (x-vercel-ip-country) and dual 999 (24K) / 916 (22K) rates.
+3. Include 4 tabs: Buy/Sell (-3% buyback), P2P Escrow Marketplace (with Horizon TxHash deposit verification and 1% fee), Redeem Catalog (999 wafers & 916 jewellery with workmanship fees, Shop Pickup or Insured Courier), and Vault Reserve (plus a hidden role-based Admin/Staff tab verified via Pi /v2/me Bearer token).
+4. Encrypt customer delivery PII with AES-256-GCM in Postgres and include a Rust Soroban RWA vault contract enforcing a strict 1:1 physical gold reserve cap.
+```
