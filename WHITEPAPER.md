@@ -1,0 +1,47 @@
+# COMEX Jewellers — RWA Fractional Gold & Burn Protocol Manual
+
+## 1. Fractional Backing & Unit Economics
+- **Base Peg:** `1.00 CMXGOLD = 0.01 grams` (10 milligrams) of `999.9` (24K) investment-grade fine gold bullion.
+- **Decimal Precision:** Native Stellar / Pi Protocol 23 assets support **7 decimal places** (`1 stroop = 0.0000001 CMXGOLD = 0.000000001g`), allowing micro-savings from `0.10 CMXGOLD` (`0.001g` / 1mg) upward.
+- **Physical Conversion Ratio:**
+  - `100.00 CMXGOLD` = `1.00g` physical gold
+  - `100,000.00 CMXGOLD` = `1,000.00g` (1 kg) vaulted bullion bar
+
+---
+
+## 2. Fraction-Under-a-Fraction (Bar-by-Bar Solvency Architecture)
+To eliminate single-key inflation risk, physical reserves follow a two-tier locking model:
+1. **Immutable Bar Sub-Tokens (`BAR001`, `BAR002`, ...):**
+   - Each physical bullion bar entering the depository is registered with its refinery name, serial number, weight in grams, and a **SHA-256 hash** of its assay certificate.
+   - Its sub-token supply is minted once (`grams × 100`) and its issuer signing weight is permanently locked to **`0`**, making additional issuance for that bar mathematically impossible.
+2. **Hard On-Chain Solvency Invariant (`contracts/src/lib.rs`):**
+   - The Rust Soroban RWA Vault contract enforces:
+     `Total Circulating CMXGOLD <= Total Audited Vaulted Grams × 100`
+   - Any `mint()` call that would breach `100.00%` (`10,000 bps`) reserve backing automatically panics and reverts on-chain.
+   - Independent auditors sign `attest_bar(bar_code)` on-chain to verify physical custody.
+
+---
+
+## 3. Token Lifecycle: Mint, Trade, Buyback & Burn
+
+| Event | User Action | Physical Vault Effect | On-Chain Ledger Effect |
+| :--- | :--- | :--- | :--- |
+| **1. Vault Restock** | Owner logs new audited bar (`BAR003`, `500g`) | `500g` bar sealed in depository | Vault capacity increases by `+50,000 CMXGOLD` |
+| **2. Fractional Purchase** | Pioneer buys `10 CMXGOLD` (`0.10g`) | Allocated from existing vaulted reserve | `10 CMXGOLD` transferred to Pioneer's `G...` wallet |
+| **3. P2P Market Trade** | Seller lists `20 CMXGOLD` in P2P escrow | Gold remains untouched in vault | Buyer receives `99%` (`19.8 CMXGOLD`); `1%` (`0.2 CMXGOLD`) retained as shop facilitation fee |
+| **4. Shop Buyback (`-3%`)** | Pioneer sells `15 CMXGOLD` back to shop | Gold remains in vault for future buyers | Pioneer returns `15 CMXGOLD` to Distributor; receives `Spot - 3%` payout |
+| **5. Physical Redemption (`BURN`)** | Pioneer claims `100 CMXGOLD` (`1.00g` wafer or `916` jewellery) | `1.00g` physical gold handed over at shop counter or shipped via insured courier | **`redeem_burn()` permanently destroys `100 CMXGOLD`** and deducts `1.00g` from vaulted reserve |
+
+---
+
+## 4. Physical Redemption & Workmanship (*Upah*) Rules
+- **Minimum Redemption:** `100 CMXGOLD` (`1.00g`) or exact integer multiples thereof (`100`, `200`, `500`). Sub-gram physical redemptions are blocked on-chain.
+- **999 (24K) Bullion Wafers:** Redeemed weight-for-weight (`100 CMXGOLD = 1g` sealed wafer) plus a flat minting/assay fee.
+- **916 (22K) Fine Jewellery:** Customers may convert their `999` token weight into `916` wearable pieces (rings, charms, bracelets) plus the item's transparent **Workmanship Fee** (*upah*) and insured courier charge (if not collected at the shop counter).
+
+---
+
+## 5. Shariah & Governance Alignment (*Bay' al-Sarf* Principles)
+- **100% Physical Existence:** No unallocated paper gold or fractional-reserve lending—every `CMXGOLD` corresponds to specific serial-numbered bars in custody.
+- **Immediate Constructive Possession (*Qabd Hukmi*):** On-chain settlement assigns immediate ownership rights over allocated bullion weight upon payment completion.
+- **Emergency Circuit Breaker:** `set_paused(true)` halts minting, transfers, and burns during security audits or key rotations without affecting existing holder balances.
