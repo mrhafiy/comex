@@ -248,3 +248,55 @@ body, input, button {
 }
 
 .cta-gold { font-weight: 600; letter-spacing: 0.05em; }
+/* Tiffany Haute Joaillerie Architectural Polish */
+body {
+  background: #faf8f3;
+  font-weight: 300;
+}
+
+.vault-hero, .panel, seg-btn, .list-card, .auth-btn, .user-pill, .dock {
+  border-radius: 8px !important;
+}
+
+.panel {
+  background: #ffffff;
+  border: 1px solid #e5dfd3;
+  box-shadow: 0 4px 18px rgba(60, 45, 20, 0.04);
+}
+
+.seg-btn {
+  border-radius: 6px !important;
+  font-weight: 400;
+}
+
+.cta-gold, .act-btn, .auth-btn {
+  border-radius: 4px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+input {
+  border: none !important;
+  border-bottom: 1px solid #a8a29e !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 10px 2px !important;
+  font-weight: 400;
+}
+
+input:focus {
+  border-bottom: 1.5px solid #064e3b !important;
+  box-shadow: none !important;
+}
+
+.brand-name, .panel-head {
+  font-weight: 500 !important;
+}
+
+label, .price-eyebrow, .metric-box span {
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 0.64rem;
+}
