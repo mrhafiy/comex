@@ -96,10 +96,10 @@ class ComexStore {
   initPiSdk() {
     this.loadVault();
     this.loadP2p();
-    if (window.Pi) { window.Pi.init({ version: "2.0", sandbox: true }); this.piReady = true; return; }
+    if (window.Pi) { window.Pi.init({ version: "2.0", sandbox: false }); this.piReady = true; return; }
     const s = document.createElement("script");
     s.src = "https://sdk." + "minepi" + ".com/pi-sdk.js";
-    s.onload = () => { window.Pi?.init({ version: "2.0", sandbox: true }); this.piReady = true; };
+    s.onload = () => { window.Pi?.init({ version: "2.0", sandbox: false }); this.piReady = true; };
     document.head.appendChild(s);
   }
   handleIncompletePayment = async (payment: { identifier?: string; transaction?: { txid?: string } }) => {
