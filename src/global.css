@@ -300,3 +300,30 @@ label, .price-eyebrow, .metric-box span {
   letter-spacing: 0.09em;
   font-size: 0.64rem;
 }
+/* Boutique Slide-Up Checkout Sheet */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 25, 23, 0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal-sheet {
+  width: 100%;
+  max-width: 460px;
+  background: #fcfaf6;
+  border-top: 2px solid #d97706;
+  border-radius: 16px 16px 0 0;
+  padding: 22px 20px 32px;
+  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.22);
+  animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
