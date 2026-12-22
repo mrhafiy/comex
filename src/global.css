@@ -327,3 +327,4 @@ label, .price-eyebrow, .metric-box span {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
 }
+.modal-backdrop { z-index: 9999 !important; }
