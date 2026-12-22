@@ -1,8 +1,8 @@
-import { onMount, onCleanup } from "solid-js";
-import * as THREE from "three";
+<script lang="ts">
+  import { onMount } from "svelte";
+  import * as THREE from "three";
 
-export default () => {
-  let container;
+  let container: HTMLDivElement;
 
   onMount(() => {
     const width = container.clientWidth || 320;
@@ -20,11 +20,11 @@ export default () => {
     renderer.toneMappingExposure = 1.55;
     container.appendChild(renderer.domElement);
 
-    const makeStampTexture = (isCoin) => {
+    const makeStampTexture = (isCoin: boolean) => {
       const c = document.createElement("canvas");
       c.width = 512;
       c.height = 512;
-      const ctx = c.getContext("2d");
+      const ctx = c.getContext("2d")!;
 
       const grad = ctx.createLinearGradient(0, 0, 512, 512);
       grad.addColorStop(0, "#fbbf24");
@@ -64,17 +64,11 @@ export default () => {
     const barStampTex = makeStampTexture(false);
     const coinStampTex = makeStampTexture(true);
 
-    // 1. Main Tapered Bullion Ingot
     const geo = new THREE.CylinderGeometry(0.84, 1.06, 0.38, 4, 1);
     geo.rotateY(Math.PI / 4);
     geo.scale(1.38, 1, 0.76);
 
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xfbbf24,
-      metalness: 0.9,
-      roughness: 0.2
-    });
-
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2 });
     const plateMat = new THREE.MeshStandardMaterial({
       map: barStampTex,
       bumpMap: barStampTex,
@@ -87,10 +81,8 @@ export default () => {
     const ingot = new THREE.Mesh(geo, goldMat);
     const plate = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.03, 0.82), plateMat);
     plate.position.y = 0.195;
-    group.add(ingot);
-    group.add(plate);
+    group.add(ingot, plate);
 
-    // 2. Stamped Gold Pi Bullion Coin (Clean spacing, zero clipping)
     const coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.08, 48);
     const coinEdgeMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.92, roughness: 0.18 });
     const coinFaceMat = new THREE.MeshStandardMaterial({
@@ -108,32 +100,25 @@ export default () => {
     group.position.x = -0.34;
     scene.add(group);
 
-    // Bright Top + Front Studio Lighting so both bar and coin gleam
     const keyLight = new THREE.DirectionalLight(0xfffbeb, 3.2);
     keyLight.position.set(3, 5, 4);
-    scene.add(keyLight);
-
     const frontLight = new THREE.DirectionalLight(0xfef08a, 2.4);
     frontLight.position.set(1, 2, 6);
-    scene.add(frontLight);
-
     const rimLight = new THREE.DirectionalLight(0xf59e0b, 1.8);
     rimLight.position.set(-4, 2, -3);
-    scene.add(rimLight);
-
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    scene.add(keyLight, frontLight, rimLight, new THREE.AmbientLight(0xffffff, 0.75));
 
     let isDragging = false;
     let prevX = 0;
     let targetRotY = 0.2;
 
-    const onDown = (e) => {
+    const onDown = (e: MouseEvent | TouchEvent) => {
       isDragging = true;
-      prevX = e.touches ? e.touches[0].clientX : e.clientX;
+      prevX = "touches" in e ? e.touches[0].clientX : e.clientX;
     };
-    const onMove = (e) => {
+    const onMove = (e: MouseEvent | TouchEvent) => {
       if (!isDragging) return;
-      const x = e.touches ? e.touches[0].clientX : e.clientX;
+      const x = "touches" in e ? e.touches[0].clientX : e.clientX;
       targetRotY += (x - prevX) * 0.015;
       prevX = x;
     };
@@ -147,7 +132,7 @@ export default () => {
     window.addEventListener("mouseup", onUp);
     window.addEventListener("touchend", onUp);
 
-    let frameId;
+    let frameId = 0;
     const animate = () => {
       frameId = requestAnimationFrame(animate);
       if (!isDragging) targetRotY += 0.006;
@@ -158,25 +143,17 @@ export default () => {
     };
     animate();
 
-    onCleanup(() => {
+    return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("mouseup", onUp);
       window.removeEventListener("touchend", onUp);
       renderer.dispose();
-    });
+    };
   });
+</script>
 
-  return (
-    <div style={{ position: "relative", width: "100%", height: "180px", cursor: "grab" }}>
-      <div ref={container} style={{ width: "100%", height: "100%" }} />
-      <div style={{
-        position: "absolute", bottom: "4px", right: "8px",
-        "font-size": "0.68rem", color: "#94a3b8", "pointer-events": "none"
-      }}>
-        
-      </div>
-    </div>
-  );
-};
+<div style="position: relative; width: 100%; height: 180px; cursor: grab;">
+  <div bind:this={container} style="width: 100%; height: 100%;"></div>
+</div>
