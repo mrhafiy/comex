@@ -1,0 +1,224 @@
+<script lang="ts">
+  import { comex } from "../stores/comex.svelte";
+  import type { CatalogItem } from "../types/comex";
+  import PieceThumb from "./PieceThumb.svelte";
+  let deskSection = $state<"ORDERS" | "CATALOG" | "CUSTOMERS" | "VAULT">("ORDERS");
+  let orderFilter = $state<"ALL" | "PENDING" | "COMPLETED" | "SHIPPED">("ALL");
+  let custSearch = $state("");
+  let editId = $state("");
+  let prodName = $state("");
+  let prodPurity = $state<"916 (22K)" | "999 (24K)">("916 (22K)");
+  let prodCategory = $state<"JEWELLERY" | "BULLION">("JEWELLERY");
+  let prodStyle = $state<"RING" | "CHARM" | "BRACELET" | "WAFER" | "INGOT">("RING");
+  let prodGrams = $state(2.0);
+  let prodFee = $state(28);
+  let prodBadge = $state("916 ARTISAN");
+  let prodDesc = $state("");
+  let prodImg = $state("");
+  const filteredOrders = $derived(
+    orderFilter === "ALL" ? comex.orders : comex.orders.filter((o) => o.status === orderFilter)
+  );
+  const filteredCustomers = $derived(
+    comex.customers.filter((c) => c.pi_username.toLowerCase().includes(custSearch.toLowerCase().trim()))
+  );
+  function startEdit(item: CatalogItem) {
+    editId = item.id; prodName = item.name; prodPurity = item.purity;
+    prodCategory = item.category; prodStyle = item.style; prodGrams = item.grams;
+    prodFee = item.fee; prodBadge = item.badge; prodDesc = item.desc; prodImg = item.imageUrl || "";
+  }
+  function resetForm() {
+    editId = ""; prodName = ""; prodPurity = "916 (22K)"; prodCategory = "JEWELLERY";
+    prodStyle = "RING"; prodGrams = 2.0; prodFee = 28; prodBadge = "916 ARTISAN"; prodDesc = ""; prodImg = "";
+  }
+  function handlePhotoFile(e: Event) {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 360; canvas.height = 360;
+      const ctx = canvas.getContext("2d");
+      const minSide = Math.min(img.width, img.height);
+      ctx?.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, 360, 360);
+      prodImg = canvas.toDataURL("image/jpeg", 0.82);
+    };
+    img.src = URL.createObjectURL(file);
+  }
+  async function submitProduct() {
+    const ok = await comex.saveCatalogItem({
+      id: editId, name: prodName, purity: prodPurity, category: prodCategory, style: prodStyle,
+      grams: prodGrams, fee: prodFee, badge: prodBadge, description: prodDesc, image_data: prodImg
+    });
+    if (ok) resetForm();
+  }
+</script>
+<div class="panel" style="padding: 14px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+    <div>
+      <div class="panel-head" style="margin-bottom: 2px;">COMEX Backoffice</div>
+      <div style="font-size: 0.72rem; color: #57534e;">Role: <strong>{comex.userRole}</strong> • @{comex.pioneer?.username}</div>
+    </div>
+    <span class="tag-verified">WEB3 POS</span>
+  </div>
+  <div class="seg-grid" style="grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0;">
+    <button type="button" class="seg-btn {deskSection === 'ORDERS' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "ORDERS")}>Orders ({comex.orders.length})</button>
+    <button type="button" class="seg-btn {deskSection === 'CATALOG' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "CATALOG")}>Catalogue</button>
+    <button type="button" class="seg-btn {deskSection === 'CUSTOMERS' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => { deskSection = "CUSTOMERS"; comex.loadCustomers(); }}>Pioneers ({comex.customers.length})</button>
+    <button type="button" class="seg-btn {deskSection === 'VAULT' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "VAULT")}>Vault & Staff</button>
+  </div>
+</div>
+{#if deskSection === "ORDERS"}
+  <div class="panel">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <div class="panel-head" style="margin-bottom: 0;">Customer Orders</div>
+      <button class="act-btn" onclick={() => comex.loadOrders()}>Refresh</button>
+    </div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
+      {#each ["ALL", "PENDING", "COMPLETED", "SHIPPED"] as st}
+        <button type="button" onclick={() => (orderFilter = st as "ALL" | "PENDING" | "COMPLETED" | "SHIPPED")} style="padding: 4px 10px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; cursor: pointer; border: 1px solid {orderFilter === st ? '#065f46' : '#d6cbb5'}; background: {orderFilter === st ? '#064e3b' : '#faf6ee'}; color: {orderFilter === st ? '#fef3c7' : '#57534e'};">{st}</button>
+      {/each}
+    </div>
+    {#if filteredOrders.length === 0}
+      <div style="font-size: 0.8rem; color: #78716c;">No orders in this status.</div>
+    {/if}
+    {#each filteredOrders as o (o.id)}
+      <div class="list-card">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+          <strong style="color: #064e3b; font-size: 0.84rem;">{o.order_code} (@{o.pi_username})</strong>
+          <span class="tag-verified">{o.status}</span>
+        </div>
+        <div style="font-size: 0.76rem; color: #44403c;">{o.item_label || o.order_type} • <strong>{o.cmxgold_amount} CMX</strong> ({(Number(o.cmxgold_amount) * 0.01).toFixed(2)}g)</div>
+        {#if o.recipient_name || o.delivery_address}
+          <div style="font-size: 0.72rem; color: #78716c; margin-top: 4px;">Ship to: {o.recipient_name} ({o.recipient_phone}) — {o.delivery_address}</div>
+        {/if}
+        <div style="display: flex; gap: 6px; margin-top: 8px;">
+          <button class="act-btn" onclick={() => comex.updateOrderStatus(o.id, "COMPLETED")}>Complete</button>
+          <button class="act-btn" style="background: #e7dec8; color: #1c1917;" onclick={() => comex.updateOrderStatus(o.id, "SHIPPED")}>Mark Shipped</button>
+        </div>
+      </div>
+    {/each}
+  </div>
+{/if}
+{#if deskSection === "CATALOG"}
+  <div class="panel">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <div class="panel-head" style="margin-bottom: 0;">{editId ? `Editing: ${prodName}` : "Add New 916 / 999 Piece"}</div>
+      {#if editId}
+        <button type="button" class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={resetForm}>Cancel Edit</button>
+      {/if}
+    </div>
+    <label for="prod-name">Piece Title</label>
+    <input id="prod-name" bind:value={prodName} placeholder="e.g. 3g 916 Pulut Dakap Bracelet" />
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+      <div>
+        <label for="prod-cat">Category</label>
+        <select id="prod-cat" bind:value={prodCategory} onchange={() => { prodPurity = prodCategory === "BULLION" ? "999 (24K)" : "916 (22K)"; prodStyle = prodCategory === "BULLION" ? "WAFER" : "RING"; }}>
+          <option value="JEWELLERY">916 Jewellery</option>
+          <option value="BULLION">999 Bullion Wafer</option>
+        </select>
+      </div>
+      <div>
+        <label for="prod-style">Design Style</label>
+        <select id="prod-style" bind:value={prodStyle}>
+          <option value="RING">Ring</option>
+          <option value="BRACELET">Bracelet</option>
+          <option value="CHARM">Charm / Pendant</option>
+          <option value="WAFER">Assay Wafer</option>
+          <option value="INGOT">Sovereign Ingot</option>
+        </select>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+      <div><label for="prod-g">Weight (g)</label><input id="prod-g" type="number" step="0.1" min="0.1" bind:value={prodGrams} /></div>
+      <div><label for="prod-fee">Upah (USD)</label><input id="prod-fee" type="number" step="1" min="0" bind:value={prodFee} /></div>
+      <div><label for="prod-badge">Tag Badge</label><input id="prod-badge" bind:value={prodBadge} placeholder="916 NEW" /></div>
+    </div>
+    <label for="prod-desc">Craftsmanship & Hallmark Notes</label>
+    <input id="prod-desc" bind:value={prodDesc} placeholder="Solid 22K 916 hallmarked piece crafted in Malaysia" />
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding: 10px; border: 1px dashed #d97706; border-radius: 10px; background: #faf6ee;">
+      <div style="font-size: 0.74rem; color: #44403c;">
+        <strong>Product Photo:</strong> {prodImg ? "✓ Photo attached (360×360)" : "Optional camera/gallery upload"}
+      </div>
+      <label class="act-btn" style="margin: 0; cursor: pointer;">
+        {prodImg ? "Change Photo" : "Upload Photo"}
+        <input type="file" accept="image/*" style="display: none;" onchange={handlePhotoFile} />
+      </label>
+    </div>
+    <button type="button" class="cta-gold" onclick={submitProduct}>{editId ? "Save Changes to Boutique" : "Publish Piece to Boutique"}</button>
+  </div>
+  <div class="panel">
+    <div class="panel-head">Active Boutique Catalogue ({comex.mergedCatalog.length})</div>
+    {#each comex.mergedCatalog as item (item.id)}
+      <div class="list-card" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+          <PieceThumb {item} />
+          <div style="min-width: 0;">
+            <div style="font-weight: 700; color: #064e3b; font-size: 0.84rem;">{item.name}</div>
+            <div style="font-size: 0.7rem; color: #57534e;">{item.purity} • {item.grams}g • Upah ${item.fee}</div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;">
+          <button type="button" class="act-btn" onclick={() => startEdit(item)}>Edit / Photo</button>
+          {#if item.id.startsWith("item_")}
+            <button type="button" class="act-btn" style="background: #fee2e2; color: #991b1b;" onclick={() => comex.deleteCatalogItem(item.id)}>Delete</button>
+          {/if}
+        </div>
+      </div>
+    {/each}
+  </div>
+{/if}
+{#if deskSection === "CUSTOMERS"}
+  <div class="panel">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <div class="panel-head" style="margin-bottom: 0;">Pioneer User Base ({comex.customers.length})</div>
+      <button type="button" class="act-btn" onclick={() => comex.loadCustomers()}>Sync</button>
+    </div>
+    <input bind:value={custSearch} placeholder="Search Pioneer @username..." />
+    {#if filteredCustomers.length === 0}
+      <div style="font-size: 0.78rem; color: #78716c;">No Pioneer profiles found yet.</div>
+    {/if}
+    {#each filteredCustomers as c (c.pi_username)}
+      <div class="list-card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong style="color: #064e3b; font-size: 0.85rem;">@{c.pi_username}</strong>
+          <span class="tag-verified">{c.tier} TIER</span>
+        </div>
+        <div style="font-size: 0.74rem; color: #44403c; margin-top: 4px;">
+          Saved: <strong>{Number(c.total_grams || 0).toFixed(3)}g</strong> • Orders: <strong>{c.total_orders}</strong> • Rebate: <strong>{Number(c.loyalty_cmx || 0).toFixed(4)} CMX</strong>
+        </div>
+        <div style="display: flex; gap: 6px; margin-top: 8px;">
+          <button type="button" class="act-btn" onclick={() => comex.rewardCustomer(c.pi_username, 0.5)}>+0.50 CMX Gift</button>
+          <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e;" onclick={() => comex.rewardCustomer(c.pi_username, 0, "GOLD")}>Set GOLD VIP</button>
+        </div>
+      </div>
+    {/each}
+  </div>
+{/if}
+{#if deskSection === "VAULT"}
+  <div class="panel">
+    <div class="panel-head">Physical Vault Restock</div>
+    <label for="bar-code">Vault Bar ID</label><input id="bar-code" bind:value={comex.barCode} placeholder="e.g. BAR-MY-003" />
+    <label for="bar-serial">Assay Serial Number</label><input id="bar-serial" bind:value={comex.barSerial} placeholder="e.g. PAMP-SUISSE-99482" />
+    <label for="bar-refinery">Refinery</label><input id="bar-refinery" bind:value={comex.barRefinery} />
+    <label for="bar-grams">Weight (Grams)</label><input id="bar-grams" type="number" bind:value={comex.barGrams} min="1" />
+    <button class="cta-gold" onclick={() => comex.addVaultBar()}>Register Bar & Mint CMXGOLD</button>
+  </div>
+  {#if comex.userRole === "OWNER"}
+    <div class="panel">
+      <div class="panel-head">Manager & Staff Access Control</div>
+      <label for="staff-user">Staff Pi Username</label><input id="staff-user" bind:value={comex.newStaffUser} placeholder="e.g. ahmad_goldsmith" />
+      <label for="staff-role">Role</label>
+      <select id="staff-role" bind:value={comex.newStaffRole}>
+        <option value="STAFF">MANAGER / STAFF (Orders, Catalogue & CRM)</option>
+        <option value="OWNER">CO-OWNER (Full Backoffice Access)</option>
+      </select>
+      <button class="act-btn" style="width: 100%; margin-bottom: 12px;" onclick={() => comex.addStaff()}>Grant Backoffice Access</button>
+      {#each comex.staffList as s (s.pi_username)}
+        <div class="list-card" style="display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 0.8rem;"><strong>@{s.pi_username}</strong> ({s.role})</span>
+          <button class="act-btn" style="background: #fee2e2; color: #991b1b;" onclick={() => comex.removeStaff(s.pi_username)}>Remove</button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+{/if}
