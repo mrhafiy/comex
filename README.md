@@ -6,7 +6,7 @@ A production-grade Real-World Asset (RWA) gold savings, fine jewellery redemptio
 
 ## Live App Links
 - **Pi Browser (Staging / Testnet):** https://comex1926.pinet.com
-- **Web Endpoint (Vercel):** https://comex-coral-sigma.vercel.app
+- **Live Preview (Web Endpoint):** https://comex-coral-sigma.vercel.app
 - **Privacy Policy & Terms:** https://comex-coral-sigma.vercel.app/privacy.html | /terms.html
 
 - **AI Builder Template (llms.txt):** https://comex-coral-sigma.vercel.app/llms.txt
