@@ -344,7 +344,7 @@ export default () => {
                 <span>Weight: <strong>{(buyQty() * 0.01).toFixed(3)}g</strong></span>
                 <span>Total: <strong>${(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd())).toFixed(2)} {fmtLocal(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd()))}</strong></span>
               </div>
-              <button class="cta-gold" onClick={submitTrade}>
+              <button class="cta-gold" onClick={() => { setTradeModal(false); handleBuy(); }}>
                 {!pioneer() ? "Sign in with Pi to Confirm" : tradeSide() === "BUY" ? `Confirm ${(buyQty() * 0.01).toFixed(2)}g Gold Order` : `Confirm ${(buyQty() * 0.01).toFixed(2)}g Buyback`}
               </button>
             </div>
