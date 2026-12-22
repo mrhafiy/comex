@@ -99,7 +99,7 @@
 
       <div class="quote-strip">
         {#if comex.shopPayMode === "REDEEM_CMX"}
-          <span>Burn: <strong>{totalCmx} CMX ({totalGrams}g)</strong></span>
+          <span>Redeem: <strong>{totalCmx} CMX ({totalGrams}g)</strong></span>
           <span>Workmanship: <strong>+${totalFeeUsd} {comex.fmtLocal(totalFeeUsd)}</strong></span>
         {:else}
           <span>Weight: <strong>{totalGrams}g ({comex.selectedPiece.purity})</strong></span>
