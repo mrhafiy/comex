@@ -15,7 +15,8 @@ fn test_rwa_solvency_audit_and_redemption_burn() {
     let pioneer_a = Address::generate(&env);
     let pioneer_b = Address::generate(&env);
 
-    client.init(&admin, &auditor);
+    let treasury = Address::generate(&env);
+    client.init(&admin, &auditor, &treasury);
 
     // 1. Register a 10g physical gold bar (backs 1,000 CMXGOLD)
     let bar_code = Symbol::new(&env, "BAR001");
@@ -60,7 +61,8 @@ fn test_security_blocks_unbacked_minting() {
     let auditor = Address::generate(&env);
     let attacker = Address::generate(&env);
 
-    client.init(&admin, &auditor);
+    let treasury = Address::generate(&env);
+    client.init(&admin, &auditor, &treasury);
 
     // Register only 1g (100 CMXGOLD max capacity)
     client.register_bar(
@@ -87,7 +89,8 @@ fn test_security_emergency_circuit_breaker() {
     let auditor = Address::generate(&env);
     let user = Address::generate(&env);
 
-    client.init(&admin, &auditor);
+    let treasury = Address::generate(&env);
+    client.init(&admin, &auditor, &treasury);
     client.register_bar(
         &Symbol::new(&env, "BAR001"),
         &String::from_str(&env, "SERIAL1"),
@@ -113,7 +116,8 @@ fn test_security_blocks_sub_gram_physical_redemption() {
     let auditor = Address::generate(&env);
     let user = Address::generate(&env);
 
-    client.init(&admin, &auditor);
+    let treasury = Address::generate(&env);
+    client.init(&admin, &auditor, &treasury);
     client.register_bar(
         &Symbol::new(&env, "BAR001"),
         &String::from_str(&env, "SERIAL1"),
@@ -124,4 +128,43 @@ fn test_security_blocks_sub_gram_physical_redemption() {
 
     // Attempt to redeem 50 CMXGOLD (0.50g) -> MUST PANIC
     client.redeem_burn(&user, &(50 * 10_000_000));
+}
+
+#[test]
+fn test_p2p_escrow_fee_split_and_buyback() {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let contract_id = env.register(ComexVaultContract, ());
+    let client = ComexVaultContractClient::new(&env, &contract_id);
+
+    let admin = Address::generate(&env);
+    let auditor = Address::generate(&env);
+    let treasury = Address::generate(&env);
+    let seller = Address::generate(&env);
+    let buyer = Address::generate(&env);
+
+    client.init(&admin, &auditor, &treasury);
+    client.register_bar(
+        &Symbol::new(&env, "BAR001"),
+        &String::from_str(&env, "LBMA-9999-MY01"),
+        &10,
+        &BytesN::from_array(&env, &[0xCC; 32]),
+    );
+
+    let one_cmx = 10_000_000_i128;
+    client.mint(&seller, &(100 * one_cmx));
+
+    let escrow_id = client.create_p2p_offer(&seller, &(100 * one_cmx));
+    assert_eq!(client.balance(&seller), 0);
+
+    client.lock_p2p_offer(&escrow_id, &buyer);
+    client.release_p2p_offer(&escrow_id, &seller);
+
+    assert_eq!(client.balance(&buyer), 99 * one_cmx);
+    assert_eq!(client.balance(&treasury), 1 * one_cmx);
+
+    client.sell_back(&buyer, &(49 * one_cmx));
+    assert_eq!(client.balance(&buyer), 50 * one_cmx);
+    assert_eq!(client.balance(&treasury), 50 * one_cmx);
 }
