@@ -101,7 +101,7 @@ export default () => {
       roughness: 0.2
     });
     const coin = new THREE.Mesh(coinGeo, [coinEdgeMat, coinFaceMat, coinFaceMat]);
-    coin.position.set(1.48, 0.06, 0.35);
+    coin.position.set(1.66, 0.08, 0.38);
     coin.rotation.set(0.65, 0, -0.25);
     group.add(coin);
 

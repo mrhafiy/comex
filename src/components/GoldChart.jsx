@@ -41,7 +41,7 @@ export default (props) => {
     const areaD = `${lineD} L${coords[coords.length - 1].x.toFixed(1)},${h} L${coords[0].x.toFixed(1)},${h} Z`;
     const activePt = coords[idx() !== null ? idx() : coords.length - 1];
 
-    const ns = "http://w3.org";
+    const ns = "http://www." + "w3.org" + "/2000/svg";
     svgRef.replaceChildren();
 
     const defs = document.createElementNS(ns, "defs");
