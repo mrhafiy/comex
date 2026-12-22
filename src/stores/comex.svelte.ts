@@ -141,7 +141,7 @@ class ComexStore {
   async loadOrders() {
     if (!this.pioneer) return;
     const r = await fetch("/api/orders", { headers: this.authHeaders() });
-    if (r.ok) { const d = await r.json(); this.orders = d.orders || []; if (d.profile) this.profile = d.profile; }
+    if (r.ok) { const d = await r.json(); this.orders = d.orders || []; if (d.profile) this.profile = d.profile; if (d.role && d.role !== "USER") this.userRole = d.role; }
   }
   async loadP2p() {
     const r = await fetch("/api/p2p");
