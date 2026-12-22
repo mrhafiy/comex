@@ -53,12 +53,25 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "POST") {
-      const { wallet_address, order_type, cmxgold_amount, item_label, fulfillment_mode, recipient_name, recipient_phone, delivery_address, tx_hash } = req.body;
+      const {
+        wallet_address, order_type, cmxgold_amount, item_label,
+        fulfillment_mode, recipient_name, recipient_phone, delivery_address,
+        tx_hash, redeem_loyalty_cmx
+      } = req.body;
       const amt = Number(cmxgold_amount);
       if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000) return res.status(400).json({ error: "Invalid gold quantity" });
       const allowedTypes = ["BUY_GOLD", "SELL_GOLD", "PHYSICAL_CLAIM"];
       const safeType = allowedTypes.includes(order_type) ? order_type : "BUY_GOLD";
       const order_code = "CMX-" + Math.floor(100000 + Math.random() * 900000);
+
+      const existing = await getOrCreateProfile();
+      const currentLoyalty = Number(existing.loyalty_cmx || 0);
+      const reqRedeem = Math.max(0, Number(redeem_loyalty_cmx) || 0);
+      const actualRedeemed = Number(Math.min(currentLoyalty, reqRedeem).toFixed(4));
+      const baseLabel = cleanText(item_label, 120);
+      const finalLabel = actualRedeemed > 0
+        ? cleanText(`${baseLabel} [-${actualRedeemed.toFixed(4)} CMX Loyalty]`, 120)
+        : baseLabel;
 
       await sql`
         INSERT INTO orders (order_code, pi_username, wallet_address, order_type, cmxgold_amount, item_label, fulfillment_mode, recipient_name, recipient_phone, delivery_address, tx_hash)
@@ -68,7 +81,7 @@ module.exports = async (req, res) => {
           ${cleanText(wallet_address, 64) || "PI_VERIFIED_WALLET"},
           ${safeType},
           ${amt},
-          ${cleanText(item_label, 120)},
+          ${finalLabel},
           ${cleanText(fulfillment_mode, 40)},
           ${encryptPII(recipient_name)},
           ${encryptPII(recipient_phone)},
@@ -77,12 +90,10 @@ module.exports = async (req, res) => {
         )
       `;
 
-      // Award 0.25% calculated CMXGOLD loyalty rebate on gold & boutique purchases
-      const existing = await getOrCreateProfile();
       const earnedRebate = safeType === "BUY_GOLD" ? Math.max(0.0005, Number((amt * 0.0025).toFixed(4))) : 0;
       const addedGrams = safeType === "BUY_GOLD" ? Number((amt * 0.01).toFixed(3)) : 0;
       const nextGrams = Number((Number(existing.total_grams || 0) + addedGrams).toFixed(3));
-      const nextLoyalty = Number((Number(existing.loyalty_cmx || 0) + earnedRebate).toFixed(4));
+      const nextLoyalty = Number(Math.max(0, currentLoyalty - actualRedeemed + earnedRebate).toFixed(4));
       const nextTier = computeTier(nextGrams);
 
       await sql`
@@ -98,6 +109,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({
         status: "created",
         order_code,
+        loyalty_redeemed: actualRedeemed,
         loyalty_earned: earnedRebate,
         loyalty_total: nextLoyalty,
         tier: nextTier
@@ -118,7 +130,6 @@ module.exports = async (req, res) => {
 
       await sql`UPDATE orders SET status = ${safeStatus} WHERE id = ${id}`;
 
-      // Deduct physical grams from Vault once when a PHYSICAL_CLAIM is marked COMPLETED
       let vaultDeductedGrams = 0;
       if (prevOrder.order_type === "PHYSICAL_CLAIM" && prevOrder.status !== "COMPLETED" && safeStatus === "COMPLETED") {
         const claimCmx = Number(prevOrder.cmxgold_amount);

@@ -12,11 +12,23 @@
   const totalCmx = $derived(comex.selectedPiece.cmx * comex.pieceQty);
   const totalGrams = $derived((comex.selectedPiece.grams * comex.pieceQty).toFixed(2));
   const totalFeeUsd = $derived(comex.selectedPiece.fee * comex.pieceQty);
-  const directGoldUsd = $derived(totalCmx * comex.unitUsd + totalFeeUsd);
+  const rawPayableUsd = $derived(
+    comex.shopPayMode === "REDEEM_CMX" ? totalFeeUsd : totalCmx * comex.unitUsd + totalFeeUsd
+  );
+
+  const availLoyaltyCmx = $derived(Number(comex.profile?.loyalty_cmx || 0));
+  const usableLoyaltyCmx = $derived(
+    availLoyaltyCmx > 0
+      ? Number(Math.min(availLoyaltyCmx, Math.max(0, rawPayableUsd - 0.5) / (comex.unitUsd || 1)).toFixed(4))
+      : 0
+  );
+  const loyaltyDiscountUsd = $derived(comex.useLoyaltyDiscount ? usableLoyaltyCmx * comex.unitUsd : 0);
+  const finalPayableUsd = $derived(Math.max(0.5, rawPayableUsd - loyaltyDiscountUsd));
 
   function openCheckout(item: CatalogItem) {
     comex.selectedPiece = item;
     comex.pieceQty = 1;
+    comex.useLoyaltyDiscount = false;
     checkoutOpen = true;
   }
 </script>
@@ -98,13 +110,29 @@
       <label for="shop-qty">Piece Quantity</label>
       <input id="shop-qty" type="number" bind:value={comex.pieceQty} min="1" step="1" />
 
+      {#if comex.pioneer && usableLoyaltyCmx > 0}
+        <button
+          type="button"
+          onclick={() => (comex.useLoyaltyDiscount = !comex.useLoyaltyDiscount)}
+          style="width: 100%; text-align: left; margin-top: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid {comex.useLoyaltyDiscount ? '#065f46' : '#d6cbb5'}; background: {comex.useLoyaltyDiscount ? '#ecfdf5' : '#faf6ee'}; color: #064e3b; display: flex; justify-content: space-between; align-items: center; cursor: pointer;"
+        >
+          <span style="font-size: 0.75rem; font-weight: 600;">
+            {comex.useLoyaltyDiscount ? "✓ Loyalty Discount Applied" : "Apply Loyalty CMXGOLD Rebate"}
+            <span style="display: block; font-size: 0.68rem; color: #57534e; font-weight: 400;">
+              Use {usableLoyaltyCmx.toFixed(4)} CMX (-${(usableLoyaltyCmx * comex.unitUsd).toFixed(2)} {comex.fmtLocal(usableLoyaltyCmx * comex.unitUsd)})
+            </span>
+          </span>
+          <span class="tag-verified">{comex.useLoyaltyDiscount ? "APPLIED" : "USE"}</span>
+        </button>
+      {/if}
+
       <div class="quote-strip" style="margin: 14px 0;">
         {#if comex.shopPayMode === "REDEEM_CMX"}
           <span>Redeem: <strong>{totalCmx} CMX ({totalGrams}g)</strong></span>
-          <span>Workmanship: <strong>+${totalFeeUsd} {comex.fmtLocal(totalFeeUsd)}</strong></span>
+          <span>Workmanship: <strong>${finalPayableUsd.toFixed(2)} {comex.fmtLocal(finalPayableUsd)}</strong></span>
         {:else}
           <span>Weight: <strong>{totalGrams}g ({comex.selectedPiece.purity})</strong></span>
-          <span>Total: <strong>${directGoldUsd.toFixed(2)} {comex.fmtLocal(directGoldUsd)}</strong></span>
+          <span>Total: <strong>${finalPayableUsd.toFixed(2)} {comex.fmtLocal(finalPayableUsd)}</strong></span>
         {/if}
       </div>
 

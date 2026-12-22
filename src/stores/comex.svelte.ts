@@ -56,6 +56,7 @@ class ComexStore {
   selectedPiece = $state<CatalogItem>(CATALOG[0]);
   pieceQty = $state(1);
   shopPayMode = $state<"REDEEM_CMX" | "DIRECT_ORDER">("REDEEM_CMX");
+  useLoyaltyDiscount = $state(false);
   fulfillMode = $state<FulfillMode>("COUNTER_PICKUP");
   custName = $state("");
   custPhone = $state("");
@@ -185,6 +186,7 @@ class ComexStore {
       })
     });
     const data = await res.json();
+    this.useLoyaltyDiscount = false;
     await this.loadOrders();
     const reb = Number(data.loyalty_earned) > 0 ? ` (+${Number(data.loyalty_earned).toFixed(4)} CMX loyalty)` : "";
     this.notify(data.order_code ? `Order ${data.order_code} confirmed!${reb}` : `Order Error: ${data.error || "Check logs"}`);
@@ -195,7 +197,14 @@ class ComexStore {
     if (this.fulfillMode === "DELIVERY" && (!this.custName || !this.custPhone || !this.custAddr)) return this.notify("Enter Name, Phone, and Delivery Address.");
     const totalCmx = this.selectedPiece.cmx * this.pieceQty;
     const totalFeeUsd = this.selectedPiece.fee * this.pieceQty;
-    const chargeUsd = this.shopPayMode === "REDEEM_CMX" ? totalFeeUsd : totalCmx * this.unitUsd + totalFeeUsd;
+    const rawChargeUsd = this.shopPayMode === "REDEEM_CMX" ? totalFeeUsd : totalCmx * this.unitUsd + totalFeeUsd;
+    const availLoyaltyCmx = Number(this.profile?.loyalty_cmx || 0);
+    const maxDiscountUsd = Math.max(0, rawChargeUsd - 0.5);
+    const redeemCmx = this.useLoyaltyDiscount && availLoyaltyCmx > 0
+      ? Number(Math.min(availLoyaltyCmx, maxDiscountUsd / (this.unitUsd || 1)).toFixed(4))
+      : 0;
+    const discountUsd = redeemCmx * this.unitUsd;
+    const chargeUsd = Math.max(0.5, Number((rawChargeUsd - discountUsd).toFixed(2)));
     let txRef = "SHOP_PAID";
     try {
       txRef = await this.requestPiPayment(
@@ -220,7 +229,8 @@ class ComexStore {
         recipient_name: this.custName,
         recipient_phone: this.custPhone,
         delivery_address: this.custAddr,
-        tx_hash: txRef
+        tx_hash: txRef,
+        redeem_loyalty_cmx: redeemCmx
       })
     });
     const data = await res.json();
