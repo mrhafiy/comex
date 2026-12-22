@@ -48,7 +48,7 @@ class ComexStore {
   unitUsd = $state(1.17);
   fxRate = $state(1);
   localCcy = $state("USD");
-  escrowAddr = $state("");
+  escrowAddr = $state("GAKTT32OLPS5Y6OG6UEJN6624PMS4J4SP75LLDQS5ASABEER5PQZPLK3");
   wallet = $state("");
   buyQty = $state(10);
   goalGrams = $state(1.0);
@@ -117,15 +117,47 @@ class ComexStore {
   async handleLogin() {
     if (!this.piReady || !window.Pi) return this.notify("Open inside Pi Browser to sign in.");
     try {
-      const auth = await window.Pi.authenticate(["username"], this.handleIncompletePayment);
+      const auth = await window.Pi.authenticate(["username", "payments"], this.handleIncompletePayment);
       this.pioneer = auth.user.username;
       this.piToken = auth.accessToken || "";
       if (auth.user.wallet_address) this.wallet = auth.user.wallet_address;
       await Promise.all([this.loadStaff(), this.loadOrders()]);
     } catch { this.notify("Sign-in cancelled."); }
   }
-  requestPiPayment(_usdAmount: number, _memo: string, _metadata: Record<string, unknown>, _mintAmount = 0): Promise<string> {
-    return Promise.resolve("PI_USER_VERIFIED_PENDING_APP_WALLET");
+  requestPiPayment(usdAmount: number, memo: string, metadata: Record<string, unknown>, mintAmount = 0): Promise<string> {
+    return new Promise((resolve, reject) => {
+      if (!window.Pi) return reject(new Error("Pi SDK unavailable"));
+      const piAmount = Math.max(0.01, Number((usdAmount / (this.piUsdRate || 1)).toFixed(4)));
+      window.Pi.createPayment(
+        { amount: piAmount, memo, metadata },
+        {
+          onReadyForServerApproval: async (paymentId) => {
+            await fetch("/api/payment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "approve", paymentId })
+            });
+          },
+          onReadyForServerCompletion: async (paymentId, txid) => {
+            const r = await fetch("/api/payment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "complete",
+                paymentId,
+                txid,
+                userWallet: this.wallet.trim(),
+                mintAmount
+              })
+            });
+            const d = await r.json();
+            resolve(d.mintTxHash && d.mintTxHash !== "PI_PAID_PENDING_WALLET" ? d.mintTxHash : txid);
+          },
+          onCancel: () => reject(new Error("Pi payment cancelled.")),
+          onError: (err) => reject(err)
+        }
+      );
+    });
   }
   async loadVault() {
     const r = await fetch("/api/vault");
