@@ -255,7 +255,7 @@ export default () => {
       <div class="topbar">
         <div class="brand">
           <div class="crest">Au</div>
-          <div><div class="brand-name">COMEX Jewellers</div><div class="brand-tag">999 Gold Savings & 916 Fine Jewellery</div></div>
+          <div><div class="brand-name">COMEX Jewellers</div><div class="brand-tag">999 Gold • 916 Fine Jewellery</div></div>
         </div>
         <Show when={pioneer()} fallback={<button class="auth-btn" onClick={handleLogin}>Sign in with Pi</button>}>
           <span class="user-pill">● @{pioneer()}</span>
