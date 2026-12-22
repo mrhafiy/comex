@@ -175,7 +175,7 @@ export default () => {
         position: "absolute", bottom: "4px", right: "8px",
         "font-size": "0.68rem", color: "#94a3b8", "pointer-events": "none"
       }}>
-        Swipe 3D Gold Bar & π Coin ↻
+        
       </div>
     </div>
   );
