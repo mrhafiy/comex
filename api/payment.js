@@ -24,9 +24,9 @@ module.exports = async function handler(req, res) {
       });
       const piData = await r.json();
 
-      // Send CMXGOLD from Distributor to User Wallet if keys are configured
-      let mintTxHash = "SKIPPED_NO_KEYS";
-      if (process.env.ISSUER_PUBLIC && process.env.DIST_SECRET && userWallet) {
+      let mintTxHash = "PI_PAID_PENDING_WALLET";
+      const validGWallet = typeof userWallet === "string" && /^G[A-Z2-7]{55}$/.test(userWallet.trim());
+      if (process.env.ISSUER_PUBLIC && process.env.DIST_SECRET && validGWallet && Number(mintAmount) > 0) {
         const RPC_URL = "https://api.testnet." + "minepi" + ".com";
         const server = new StellarSdk.Horizon.Server(RPC_URL);
         const distKeypair = StellarSdk.Keypair.fromSecret(process.env.DIST_SECRET);
@@ -39,9 +39,9 @@ module.exports = async function handler(req, res) {
         })
           .addOperation(
             StellarSdk.Operation.payment({
-              destination: userWallet,
+              destination: userWallet.trim(),
               asset: cmxGold,
-              amount: String(mintAmount || 1)
+              amount: String(mintAmount)
             })
           )
           .setTimeout(30)
@@ -52,8 +52,10 @@ module.exports = async function handler(req, res) {
         mintTxHash = txResult.hash;
       }
 
-      return res.status(200).json({ status: "minted", mintTxHash, piData });
+      return res.status(200).json({ status: "completed", mintTxHash, piData });
     }
+
+    return res.status(400).json({ error: "Unknown payment action" });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
