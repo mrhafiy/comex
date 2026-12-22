@@ -18,6 +18,8 @@ export interface CatalogItem {
   name: string;
   purity: "999 (24K)" | "916 (22K)";
   category: "BULLION" | "JEWELLERY";
+  style: "WAFER" | "INGOT" | "CHARM" | "RING" | "BRACELET";
+  imageUrl?: string;
   cmx: number;
   grams: number;
   fee: number;

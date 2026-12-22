@@ -1,21 +1,25 @@
 <script lang="ts">
   import { comex, CATALOG } from "../stores/comex.svelte";
   import type { CatalogItem } from "../types/comex";
-
+  import PieceThumb from "./PieceThumb.svelte";
   let category = $state<"ALL" | "BULLION" | "JEWELLERY">("ALL");
+  let weightFilter = $state<"ALL" | 1 | 2 | 5>("ALL");
+  let styleFilter = $state<"ALL" | "CHARM" | "RING" | "BRACELET">("ALL");
   let checkoutOpen = $state(false);
-
   const filteredItems = $derived(
-    category === "ALL" ? CATALOG : CATALOG.filter((i) => i.category === category)
+    CATALOG.filter((i) => {
+      if (category !== "ALL" && i.category !== category) return false;
+      if (weightFilter !== "ALL" && i.grams !== weightFilter) return false;
+      if (category === "JEWELLERY" && styleFilter !== "ALL" && i.style !== styleFilter) return false;
+      return true;
+    })
   );
-
   const totalCmx = $derived(comex.selectedPiece.cmx * comex.pieceQty);
   const totalGrams = $derived((comex.selectedPiece.grams * comex.pieceQty).toFixed(2));
   const totalFeeUsd = $derived(comex.selectedPiece.fee * comex.pieceQty);
   const rawPayableUsd = $derived(
     comex.shopPayMode === "REDEEM_CMX" ? totalFeeUsd : totalCmx * comex.unitUsd + totalFeeUsd
   );
-
   const availLoyaltyCmx = $derived(Number(comex.profile?.loyalty_cmx || 0));
   const usableLoyaltyCmx = $derived(
     availLoyaltyCmx > 0
@@ -24,7 +28,6 @@
   );
   const loyaltyDiscountUsd = $derived(comex.useLoyaltyDiscount ? usableLoyaltyCmx * comex.unitUsd : 0);
   const finalPayableUsd = $derived(Math.max(0.5, rawPayableUsd - loyaltyDiscountUsd));
-
   function openCheckout(item: CatalogItem) {
     comex.selectedPiece = item;
     comex.pieceQty = 1;
@@ -32,30 +35,67 @@
     checkoutOpen = true;
   }
 </script>
-
 <div class="panel" style="padding: 16px 14px;">
-  <div style="margin-bottom: 14px; padding: 0 2px;">
+  <div style="margin-bottom: 12px; padding: 0 2px;">
     <div class="panel-head" style="margin-bottom: 4px; font-size: 1.05rem;">COMEX Jewellery Boutique</div>
     <div style="font-size: 0.76rem; color: #57534e; line-height: 1.35;">999.9 Assay Wafers & 916 (22K) Hallmarked Pieces</div>
   </div>
-
-  <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 16px;">
-    <button type="button" class="seg-btn {category === 'ALL' ? 'active' : ''}" style="padding: 10px 6px;" onclick={() => (category = "ALL")}>All ({CATALOG.length})</button>
-    <button type="button" class="seg-btn {category === 'BULLION' ? 'active' : ''}" style="padding: 10px 6px;" onclick={() => (category = "BULLION")}>999 Wafers</button>
-    <button type="button" class="seg-btn {category === 'JEWELLERY' ? 'active' : ''}" style="padding: 10px 6px;" onclick={() => (category = "JEWELLERY")}>916 Jewellery</button>
+  <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+    <button type="button" class="seg-btn {category === 'ALL' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "ALL"; styleFilter = "ALL"; }}>
+      All ({CATALOG.length})
+    </button>
+    <button type="button" class="seg-btn {category === 'BULLION' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "BULLION"; styleFilter = "ALL"; }}>
+      999 Wafers
+    </button>
+    <button type="button" class="seg-btn {category === 'JEWELLERY' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => (category = "JEWELLERY")}>
+      916 Jewellery
+    </button>
   </div>
-
+  <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: {category === 'JEWELLERY' ? '8px' : '14px'};">
+    {#each [["ALL", "Any Weight"], [1, "1g"], [2, "2g"], [5, "5g"]] as [wVal, wLabel]}
+      <button
+        type="button"
+        onclick={() => (weightFilter = wVal as "ALL" | 1 | 2 | 5)}
+        style="padding: 5px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; cursor: pointer; border: 1px solid {weightFilter === wVal ? '#065f46' : '#d6cbb5'}; background: {weightFilter === wVal ? '#064e3b' : '#faf6ee'}; color: {weightFilter === wVal ? '#fef3c7' : '#57534e'};"
+      >
+        {wLabel}
+      </button>
+    {/each}
+  </div>
+  {#if category === "JEWELLERY"}
+    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;">
+      {#each [["ALL", "All 916"], ["CHARM", "Charms"], ["RING", "Rings"], ["BRACELET", "Bracelets"]] as [sVal, sLabel]}
+        <button
+          type="button"
+          onclick={() => (styleFilter = sVal as "ALL" | "CHARM" | "RING" | "BRACELET")}
+          style="padding: 5px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; cursor: pointer; border: 1px solid {styleFilter === sVal ? '#b45309' : '#d6cbb5'}; background: {styleFilter === sVal ? '#fef3c7' : '#fff'}; color: {styleFilter === sVal ? '#92400e' : '#57534e'};"
+        >
+          {sLabel}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  {#if filteredItems.length === 0}
+    <div class="list-card" style="text-align: center; padding: 18px; font-size: 0.78rem; color: #78716c;">
+      No pieces match this weight & style filter.
+      <button type="button" class="act-btn" style="margin-top: 8px; display: inline-block;" onclick={() => { category = "ALL"; weightFilter = "ALL"; styleFilter = "ALL"; }}>
+        Reset Filters
+      </button>
+    </div>
+  {/if}
   <div style="display: flex; flex-direction: column; gap: 12px;">
     {#each filteredItems as item (item.id)}
       <div class="list-card" style="margin-bottom: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-          <div>
-            <div style="font-weight: 700; color: #064e3b; font-size: 0.94rem; line-height: 1.25;">{item.name}</div>
-            <div style="font-size: 0.74rem; color: #78716c; margin-top: 4px; line-height: 1.4;">{item.desc}</div>
+        <div style="display: flex; align-items: flex-start; gap: 12px;">
+          <PieceThumb {item} />
+          <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;">
+              <div style="font-weight: 700; color: #064e3b; font-size: 0.92rem; line-height: 1.25;">{item.name}</div>
+              <span class="tag-verified" style="white-space: nowrap; flex-shrink: 0;">{item.badge}</span>
+            </div>
+            <div style="font-size: 0.73rem; color: #78716c; margin-top: 4px; line-height: 1.38;">{item.desc}</div>
           </div>
-          <span class="tag-verified" style="white-space: nowrap; flex-shrink: 0;">{item.badge}</span>
         </div>
-
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid #ede4d3;">
           <div style="font-size: 0.75rem; color: #44403c; line-height: 1.45;">
             <div>{item.purity} • <strong>{item.grams.toFixed(2)}g</strong> ({item.cmx} CMX)</div>
@@ -70,7 +110,6 @@
     {/each}
   </div>
 </div>
-
 {#if checkoutOpen}
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div class="modal-backdrop" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) checkoutOpen = false; }}>
@@ -79,7 +118,6 @@
         <div class="panel-head" style="margin-bottom: 0;">{comex.selectedPiece.name}</div>
         <button class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (checkoutOpen = false)}>Close</button>
       </div>
-
       <div class="seg-grid" style="grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
         <button type="button" class="seg-btn {comex.shopPayMode === 'REDEEM_CMX' ? 'active' : ''}" onclick={() => (comex.shopPayMode = "REDEEM_CMX")}>
           Redeem CMXGOLD
@@ -88,7 +126,6 @@
           Direct Purchase
         </button>
       </div>
-
       <div class="seg-grid" style="grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;">
         <button type="button" class="seg-btn {comex.fulfillMode === 'COUNTER_PICKUP' ? 'active' : ''}" onclick={() => (comex.fulfillMode = "COUNTER_PICKUP")}>
           Shop Pickup
@@ -97,7 +134,6 @@
           Insured Courier
         </button>
       </div>
-
       {#if comex.fulfillMode === "DELIVERY"}
         <label for="shop-name">Recipient Full Name</label>
         <input id="shop-name" bind:value={comex.custName} placeholder="Full name on ID" />
@@ -106,10 +142,8 @@
         <label for="shop-addr">Shipping Address</label>
         <input id="shop-addr" bind:value={comex.custAddr} placeholder="Street, Postcode, City, State" />
       {/if}
-
       <label for="shop-qty">Piece Quantity</label>
       <input id="shop-qty" type="number" bind:value={comex.pieceQty} min="1" step="1" />
-
       {#if comex.pioneer && usableLoyaltyCmx > 0}
         <button
           type="button"
@@ -125,7 +159,6 @@
           <span class="tag-verified">{comex.useLoyaltyDiscount ? "APPLIED" : "USE"}</span>
         </button>
       {/if}
-
       <div class="quote-strip" style="margin: 14px 0;">
         {#if comex.shopPayMode === "REDEEM_CMX"}
           <span>Redeem: <strong>{totalCmx} CMX ({totalGrams}g)</strong></span>
@@ -135,7 +168,6 @@
           <span>Total: <strong>${finalPayableUsd.toFixed(2)} {comex.fmtLocal(finalPayableUsd)}</strong></span>
         {/if}
       </div>
-
       <button class="cta-gold" onclick={() => { checkoutOpen = false; comex.handleShopCheckout(); }}>
         {!comex.pioneer
           ? "Sign in with Pi to Order"

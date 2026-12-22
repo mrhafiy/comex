@@ -24,11 +24,12 @@ declare global {
   }
 }
 export const CATALOG: CatalogItem[] = [
-  { id: "wafer1", name: "1g 999.9 Gold Wafer", purity: "999 (24K)", category: "BULLION", cmx: 100, grams: 1.0, fee: 12, badge: "LBMA ASSAY", desc: "Tamper-evident serialized 24K investment wafer." },
-  { id: "wafer5", name: "5g 999.9 Sovereign Ingot", purity: "999 (24K)", category: "BULLION", cmx: 500, grams: 5.0, fee: 22, badge: "LOW PREMIUM", desc: "Minted 5.00g 999.9 fine bullion bar with assay card." },
-  { id: "charm1", name: "1g 916 Heritage Charm", purity: "916 (22K)", category: "JEWELLERY", cmx: 100, grams: 1.0, fee: 18, badge: "GIFT EDITION", desc: "Hand-finished 22K gold pendant charm in velvet box." },
-  { id: "ring2", name: "2g 916 Classic Band Ring", purity: "916 (22K)", category: "JEWELLERY", cmx: 200, grams: 2.0, fee: 28, badge: "BESTSELLER", desc: "Solid 22K everyday signet band crafted in Malaysia." },
-  { id: "brace5", name: "5g 916 Fine Chain Bracelet", purity: "916 (22K)", category: "JEWELLERY", cmx: 500, grams: 5.0, fee: 45, badge: "SIGNATURE", desc: "Artisan-linked 916 gold bracelet with hallmarked clasp." }
+  { id: "wafer1", name: "1g 999.9 Gold Wafer", purity: "999 (24K)", category: "BULLION", style: "WAFER", cmx: 100, grams: 1.0, fee: 12, badge: "LBMA ASSAY", desc: "Tamper-evident serialized 24K investment wafer." },
+  { id: "wafer5", name: "5g 999.9 Sovereign Ingot", purity: "999 (24K)", category: "BULLION", style: "INGOT", cmx: 500, grams: 5.0, fee: 22, badge: "LOW PREMIUM", desc: "Minted 5.00g 999.9 fine bullion bar with assay card." },
+  { id: "charm1", name: "1g 916 Heritage Charm", purity: "916 (22K)", category: "JEWELLERY", style: "CHARM", cmx: 100, grams: 1.0, fee: 18, badge: "GIFT EDITION", desc: "Hand-finished 22K gold pendant charm in velvet box." },
+  { id: "ring2", name: "2g 916 Classic Band Ring", purity: "916 (22K)", category: "JEWELLERY", style: "RING", cmx: 200, grams: 2.0, fee: 28, badge: "BESTSELLER", desc: "Solid 22K everyday signet band crafted in Malaysia." },
+  { id: "ring5", name: "5g 916 Floral Lintang Ring", purity: "916 (22K)", category: "JEWELLERY", style: "RING", cmx: 500, grams: 5.0, fee: 38, badge: "ARTISAN 916", desc: "Traditional Terengganu-inspired filigree 22K statement ring." },
+  { id: "brace5", name: "5g 916 Fine Chain Bracelet", purity: "916 (22K)", category: "JEWELLERY", style: "BRACELET", cmx: 500, grams: 5.0, fee: 45, badge: "SIGNATURE", desc: "Artisan-linked 916 gold bracelet with hallmarked clasp." }
 ];
 class ComexStore {
   tab = $state<TabId>("buy");
