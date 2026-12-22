@@ -25,6 +25,8 @@ export default () => {
   const [buyQty, setBuyQty] = createSignal(10);
   const [goalGrams, setGoalGrams] = createSignal(1.0);
   const [tradeModal, setTradeModal] = createSignal(false);
+  const [notice, setNotice] = createSignal("");
+  const notify = (msg) => { setNotice(msg); setTimeout(() => { if (setNotice) setNotice((cur) => cur === msg ? "" : cur); }, 5000); };
   const [showAdv, setShowAdv] = createSignal(false);
   const mySavedGrams = () => orders().filter((o) => o.order_type === "BUY_GOLD").reduce((s, o) => s + Number(o.cmxgold_amount) * 0.01, 0);
   const [tradeSide, setTradeSide] = createSignal("BUY");
@@ -71,7 +73,7 @@ export default () => {
   const handlePostP2p = async () => {
     if (!pioneer()) await handleLogin();
     if (!pioneer()) return;
-    if (!p2pPayDetails().trim()) return alert("Enter your DuitNow / Bank / Pi payout details.");
+    if (!p2pPayDetails().trim()) return notify("Enter your DuitNow / Bank / Pi payout details.");
     const res = await fetch("/api/p2p", {
       method: "POST",
       headers: authHeaders(),
@@ -89,7 +91,7 @@ export default () => {
     const d = await res.json();
     await loadP2p();
     setP2pSubTab("browse");
-    alert(d.listing_code ? `Offer ${d.listing_code} posted to P2P Market!` : `Error: ${d.error}`);
+    notify(d.listing_code ? `Offer ${d.listing_code} posted to P2P Market!` : `Error: ${d.error}`);
   };
 
   const handleP2pAction = async (id, action) => {
@@ -105,13 +107,13 @@ export default () => {
       })
     });
     const d = await res.json();
-    if (!res.ok) return alert(d.error || "Action failed");
+    if (!res.ok) return notify(d.error || "Action failed");
     await loadP2p();
   };
 
   const checkTrustline = async () => {
     const w = wallet().trim();
-    if (!w.startsWith("G") || w.length !== 56) return alert("Enter a valid 56-character G... wallet address first.");
+    if (!w.startsWith("G") || w.length !== 56) return notify("Enter a valid 56-character G... wallet address first.");
     const r = await fetch("/api/trustline?wallet=" + encodeURIComponent(w));
     const d = await r.json();
     setTrustInfo(d);
@@ -167,14 +169,14 @@ export default () => {
   };
 
   const handleLogin = async () => {
-    if (!piReady()) return alert("Open inside Pi Browser to sign in.");
+    if (!piReady()) return notify("Open inside Pi Browser to sign in.");
     try {
       const auth = await window.Pi.authenticate(["username", "payments", "wallet_address"], () => {});
       setPioneer(auth.user.username); setPiToken(auth.accessToken || ""); if (auth.user.wallet_address) setWallet(auth.user.wallet_address);
       await loadStaff();
       await loadOrders();
     } catch (e) {
-      alert("Sign-in cancelled.");
+      notify("Sign-in cancelled.");
     }
   };
 
@@ -194,7 +196,7 @@ export default () => {
     if (!pioneer()) await handleLogin();
     if (!pioneer()) return;
     if (wallet().trim() && (!wallet().trim().startsWith("G") || wallet().trim().length !== 56)) {
-      return alert("If entering a wallet address, it must be 56 characters starting with G.");
+      return notify("If entering a wallet address, it must be 56 characters starting with G.");
     }
     const res = await fetch("/api/orders", {
       method: "POST",
@@ -207,15 +209,15 @@ export default () => {
     });
     const data = await res.json();
     if (isAdmin()) await loadOrders();
-    alert(`Order ${data.order_code} recorded for @${pioneer()}!`);
+    notify(`Order ${data.order_code} recorded for @${pioneer()}!`);
   };
 
   const handleClaim = async () => {
     if (!pioneer()) await handleLogin();
     if (!pioneer()) return;
-    if (claimQty() < 100 || claimQty() % 100 !== 0) return alert("Select multiples of 100 CMXGOLD (1.00g).");
+    if (claimQty() < 100 || claimQty() % 100 !== 0) return notify("Select multiples of 100 CMXGOLD (1.00g).");
     if (fulfillMode() === "DELIVERY" && (!custName() || !custPhone() || !custAddr())) {
-      return alert("Please enter your Name, Phone, and Delivery Address.");
+      return notify("Please enter your Name, Phone, and Delivery Address.");
     }
     const count = claimQty() / 100;
     const res = await fetch("/api/orders", {
@@ -229,7 +231,7 @@ export default () => {
     });
     const data = await res.json();
     if (isAdmin()) await loadOrders();
-    alert(data.order_code ? "Redemption Ticket Created: " + data.order_code : "Order Error: " + (data.error || "Check Vercel Neon env"));
+    notify(data.order_code ? "Redemption Ticket Created: " + data.order_code : "Order Error: " + (data.error || "Check Vercel Neon env"));
   };
 
   const updateOrderStatus = async (id, status) => {
@@ -248,7 +250,7 @@ export default () => {
       body: JSON.stringify({ bar_code: newBarCode(), serial_number: newSerial(), refinery: newRefinery(), grams: Number(newGrams()), vault_location: "Kuala Lumpur Depository" })
     });
     await loadVault();
-    alert(`Added ${newBarCode()} (${newGrams()}g) to Vault!`);
+    notify(`Added ${newBarCode()} (${newGrams()}g) to Vault!`);
   };
   return (
     <div class="shell">
@@ -428,7 +430,7 @@ export default () => {
                 <strong>{escrowAddr() || "Configure DIST_PUBLIC in Vercel"}</strong>
               </div>
               <Show when={escrowAddr().startsWith("G")}>
-                <button class="act-btn" onClick={() => { navigator.clipboard?.writeText(escrowAddr()); alert("Escrow address copied!"); }}>Copy Escrow Address</button>
+                <button class="act-btn" onClick={() => { navigator.clipboard?.writeText(escrowAddr()); notify("Escrow address copied!"); }}>Copy Escrow Address</button>
               </Show>
             </div>
 
@@ -447,7 +449,7 @@ export default () => {
                   <Show when={!trustInfo().hasTrustline && trustInfo().unsignedXdr}>
                     <div style={{ "margin-bottom": "6px", color: "#b45309", "font-weight": "600" }}>Trustline not yet enabled. Sign this XDR in your Pi/Stellar Testnet wallet:</div>
                     <div style={{ background: "#fff", padding: "8px", "border-radius": "8px", border: "1px solid #d6cbb5", "font-family": "monospace", "font-size": "0.68rem", "margin-bottom": "6px" }}>{trustInfo().unsignedXdr}</div>
-                    <button class="act-btn" onClick={() => { navigator.clipboard?.writeText(trustInfo().unsignedXdr); alert("Unsigned Trustline XDR copied!"); }}>Copy Trustline XDR</button>
+                    <button class="act-btn" onClick={() => { navigator.clipboard?.writeText(trustInfo().unsignedXdr); notify("Unsigned Trustline XDR copied!"); }}>Copy Trustline XDR</button>
                   </Show>
                   <Show when={trustInfo().message || trustInfo().error}>
                     <div style={{ color: "#b45309" }}>{trustInfo().message || trustInfo().error}</div>
@@ -560,6 +562,18 @@ export default () => {
           ))}
         </div>
         </Show>
+      </Show>
+
+      
+      <Show when={notice()}>
+        <div class="boutique-toast-wrap">
+          <div class="boutique-toast">
+            <div style={{ "font-size": "0.82rem", "line-height": "1.4", "letter-spacing": "0.01em" }}>
+              <span style={{ color: "#fde68a", "font-weight": "700", "margin-right": "6px" }}>✦</span>{notice()}
+            </div>
+            <button type="button" onclick={() => setNotice("")} style={{ background: "rgba(254, 243, 199, 0.16)", border: "1px solid #d97706", color: "#fef3c7", "border-radius": "4px", "padding": "5px 10px", "font-size": "0.68rem", "text-transform": "uppercase", "letter-spacing": "0.08em", "cursor": "pointer", "flex-shrink": "0" }}>OK</button>
+          </div>
+        </div>
       </Show>
 
       <div class="dock-wrap">
