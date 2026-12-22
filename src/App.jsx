@@ -304,95 +304,22 @@ export default () => {
               </div>
             ))}
           </div>
-          <div class="quote-strip">
-            <span>Allocation: <strong>{(buyQty() * 0.01).toFixed(2)}g ({buyQty()} CMX)</strong></span>
-            <span>Est. Value: <strong>${(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd())).toFixed(2)} {fmtLocal(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd()))}</strong></span>
+          <label>Quantity (CMXGOLD)</label>
+          <input type="number" value={buyQty()} min="0.1" step="0.1" onInput={(e) => setBuyQty(parseFloat(e.target.value) || 0)} />
+          <label>Pi Wallet Address</label>
+          <input value={wallet()} onInput={(e) => setWallet(e.target.value)} placeholder="Auto-linked to your Pi Wallet" />
+          <Show when={tradeSide() === "SELL"}>
+            <label>Payout Method (Pi Wallet / DuitNow / Bank Account)</label>
+            <input value={payoutNote()} onInput={(e) => setPayoutNote(e.target.value)} placeholder="e.g. Pi @username, Wise tag, or Local Bank / E-Wallet ID" />
+          </Show>
+          <label>Escrow Transfer Reference (Optional Horizon TxHash)</label>
+            <input value={p2pDepositTx()} onInput={(e) => setP2pDepositTx(e.target.value)} placeholder="Paste 64-char TxHash after sending CMXGOLD to Escrow" />
+            <div class="quote-strip">
+            <span>Weight: <strong>{(buyQty() * 0.01).toFixed(3)} g</strong></span>
+            <span>Total: <strong style={{ color: "#b45309" }}>${(buyQty() * unitUsd()).toFixed(2)} {localCcy() !== "USD" ? "(" + fmtLocal(buyQty() * unitUsd()).replace("≈ ", "") + ")" : ""}</strong></span>
           </div>
-          <button class="cta-gold" onClick={() => setTradeModal(true)}>
-            {tradeSide() === "BUY" ? `Acquire ${(buyQty() * 0.01).toFixed(2)}g Gold` : `Sell Back ${(buyQty() * 0.01).toFixed(2)}g Gold`}
-          </button>
+          <button class="cta-gold" onClick={handleBuy}>{!pioneer() ? "Sign in to Trade" : tradeSide() === "BUY" ? `Buy ${(buyQty() * 0.01).toFixed(2)}g Gold` : `Sell ${(buyQty() * 0.01).toFixed(2)}g for Cash/Pi`}</button>
         </div>
-
-        <Show when={tradeModal()}>
-          <div class="modal-backdrop" onClick={(e) => { if (e.target.classList.contains("modal-backdrop")) setTradeModal(false); }}>
-            <div class="modal-sheet">
-              <div style={{ display: "flex", "justify-content": "space-between", "align-items": "center", "margin-bottom": "14px" }}>
-                <div class="panel-head" style={{ "margin-bottom": "0" }}>
-                  {tradeSide() === "BUY" ? "Private Bullion Acquisition" : "Instant Shop Buyback (-3%)"}
-                </div>
-                <button class="act-btn" style={{ background: "#e7dec8", color: "#44403c" }} onClick={() => setTradeModal(false)}>Close</button>
-              </div>
-              <label>Custom Quantity (1 CMXGOLD = 0.01g)</label>
-              <input type="number" value={buyQty()} min="1" step="1" onInput={(e) => setBuyQty(Math.max(1, parseFloat(e.target.value) || 1))} />
-              <Show when={tradeSide() === "SELL"}>
-                <label>Payout Destination (DuitNow / Bank / Pi Wallet)</label>
-                <input value={payoutNote()} onInput={(e) => setPayoutNote(e.target.value)} placeholder="e.g. DuitNow +6012... or Maybank 162..." />
-              </Show>
-              <div style={{ "margin-bottom": "12px" }}>
-                <button type="button" onClick={() => setShowAdv(!showAdv())} style={{ background: "none", border: "none", color: "#065f46", "font-size": "0.72rem", "font-weight": "600", cursor: "pointer", padding: "0" }}>
-                  {showAdv() ? "▾ Hide Wallet & XHhash Options" : "▸ Custom Pi Wallet & XHhash (Optional)"}
-                </button>
-              </div>
-              <Show when={showAdv()}>
-                <label>Pi Wallet Address (G...)</label>
-                <input value={wallet()} onInput={(e) => setWallet(e.target.value)} placeholder="Auto-linked to your Pi Wallet" />
-                <label>Transfer Reference (Optional Horizon XHhash)</label>
-                <input value={p2pDepositTx()} onInput={(e) => setP2pDepositTx(e.target.value)} placeholder="64-char Horizon TxHash" />
-              </Show>
-              <div class="quote-strip">
-                <span>Weight: <strong>{(buyQty() * 0.01).toFixed(3)}g</strong></span>
-                <span>Total: <strong>${(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd())).toFixed(2)} {fmtLocal(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd()))}</strong></span>
-              </div>
-              <button class="cta-gold" onClick={handleTrade}>
-                {!pioneer() ? "Sign in with Pi to Confirm" : tradeSide() === "BUY" ? `Confirm ${(buyQty() * 0.01).toFixed(2)}g Gold Order` : `Confirm ${(buyQty() * 0.01).toFixed(2)}g Buyback`}
-              </button>
-            </div>
-          </div>
-        </Show>
-          <div class="quote-strip">
-            <span>Allocation: <strong>{(buyQty() * 0.01).toFixed(2)}g ({buyQty()} CMX)</strong></span>
-            <span>Est. Value: <strong>${(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd())).toFixed(2)} {fmtLocal(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd()))}</strong></span>
-          </div>
-          <button class="cta-gold" onClick={() => setTradeModal(true)}>
-            {tradeSide() === "BUY" ? `Acquire ${(buyQty() * 0.01).toFixed(2)}g Gold` : `Sell Back ${(buyQty() * 0.01).toFixed(2)}g Gold`}
-          </button>
-
-        <Show when={tradeModal()}>
-          <div class="modal-backdrop" onClick={(e) => { if (e.target.classList.contains("modal-backdrop")) setTradeModal(false); }}>
-            <div class="modal-sheet">
-              <div style={{ display: "flex", "justify-content": "space-between", "align-items": "center", "margin-bottom": "14px" }}>
-                <div class="panel-head" style={{ "margin-bottom": "0" }}>
-                  {tradeSide() === "BUY" ? "Private Bullion Acquisition" : "Instant Shop Buyback (-3%)"}
-                </div>
-                <button class="act-btn" style={{ background: "#e7dec8", color: "#44403c" }} onClick={() => setTradeModal(false)}>Close</button>
-              </div>
-              <label>Custom Quantity (1 CMXGOLD = 0.01g)</label>
-              <input type="number" value={buyQty()} min="1" step="1" onInput={(e) => setBuyQty(Math.max(1, parseFloat(e.target.value) || 1))} />
-              <Show when={tradeSide() === "SELL"}>
-                <label>Payout Destination (DuitNow / Bank / Pi Wallet)</label>
-                <input value={payoutNote()} onInput={(e) => setPayoutNote(e.target.value)} placeholder="e.g. DuitNow +6012... or Maybank 162..." />
-              </Show>
-              <div style={{ "margin-bottom": "12px" }}>
-                <button type="button" onClick={() => setShowAdv(!showAdv())} style={{ background: "none", border: "none", color: "#065f46", "font-size": "0.72rem", "font-weight": "600", cursor: "pointer", padding: "0" }}>
-                  {showAdv() ? "▾ Hide Wallet & XHhash Options" : "▸ Custom Pi Wallet & XHhash (Optional)"}
-                </button>
-              </div>
-              <Show when={showAdv()}>
-                <label>Pi Wallet Address (G...)</label>
-                <input value={wallet()} onInput={(e) => setWallet(e.target.value)} placeholder="Auto-linked to your Pi Wallet" />
-                <label>Transfer Reference (Optional Horizon XHhash)</label>
-                <input value={p2pDepositTx()} onInput={(e) => setP2pDepositTx(e.target.value)} placeholder="64-char Horizon TxHash" />
-              </Show>
-              <div class="quote-strip">
-                <span>Weight: <strong>{(buyQty() * 0.01).toFixed(3)}g</strong></span>
-                <span>Total: <strong>${(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd())).toFixed(2)} {fmtLocal(buyQty() * (tradeSide() === "BUY" ? unitUsd() : buybackUsd()))}</strong></span>
-              </div>
-              <button class="cta-gold" onClick={submitTrade}>
-                {!pioneer() ? "Sign in with Pi to Confirm" : tradeSide() === "BUY" ? `Confirm ${(buyQty() * 0.01).toFixed(2)}g Gold Order` : `Confirm ${(buyQty() * 0.01).toFixed(2)}g Buyback`}
-              </button>
-            </div>
-          </div>
-        </Show>
       </Show>
 
       <Show when={tab() === "market"}>
