@@ -1,4 +1,3 @@
-const StellarSdk = require("@stellar/stellar-sdk");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
@@ -28,17 +27,17 @@ module.exports = async function handler(req, res) {
       const validGWallet = typeof userWallet === "string" && /^G[A-Z2-7]{55}$/.test(userWallet.trim());
       if (process.env.ISSUER_PUBLIC && process.env.DIST_SECRET && validGWallet && Number(mintAmount) > 0) {
         const RPC_URL = "https://api.testnet." + "minepi" + ".com";
-        const server = new StellarSdk.Horizon.Server(RPC_URL);
-        const distKeypair = StellarSdk.Keypair.fromSecret(process.env.DIST_SECRET);
-        const cmxGold = new StellarSdk.Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
+        const server = new (await import("@stellar/stellar-sdk")).Horizon.Server(RPC_URL);
+        const distKeypair = (await import("@stellar/stellar-sdk")).Keypair.fromSecret(process.env.DIST_SECRET);
+        const cmxGold = new (await import("@stellar/stellar-sdk")).Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
 
         const distAccount = await server.loadAccount(distKeypair.publicKey());
-        const tx = new StellarSdk.TransactionBuilder(distAccount, {
+        const tx = new (await import("@stellar/stellar-sdk")).TransactionBuilder(distAccount, {
           fee: StellarSdk.BASE_FEE,
           networkPassphrase: "Pi Testnet"
         })
           .addOperation(
-            StellarSdk.Operation.payment({
+            (await import("@stellar/stellar-sdk")).Operation.payment({
               destination: userWallet.trim(),
               asset: cmxGold,
               amount: String(mintAmount)

@@ -96,18 +96,18 @@ module.exports = async (req, res) => {
         if (isValidG && process.env.ISSUER_PUBLIC && process.env.DIST_SECRET) {
           const StellarSdk = await import("@stellar/stellar-sdk");
           const RPC_URL = "https://api.testnet." + "minepi" + ".com";
-          const server = new StellarSdk.Horizon.Server(RPC_URL);
-          const escrowKeypair = StellarSdk.Keypair.fromSecret(process.env.DIST_SECRET);
-          const cmxGold = new StellarSdk.Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
+          const server = new (await import("@stellar/stellar-sdk")).Horizon.Server(RPC_URL);
+          const escrowKeypair = (await import("@stellar/stellar-sdk")).Keypair.fromSecret(process.env.DIST_SECRET);
+          const cmxGold = new (await import("@stellar/stellar-sdk")).Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
           const netAmount = (Number(item.cmxgold_amount) * 0.99).toFixed(7);
 
           const escrowAccount = await server.loadAccount(escrowKeypair.publicKey());
-          const tx = new StellarSdk.TransactionBuilder(escrowAccount, {
+          const tx = new (await import("@stellar/stellar-sdk")).TransactionBuilder(escrowAccount, {
             fee: StellarSdk.BASE_FEE,
             networkPassphrase: "Pi Testnet"
           })
-            .addOperation(StellarSdk.Operation.payment({ destination: dest, asset: cmxGold, amount: netAmount }))
-            .addMemo(StellarSdk.Memo.text(item.listing_code))
+            .addOperation((await import("@stellar/stellar-sdk")).Operation.payment({ destination: dest, asset: cmxGold, amount: netAmount }))
+            .addMemo((await import("@stellar/stellar-sdk")).Memo.text(item.listing_code))
             .setTimeout(30)
             .build();
 
