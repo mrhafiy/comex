@@ -28,7 +28,7 @@ export default () => {
   const [showAdv, setShowAdv] = createSignal(false);
   const mySavedGrams = () => orders().filter((o) => o.order_type === "BUY_GOLD").reduce((s, o) => s + Number(o.cmxgold_amount) * 0.01, 0);
   const [tradeSide, setTradeSide] = createSignal("BUY");
-  const buybackUsd = () => Number(((tradeSide() === "BUY" ? (tradeSide() === "BUY" ? unitUsd() : buybackUsd()) : buybackUsd()) * 0.97).toFixed(2));
+  const buybackUsd = () => Number((unitUsd() * 0.97).toFixed(2));
   const [payoutNote, setPayoutNote] = createSignal("");
   const [wallet, setWallet] = createSignal("");
   const [claimQty, setClaimQty] = createSignal(100);
