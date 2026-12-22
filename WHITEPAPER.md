@@ -54,3 +54,12 @@ To eliminate single-key inflation risk, physical reserves follow a two-tier lock
 3. **P2P Marketplace Treasury Fee (1%):** Every peer-to-peer escrow settlement retains `1%` in `CMXGOLD`, compounding shop treasury gold reserves automatically.
 4. **Delta-Neutral Restocking Rule:** Customer inflows are swept into physical wholesale bullion in `100g` tranches to eliminate price-volatility exposure between digital liabilities and physical stock.
 5. **Multi-Shop RWA Licensing:** Regional jewellers can onboard as verified vault nodes under a `0.25%` protocol fee.
+
+---
+
+## 7. Smart Contract Methods & Role Governance (`contracts/src/lib.rs`)
+- **Custody & Audit:** `init(admin, auditor, treasury)`, `register_bar(bar_code, serial, grams, assay_sha256)`, `attest_bar(bar_code)`, `reserve_ratio_bps()`.
+- **SEP-41 Token & Allowances:** `mint(to, amount)`, `transfer(from, to, amount)`, `approve(from, spender, amount)`, `transfer_from(spender, from, to, amount)`, `balance(id)`.
+- **Liquidity & Redemption:** `sell_back(holder, amount)` (returns tokens to shop treasury), `redeem_burn(holder, amount)` (burns `100 CMXGOLD` / `1.00g` multiples and deducts vaulted weight).
+- **On-Chain P2P Escrow:** `create_p2p_offer(seller, amount)`, `lock_p2p_offer(escrow_id, buyer)`, `release_p2p_offer(escrow_id, caller)` (99% buyer / 1% treasury split), `cancel_p2p_offer(escrow_id, caller)`.
+- **Security & Governance:** `set_paused(paused)`, `propose_admin(new_admin)`, `accept_admin()`, plus 3-tier off-chain operational RBAC (`OWNER`, `STAFF`, `USER`).

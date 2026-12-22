@@ -48,6 +48,10 @@ cargo build --manifest-path contracts/Cargo.toml --target wasm32-unknown-unknown
 cargo test --manifest-path contracts/Cargo.toml
 ```
 
+## Smart Contract & Role Architecture
+- **Soroban RWA Contract (`contracts/src/lib.rs`):** Includes 1:1 reserve solvency caps, on-chain P2P escrow (`99%` buyer / `1%` treasury fee), `sell_back` treasury returns, `redeem_burn` physical redemptions, SEP-41 allowances, and 2-step admin rotation.
+- **Role-Based Access Control (`api/staff.js`):** Separates `OWNER` (full vault + staff management), `STAFF` (order fulfillment & courier dispatch), and `USER` (buy, sell, P2P, redeem).
+
 ## Security Controls
 - **Server-Side Pi Token Auth (`api/_auth.js`):** Verifies `Authorization: Bearer <accessToken>` directly against Pi's `/v2/me` endpoint.
 - **PDPA-Grade PII Encryption:** Customer names, phone numbers, and delivery addresses are encrypted at rest via `AES-256-GCM`.
