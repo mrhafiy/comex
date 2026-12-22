@@ -213,3 +213,38 @@ input:focus { border-color: #065f46; box-shadow: 0 0 0 3px rgba(6, 95, 70, 0.1);
 .act-btn, .auth-btn {
   box-shadow: 0 2px 5px rgba(6, 78, 59, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
+
+/* Haute Joaillerie Typography (Tiffany-Inspired Editorial Serif + Light Geometric Sans) */
+body, input, button {
+  font-family: "Montserrat", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.015em;
+}
+
+.brand-name, .panel-head {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.brand-name { font-size: 1.32rem; }
+.panel-head { font-size: 1.24rem; }
+
+.price-main {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.brand-tag, .price-sub, label {
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.seg-btn, .cta-gold, .act-btn, .auth-btn, .user-pill, .dock-tab {
+  font-family: "Montserrat", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.cta-gold { font-weight: 600; letter-spacing: 0.05em; }
