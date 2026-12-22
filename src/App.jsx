@@ -87,7 +87,6 @@ export default () => {
       })
     });
     const d = await res.json();
-    if (action === "RELEASE" && d.releaseTxHash) alert("Released on-chain! Tx: " + d.releaseTxHash);
     await loadP2p();
     setP2pSubTab("browse");
     alert(d.listing_code ? `Offer ${d.listing_code} posted to P2P Market!` : `Error: ${d.error}`);

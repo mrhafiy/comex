@@ -254,7 +254,7 @@ body {
   font-weight: 300;
 }
 
-.vault-hero, .panel, seg-btn, .list-card, .auth-btn, .user-pill, .dock {
+.vault-hero, .panel, .seg-btn, .list-card, .auth-btn, .user-pill, .dock {
   border-radius: 8px !important;
 }
 
