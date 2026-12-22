@@ -10,7 +10,7 @@ export default () => {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
-    camera.position.set(0, 1.75, 4.65);
+    camera.position.set(0, 1.8, 5.05);
     camera.lookAt(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -101,7 +101,7 @@ export default () => {
       roughness: 0.2
     });
     const coin = new THREE.Mesh(coinGeo, [coinEdgeMat, coinFaceMat, coinFaceMat]);
-    coin.position.set(1.66, 0.08, 0.38);
+    coin.position.set(1.75, 0.08, 0.38);
     coin.rotation.set(0.65, 0, -0.25);
     group.add(coin);
 
