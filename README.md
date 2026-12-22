@@ -1,4 +1,4 @@
-![COMEX Jewellers Crest](public/logo.svg)
+![COMEX Jewellers Crest](public/logo.png)
 
 # COMEX Jewellers — 1:1 Fractional Gold & P2P Bullion Protocol
 
