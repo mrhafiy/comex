@@ -7,3 +7,4 @@ contracts/target/
 *.log
 .DS_Store
 text.md
+public/validation-key.txt
