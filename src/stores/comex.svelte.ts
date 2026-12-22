@@ -1,6 +1,6 @@
 import type {
   TabId, TradeSide, UserRole, FulfillMode,
-  GoldBar, CatalogItem, ComexOrder, P2PListing, StaffMember
+  GoldBar, CatalogItem, ComexOrder, P2PListing, StaffMember, PioneerProfile
 } from "../types/comex";
 declare global {
   interface PiPaymentCallbacks {
@@ -41,6 +41,7 @@ class ComexStore {
   p2pList = $state<P2PListing[]>([]);
   staffList = $state<StaffMember[]>([]);
   userRole = $state<UserRole>("USER");
+  profile = $state<PioneerProfile | null>(null);
   spotGram = $state(117.05);
   piUsdRate = $state(1.0);
   unitUsd = $state(1.17);
@@ -140,7 +141,7 @@ class ComexStore {
   async loadOrders() {
     if (!this.pioneer) return;
     const r = await fetch("/api/orders", { headers: this.authHeaders() });
-    if (r.ok) { const d = await r.json(); this.orders = d.orders || []; }
+    if (r.ok) { const d = await r.json(); this.orders = d.orders || []; if (d.profile) this.profile = d.profile; }
   }
   async loadP2p() {
     const r = await fetch("/api/p2p");
@@ -185,7 +186,8 @@ class ComexStore {
     });
     const data = await res.json();
     await this.loadOrders();
-    this.notify(data.order_code ? `Order ${data.order_code} confirmed for @${this.pioneer}!` : `Order Error: ${data.error || "Check logs"}`);
+    const reb = Number(data.loyalty_earned) > 0 ? ` (+${Number(data.loyalty_earned).toFixed(4)} CMX loyalty)` : "";
+    this.notify(data.order_code ? `Order ${data.order_code} confirmed!${reb}` : `Order Error: ${data.error || "Check logs"}`);
   }
   async handleShopCheckout() {
     if (!this.pioneer) await this.handleLogin();
@@ -223,7 +225,8 @@ class ComexStore {
     });
     const data = await res.json();
     await this.loadOrders();
-    this.notify(data.order_code ? `Boutique Order Paid & Created: ${data.order_code}` : `Order Error: ${data.error || "Check Neon env"}`);
+    const reb = Number(data.loyalty_earned) > 0 ? ` (+${Number(data.loyalty_earned).toFixed(4)} CMX loyalty)` : "";
+    this.notify(data.order_code ? `Boutique Order ${data.order_code} created!${reb}` : `Order Error: ${data.error || "Check Neon env"}`);
   }
   async handlePostP2p() {
     if (!this.pioneer) await this.handleLogin();
@@ -267,8 +270,10 @@ class ComexStore {
     this.trustInfo = await r.json();
   }
   async updateOrderStatus(id: number, status: string) {
-    await fetch("/api/orders", { method: "PATCH", headers: this.authHeaders(), body: JSON.stringify({ id, status }) });
-    await this.loadOrders();
+    const r = await fetch("/api/orders", { method: "PATCH", headers: this.authHeaders(), body: JSON.stringify({ id, status }) });
+    const d = await r.json();
+    await Promise.all([this.loadOrders(), this.loadVault()]);
+    if (Number(d.vaultDeductedGrams) > 0) this.notify(`Fulfilled! Deducted ${d.vaultDeductedGrams}g from Vault reserve.`);
   }
   async handleAddBar() {
     const r = await fetch("/api/vault", {

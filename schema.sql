@@ -54,3 +54,12 @@ CREATE TABLE IF NOT EXISTS shop_staff (
   added_by TEXT NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS pioneer_profiles (
+  pi_username TEXT PRIMARY KEY,
+  tier TEXT DEFAULT 'MEMBER',
+  loyalty_cmx NUMERIC(14,4) DEFAULT 0,
+  total_orders INTEGER DEFAULT 0,
+  total_grams NUMERIC(12,3) DEFAULT 0,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);

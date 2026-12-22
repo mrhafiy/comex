@@ -58,3 +58,11 @@ export interface StaffMember {
   pi_username: string;
   role: UserRole;
 }
+
+export interface PioneerProfile {
+  pi_username: string;
+  tier: "MEMBER" | "SILVER" | "GOLD" | "SOVEREIGN";
+  loyalty_cmx: number;
+  total_orders: number;
+  total_grams: number;
+}
