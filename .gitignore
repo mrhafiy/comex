@@ -6,3 +6,4 @@ dist/
 contracts/target/
 *.log
 .DS_Store
+text.md

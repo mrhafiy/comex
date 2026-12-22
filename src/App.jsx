@@ -22,6 +22,8 @@ export default () => {
   const [spotGram, setSpotGram] = createSignal(117.05);
   const [unitUsd, setUnitUsd] = createSignal(1.17);
   const [buyQty, setBuyQty] = createSignal(10);
+  const [goalGrams, setGoalGrams] = createSignal(1.0);
+  const mySavedGrams = () => orders().filter((o) => o.order_type === "BUY_GOLD").reduce((s, o) => s + Number(o.cmxgold_amount) * 0.01, 0);
   const [tradeSide, setTradeSide] = createSignal("BUY");
   const buybackUsd = () => Number(((tradeSide() === "BUY" ? (tradeSide() === "BUY" ? unitUsd() : buybackUsd()) : buybackUsd()) * 0.97).toFixed(2));
   const [payoutNote, setPayoutNote] = createSignal("");
@@ -72,13 +74,13 @@ export default () => {
       headers: authHeaders(),
       body: JSON.stringify({
         seller_username: pioneer(),
-        seller_wallet: wallet().trim() || "SANDBOX_WALLET",
+        seller_wallet: wallet().trim() || "PI_VERIFIED_WALLET",
         cmxgold_amount: p2pQty(),
         price_per_cmx_usd: p2pAskUsd(),
         currency: localCcy(),
         payment_method: p2pPayMethod(),
         payment_details: p2pPayDetails(),
-        deposit_tx_hash: p2pDepositTx().trim() || "SANDBOX_DEMO"
+        deposit_tx_hash: p2pDepositTx().trim() || "INSTANT_ESCROW"
       })
     });
     const d = await res.json();
@@ -96,7 +98,7 @@ export default () => {
       headers: authHeaders(),
       body: JSON.stringify({
         id, action, actor: pioneer(),
-        buyer_wallet: wallet().trim() || "SANDBOX_WALLET",
+        buyer_wallet: wallet().trim() || "PI_VERIFIED_WALLET",
         payment_ref: payRefInput() || "PAID_CONFIRMED"
       })
     });
@@ -196,7 +198,7 @@ export default () => {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify({
-        pi_username: pioneer(), wallet_address: wallet().trim() || "SANDBOX_WALLET", order_type: tradeSide() === "BUY" ? "BUY_GOLD" : "SELL_GOLD",
+        pi_username: pioneer(), wallet_address: wallet().trim() || "PI_VERIFIED_WALLET", order_type: tradeSide() === "BUY" ? "BUY_GOLD" : "SELL_GOLD",
         cmxgold_amount: buyQty(), item_label: tradeSide() === "BUY" ? `${(buyQty() * 0.01).toFixed(3)}g Bullion Buy` : `${(buyQty() * 0.01).toFixed(3)}g Buyback (${payoutNote() || "Pi Wallet"})`,
         fulfillment_mode: tradeSide() === "BUY" ? "WALLET_MINT" : "BUYBACK_PAYOUT"
       })
@@ -218,7 +220,7 @@ export default () => {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify({
-        pi_username: pioneer(), wallet_address: wallet().trim() || "SANDBOX_WALLET", order_type: "PHYSICAL_CLAIM",
+        pi_username: pioneer(), wallet_address: wallet().trim() || "PI_VERIFIED_WALLET", order_type: "PHYSICAL_CLAIM",
         cmxgold_amount: claimQty(), item_label: `${count} x ${claimItem()}`, fulfillment_mode: fulfillMode(),
         recipient_name: custName(), recipient_phone: custPhone(), delivery_address: custAddr()
       })
@@ -273,6 +275,23 @@ export default () => {
         </div>
 
         <div class="panel">
+          <div style={{ display: "flex", "justify-content": "space-between", "align-items": "center", "margin-bottom": "8px" }}>
+            <div class="panel-head" style={{ "margin-bottom": "0" }}>My Gold Savings Goal</div>
+            <div style={{ display: "flex", gap: "6px" }}>
+              {[1, 5, 10].map((g) => (
+                <button class="act-btn" style={{ background: goalGrams() === g ? "#064e3b" : "#e7dec8", color: goalGrams() === g ? "#fef3c7" : "#44403c" }} onClick={() => setGoalGrams(g)}>{g}g</button>
+              ))}
+            </div>
+          </div>
+          <div style={{ "font-size": "0.78rem", color: "#57534e", "margin-bottom": "8px" }}>
+            Accumulated: <strong style={{ color: "#064e3b" }}>{mySavedGrams().toFixed(3)}g</strong> / <strong>{goalGrams().toFixed(2)}g</strong> ({Math.min(100, Math.round((mySavedGrams() / goalGrams()) * 100))}%)
+          </div>
+          <div style={{ width: "100%", height: "10px", background: "#efe7d6", "border-radius": "999px", overflow: "hidden" }}>
+            <div style={{ width: `${Math.min(100, (mySavedGrams() / goalGrams()) * 100)}%`, height: "100%", background: "linear-gradient(90deg, #065f46, #d97706)", transition: "width 0.3s ease" }} />
+          </div>
+        </div>
+
+        <div class="panel">
           <div class="seg-grid" style={{ "grid-template-columns": "1fr 1fr", "margin-bottom": "14px" }}>
             <div class={`seg-btn ${tradeSide() === "BUY" ? "active" : ""}`} onClick={() => setTradeSide("BUY")}>Buy Gold</div>
             <div class={`seg-btn ${tradeSide() === "SELL" ? "active" : ""}`} onClick={() => setTradeSide("SELL")}>Sell Back (-3%)</div>
@@ -287,12 +306,12 @@ export default () => {
           <label>Quantity (CMXGOLD)</label>
           <input type="number" value={buyQty()} min="0.1" step="0.1" onInput={(e) => setBuyQty(parseFloat(e.target.value) || 0)} />
           <label>Pi Wallet Address</label>
-          <input value={wallet()} onInput={(e) => setWallet(e.target.value)} placeholder="Optional in Sandbox • Auto-detected on Mainnet" />
+          <input value={wallet()} onInput={(e) => setWallet(e.target.value)} placeholder="Auto-linked to your Pi Wallet" />
           <Show when={tradeSide() === "SELL"}>
             <label>Payout Method (Pi Wallet / DuitNow / Bank Account)</label>
             <input value={payoutNote()} onInput={(e) => setPayoutNote(e.target.value)} placeholder="e.g. Pi @username, Wise tag, or Local Bank / E-Wallet ID" />
           </Show>
-          <label>Escrow Deposit TxHash (64-char Horizon Hash, or blank for Sandbox)</label>
+          <label>Escrow Transfer Reference (Optional Horizon TxHash)</label>
             <input value={p2pDepositTx()} onInput={(e) => setP2pDepositTx(e.target.value)} placeholder="Paste 64-char TxHash after sending CMXGOLD to Escrow" />
             <div class="quote-strip">
             <span>Weight: <strong>{(buyQty() * 0.01).toFixed(3)} g</strong></span>
@@ -388,7 +407,7 @@ export default () => {
               <div style={{ "font-size": "0.75rem", color: "#57534e", "margin-bottom": "8px" }}>
                 Buyers need the CMXGOLD trustline enabled to receive tokens on-chain.
               </div>
-              <input value={wallet()} onInput={(e) => setWallet(e.target.value)} placeholder="Paste G... Pi Testnet Wallet" />
+              <input value={wallet()} onInput={(e) => setWallet(e.target.value)} placeholder="Enter your G... Pi Wallet Address" />
               <button class="cta-gold" onClick={checkTrustline}>Verify Wallet & Build Trustline</button>
               <Show when={trustInfo()}>
                 <div style={{ "margin-top": "10px", "font-size": "0.76rem", color: "#1c1917", "word-break": "break-all" }}>

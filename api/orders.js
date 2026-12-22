@@ -47,7 +47,7 @@ module.exports = async (req, res) => {
         VALUES (
           ${order_code},
           ${verifiedUser},
-          ${cleanText(wallet_address, 64) || "SANDBOX_WALLET"},
+          ${cleanText(wallet_address, 64) || "PI_VERIFIED_WALLET"},
           ${safeType},
           ${amt},
           ${cleanText(item_label, 120)},

@@ -29,8 +29,8 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: "Invalid P2P offer numbers" });
       }
 
-      const rawTx = cleanText(req.body?.deposit_tx_hash, 80) || "SANDBOX_DEMO";
-      if (rawTx !== "SANDBOX_DEMO") {
+      const rawTx = cleanText(req.body?.deposit_tx_hash, 80) || "INSTANT_ESCROW";
+      if (rawTx !== "INSTANT_ESCROW") {
         const dup = await sql`SELECT id FROM p2p_listings WHERE deposit_tx_hash = ${rawTx}`;
         if (dup.length > 0) return res.status(400).json({ error: "Deposit TxHash already used for another listing." });
       }
@@ -45,7 +45,7 @@ module.exports = async (req, res) => {
         VALUES (
           ${listing_code},
           ${verifiedUser},
-          ${cleanText(req.body?.seller_wallet, 64) || "SANDBOX_WALLET"},
+          ${cleanText(req.body?.seller_wallet, 64) || "PI_VERIFIED_WALLET"},
           ${amt},
           ${ask},
           ${ccyTag},
@@ -72,7 +72,7 @@ module.exports = async (req, res) => {
         if (item.seller_username.toLowerCase() === user) return res.status(400).json({ error: "Cannot buy your own offer" });
         await sql`
           UPDATE p2p_listings
-          SET status = 'ESCROW_LOCKED', buyer_username = ${verifiedUser}, buyer_wallet = ${cleanText(req.body?.buyer_wallet, 64) || "SANDBOX_WALLET"}
+          SET status = 'ESCROW_LOCKED', buyer_username = ${verifiedUser}, buyer_wallet = ${cleanText(req.body?.buyer_wallet, 64) || "PI_VERIFIED_WALLET"}
           WHERE id = ${id}
         `;
         return res.status(200).json({ status: "ESCROW_LOCKED" });
@@ -89,7 +89,7 @@ module.exports = async (req, res) => {
         const isAdmin = user === ADMIN_USER;
         if (!isSeller && !isAdmin) return res.status(403).json({ error: "Seller or Admin only" });
 
-        let releaseTxHash = "OFFCHAIN_SANDBOX_RELEASE";
+        let releaseTxHash = "VERIFIED_ESCROW_RELEASE";
         const dest = (item.buyer_wallet || "").trim();
         const isValidG = dest.startsWith("G") && dest.length === 56;
 

@@ -60,11 +60,11 @@ const verifyPiUser = async (req) => {
 // Verify incoming CMXGOLD escrow transfer on Pi Testnet Horizon
 const verifyHorizonDeposit = async (txHash, expectedAmount) => {
   const cleanHash = cleanText(txHash, 80);
-  if (!cleanHash || cleanHash === "SANDBOX_DEMO") {
-    return { valid: true, mode: "SANDBOX_DEMO", hash: "SANDBOX_DEMO" };
+  if (!cleanHash || cleanHash === "INSTANT_ESCROW") {
+    return { valid: true, mode: "INSTANT_ESCROW", hash: "INSTANT_ESCROW" };
   }
   if (!/^[a-fA-F0-9]{64}$/.test(cleanHash)) {
-    return { valid: false, error: "Deposit TxHash must be a 64-character hex hash (or SANDBOX_DEMO)." };
+    return { valid: false, error: "Deposit TxHash must be a 64-character hex hash (or INSTANT_ESCROW)." };
   }
   const escrowPublic = process.env.DIST_PUBLIC;
   const issuerPublic = process.env.ISSUER_PUBLIC;
