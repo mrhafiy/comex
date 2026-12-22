@@ -45,3 +45,12 @@ To eliminate single-key inflation risk, physical reserves follow a two-tier lock
 - **100% Physical Existence:** No unallocated paper gold or fractional-reserve lending—every `CMXGOLD` corresponds to specific serial-numbered bars in custody.
 - **Immediate Constructive Possession (*Qabd Hukmi*):** On-chain settlement assigns immediate ownership rights over allocated bullion weight upon payment completion.
 - **Emergency Circuit Breaker:** `set_paused(true)` halts minting, transfers, and burns during security audits or key rotations without affecting existing holder balances.
+
+---
+
+## 6. Commercial Business Model & Treasury Hedging Framework
+1. **Wholesale-to-Retail Spread (4%–5% Round-Trip):** Vault reserves are sourced in low-premium `100g–1kg` wholesale `999.9` bars and retailed in `0.01g` fractional units (`+2%` Ask / `-3%` Bid).
+2. **916 Jewellery Conversion & Workmanship (*Upah*):** Redemptions into `916 (22K)` jewellery capture transparent workmanship fees plus the `999`-to-`916` purity alloy differential.
+3. **P2P Marketplace Treasury Fee (1%):** Every peer-to-peer escrow settlement retains `1%` in `CMXGOLD`, compounding shop treasury gold reserves automatically.
+4. **Delta-Neutral Restocking Rule:** Customer inflows are swept into physical wholesale bullion in `100g` tranches to eliminate price-volatility exposure between digital liabilities and physical stock.
+5. **Multi-Shop RWA Licensing:** Regional jewellers can onboard as verified vault nodes under a `0.25%` protocol fee.
