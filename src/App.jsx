@@ -1,5 +1,6 @@
 import { createSignal, onMount, Show } from "solid-js";
 import GoldBar3D from "./components/GoldBar3D";
+import GoldChart from "./components/GoldChart";
 
 export default () => {
   const [tab, setTab] = createSignal("buy");
@@ -461,6 +462,7 @@ export default () => {
       </Show>
 
       <Show when={tab() === "bars"}>
+        <GoldChart spotGram={spotGram()} fmtLocal={fmtLocal} />
         <div class="panel">
           <div class="panel-head">Shop Gold Reserve ({totalGrams().toLocaleString()}g)</div>
           {bars().map((b, idx) => (
