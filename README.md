@@ -1,3 +1,5 @@
+![COMEX Jewellers Crest](public/logo.svg)
+
 # COMEX Jewellers — 1:1 Fractional Gold & P2P Bullion Protocol
 
 A production-grade Real-World Asset (RWA) gold savings, fine jewellery redemption, and Peer-to-Peer (P2P) bullion marketplace built for **Pi Network (Protocol 23)**.
