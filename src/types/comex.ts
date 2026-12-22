@@ -68,3 +68,12 @@ export interface PioneerProfile {
   total_orders: number;
   total_grams: number;
 }
+
+export interface AutoSavePlan {
+  serviceId: number;
+  label: string;
+  piMonthly: number;
+  cmxMonthly: number;
+  gramsMonthly: number;
+  monthsTo1g: number;
+}

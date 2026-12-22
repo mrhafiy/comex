@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { comex } from "../stores/comex.svelte";
+  import { comex, AUTOSAVE_PLANS } from "../stores/comex.svelte";
   import GoldBar3D from "./GoldBar3D.svelte";
 
   let tradeModal = $state(false);
@@ -8,6 +8,7 @@
   const unitRate = $derived(comex.tradeSide === "BUY" ? comex.unitUsd : comex.buybackUsd);
   const estTotal = $derived(comex.buyQty * unitRate);
   const goalPct = $derived(Math.min(100, Math.round((comex.mySavedGrams / comex.goalGrams) * 100)));
+  const activePlan = $derived(AUTOSAVE_PLANS.find((p) => p.serviceId === comex.selectedPlanId) || AUTOSAVE_PLANS[1]);
 </script>
 
 <div class="vault-hero">
@@ -48,6 +49,60 @@
   <div style="width: 100%; height: 10px; background: #efe7d6; border-radius: 999px; overflow: hidden;">
     <div style="width: {goalPct}%; height: 100%; background: linear-gradient(90deg, #065f46, #d97706); transition: width 0.3s ease;"></div>
   </div>
+
+  {#if comex.mySavedGrams >= 1}
+    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #ede4d3;">
+      <div style="font-size: 0.72rem; font-weight: 700; color: #064e3b; margin-bottom: 8px;">
+        🎉 {comex.mySavedGrams.toFixed(2)}g Matured — Choose Exit Path:
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
+        <button type="button" class="act-btn" style="padding: 8px 4px;" onclick={() => (comex.tab = "shop")}>Redeem 1g</button>
+        <button type="button" class="act-btn" style="padding: 8px 4px; background: #fef3c7; color: #92400e;" onclick={() => { comex.tradeSide = "SELL"; tradeModal = true; }}>Sell Back</button>
+        <button type="button" class="act-btn" style="padding: 8px 4px; background: #e7dec8; color: #1c1917;" onclick={() => (comex.tab = "p2p")}>List P2P</button>
+      </div>
+    </div>
+  {/if}
+</div>
+
+<div class="panel">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+    <div class="panel-head" style="margin-bottom: 0;">Monthly Gold Auto-Save</div>
+    <span class="tag-verified">ON-CHAIN SUB</span>
+  </div>
+  <div style="font-size: 0.74rem; color: #57534e; margin-bottom: 12px; line-height: 1.4;">
+    Recurring Pi savings into 999 gold. Redeem 1g wafers, sell back, or trade P2P upon maturity.
+  </div>
+
+  <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+    {#each AUTOSAVE_PLANS as plan (plan.serviceId)}
+      <button
+        type="button"
+        class="seg-btn {comex.selectedPlanId === plan.serviceId ? 'active' : ''}"
+        style="padding: 10px 6px;"
+        onclick={() => (comex.selectedPlanId = plan.serviceId)}
+      >
+        <div style="font-size: 0.86rem; font-weight: 700;">{plan.piMonthly} π/mo</div>
+        <div style="font-size: 0.66rem; color: #b45309; margin-top: 2px;">+{plan.gramsMonthly}g ({plan.cmxMonthly} CMX)</div>
+        <div style="font-size: 0.6rem; color: #78716c; margin-top: 2px;">ID #{plan.serviceId}</div>
+      </button>
+    {/each}
+  </div>
+
+  <div class="quote-strip" style="margin-bottom: 12px;">
+    <span>1g Milestone: <strong>{activePlan.monthsTo1g} months</strong></span>
+    <span>Monthly: <strong>{activePlan.piMonthly} Test-Pi</strong></span>
+  </div>
+
+  <button
+    type="button"
+    class="cta-gold"
+    style="background: linear-gradient(135deg, #065f46 0%, #022c22 100%); color: #fef3c7; border: 1px solid #d97706;"
+    onclick={() => comex.handleSubscribe(activePlan)}
+  >
+    {comex.activeSubServiceId === activePlan.serviceId
+      ? `✓ Subscribed to #${activePlan.serviceId} (${activePlan.piMonthly} π/mo)`
+      : `Subscribe ${activePlan.piMonthly} π/mo (Service #${activePlan.serviceId})`}
+  </button>
 </div>
 
 <div class="panel">

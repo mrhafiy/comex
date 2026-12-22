@@ -1,6 +1,6 @@
 import type {
   TabId, TradeSide, UserRole, FulfillMode,
-  GoldBar, CatalogItem, ComexOrder, P2PListing, StaffMember, PioneerProfile
+  GoldBar, CatalogItem, ComexOrder, P2PListing, StaffMember, PioneerProfile, AutoSavePlan
 } from "../types/comex";
 declare global {
   interface PiPaymentCallbacks {
@@ -23,6 +23,12 @@ declare global {
     };
   }
 }
+export const AUTOSAVE_PLANS: AutoSavePlan[] = [
+  { serviceId: 663, label: "Micro Auto-Save", piMonthly: 1.2, cmxMonthly: 1, gramsMonthly: 0.01, monthsTo1g: 100 },
+  { serviceId: 664, label: "Starter Auto-Save", piMonthly: 6, cmxMonthly: 5, gramsMonthly: 0.05, monthsTo1g: 20 },
+  { serviceId: 665, label: "Saver Auto-Save", piMonthly: 12, cmxMonthly: 10, gramsMonthly: 0.1, monthsTo1g: 10 }
+];
+
 export const CATALOG: CatalogItem[] = [
   { id: "wafer1", name: "1g 999.9 Gold Wafer", purity: "999 (24K)", category: "BULLION", style: "WAFER", cmx: 100, grams: 1.0, fee: 12, badge: "LBMA ASSAY", desc: "Tamper-evident serialized 24K investment wafer." },
   { id: "wafer5", name: "5g 999.9 Sovereign Ingot", purity: "999 (24K)", category: "BULLION", style: "INGOT", cmx: 500, grams: 5.0, fee: 22, badge: "LOW PREMIUM", desc: "Minted 5.00g 999.9 fine bullion bar with assay card." },
@@ -58,6 +64,8 @@ class ComexStore {
   pieceQty = $state(1);
   shopPayMode = $state<"REDEEM_CMX" | "DIRECT_ORDER">("REDEEM_CMX");
   useLoyaltyDiscount = $state(false);
+  selectedPlanId = $state<number>(664);
+  activeSubServiceId = $state<number | null>(null);
   fulfillMode = $state<FulfillMode>("COUNTER_PICKUP");
   custName = $state("");
   custPhone = $state("");
@@ -185,6 +193,41 @@ class ComexStore {
     if (!this.pioneer) return;
     const r = await fetch("/api/staff", { headers: this.authHeaders() });
     if (r.ok) { const d = await r.json(); this.userRole = d.role || "USER"; this.staffList = d.staff || []; }
+  }
+  async handleSubscribe(plan: AutoSavePlan) {
+    if (!this.pioneer) { this.notify("Sign in with Pi first."); return; }
+    try {
+      let subRef = "SUB_SRV_" + plan.serviceId;
+      if ((window.Pi as any)?.createSubscription) {
+        const subRes = await (window.Pi as any).createSubscription({ serviceId: plan.serviceId, autoRenew: true });
+        subRef = subRes?.subscriptionId || subRes?.txid || subRef;
+      } else {
+        subRef = await this.requestPiPayment(
+          plan.piMonthly * (this.piUsdRate || 1),
+          `COMEX Auto-Save #${plan.serviceId} (${plan.gramsMonthly}g/mo)`,
+          { type: "SUBSCRIPTION", serviceId: plan.serviceId, cmx: plan.cmxMonthly },
+          plan.cmxMonthly
+        );
+      }
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: this.authHeaders(),
+        body: JSON.stringify({
+          wallet_address: this.wallet.trim() || "PI_VERIFIED_WALLET",
+          order_type: "BUY_GOLD",
+          cmxgold_amount: plan.cmxMonthly,
+          item_label: `Auto-Save Plan #${plan.serviceId} (${plan.piMonthly} Pi/mo -> ${plan.gramsMonthly}g)`,
+          fulfillment_mode: "AUTO_SAVE_VAULT",
+          tx_hash: subRef
+        })
+      });
+      const data = await res.json();
+      this.activeSubServiceId = plan.serviceId;
+      await this.loadOrders();
+      this.notify(data.order_code ? `Auto-Save #${plan.serviceId} active! First ${plan.gramsMonthly}g credited (${data.order_code})` : "Auto-Save activated!");
+    } catch (e: unknown) {
+      this.notify((e as Error)?.message || "Subscription cancelled.");
+    }
   }
   async handleBuy() {
     if (!this.pioneer) await this.handleLogin();
