@@ -19,17 +19,6 @@ module.exports = async (req, res) => {
     if (!verifiedUser) return res.status(401).json({ error: "Valid Pi session required" });
     const uname = verifiedUser.toLowerCase();
 
-    await sql`
-      CREATE TABLE IF NOT EXISTS pioneer_profiles (
-        pi_username TEXT PRIMARY KEY,
-        tier TEXT DEFAULT 'MEMBER',
-        loyalty_cmx NUMERIC(14,4) DEFAULT 0,
-        total_orders INTEGER DEFAULT 0,
-        total_grams NUMERIC(12,3) DEFAULT 0,
-        updated_at TIMESTAMPTZ DEFAULT NOW()
-      )
-    `;
-
     const checkPrivileged = async () => {
       if (uname === OWNER) return "OWNER";
       const s = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${uname}`;
