@@ -27,3 +27,9 @@ COMEX Jewellers democratizes physical gold ownership for Pi Network Pioneers acr
     <img src=".github/assets/bofh-footer.svg" alt="BOFH - bə-NEV-uh-lənt $\lor$ bæs.tərd" width="150" />
   </a>
 </p>
+
+---
+
+## 8. Recurring Gold Auto-Save & Boutique Loyalty Engine
+- **Monthly Gold Auto-Save (Pi Subscriptions `#663`, `#664`, `#665`):** Pioneers can automate monthly `CMXGOLD` accumulation via Pi Network Subscriptions (`1.2 π/mo`, `6.0 π/mo`, and `12.0 π/mo`) with `1g`, `5g`, and `10g` savings milestone tracking and three maturity exit paths upon reaching `100.00 CMXGOLD` (`1.00g`): physical `1g` wafer redemption, live spot buyback, or P2P marketplace listing.
+- **Dynamic 916/999 Catalogue & Loyalty Flywheel:** Real-time boutique inventory management (`api/catalog.js`) pairs transparent intrinsic gold weight pricing with artisan *upah* fees, `0.25%` `CMXGOLD` loyalty rebates redeemable against future *upah* charges, and tiered Pioneer VIP status (`MEMBER`, `SILVER`, `GOLD`, `SOVEREIGN`).
