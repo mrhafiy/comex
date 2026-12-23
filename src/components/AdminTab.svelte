@@ -116,23 +116,38 @@
     </div>
     <label for="prod-name">Piece Title</label>
     <input id="prod-name" bind:value={prodName} placeholder="e.g. 3g 916 Pulut Dakap Bracelet" />
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-      <div>
-        <label for="prod-cat">Category</label>
-        <select id="prod-cat" bind:value={prodCategory} onchange={() => { prodPurity = prodCategory === "BULLION" ? "999 (24K)" : "916 (22K)"; prodStyle = prodCategory === "BULLION" ? "WAFER" : "RING"; }}>
-          <option value="JEWELLERY">916 Jewellery</option>
-          <option value="BULLION">999 Bullion Wafer</option>
-        </select>
+    <div style="margin-bottom: 10px;">
+      <label for="prod-cat">Category & Purity</label>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+        <button
+          type="button"
+          class="seg-btn {prodCategory === 'JEWELLERY' ? 'active' : ''}"
+          style="padding: 9px 6px; font-size: 0.76rem;"
+          onclick={() => { prodCategory = "JEWELLERY"; prodPurity = "916 (22K)"; if (prodStyle === "WAFER" || prodStyle === "INGOT") prodStyle = "RING"; }}
+        >
+          916 Jewellery (22K)
+        </button>
+        <button
+          type="button"
+          class="seg-btn {prodCategory === 'BULLION' ? 'active' : ''}"
+          style="padding: 9px 6px; font-size: 0.76rem;"
+          onclick={() => { prodCategory = "BULLION"; prodPurity = "999 (24K)"; prodStyle = "WAFER"; }}
+        >
+          999 Bullion (24K)
+        </button>
       </div>
-      <div>
-        <label for="prod-style">Design Style</label>
-        <select id="prod-style" bind:value={prodStyle}>
-          <option value="RING">Ring</option>
-          <option value="BRACELET">Bracelet</option>
-          <option value="CHARM">Charm / Pendant</option>
-          <option value="WAFER">Assay Wafer</option>
-          <option value="INGOT">Sovereign Ingot</option>
-        </select>
+      <label for="prod-style">Design Style</label>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        {#each (prodCategory === "JEWELLERY" ? ["RING", "BRACELET", "CHARM"] : ["WAFER", "INGOT"]) as st}
+          <button
+            type="button"
+            class="seg-btn {prodStyle === st ? 'active' : ''}"
+            style="padding: 7px 12px; font-size: 0.72rem; flex: 1;"
+            onclick={() => (prodStyle = st as "RING" | "CHARM" | "BRACELET" | "WAFER" | "INGOT")}
+          >
+            {st}
+          </button>
+        {/each}
       </div>
     </div>
     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
@@ -222,14 +237,30 @@
       <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 10px; line-height: 1.4;">
         <strong>Owner:</strong> Vault + Managers + Staff • <strong>Manager:</strong> Catalogue, CRM & Staff • <strong>Staff:</strong> Orders & Photos
       </div>
-      <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 8px;">
-        <input bind:value={comex.newStaffUser} placeholder="Pioneer @username" style="margin-bottom: 0;" />
-        <select bind:value={comex.newStaffRole} style="margin-bottom: 0;">
-          <option value="STAFF">STAFF (Counter)</option>
+      <div style="margin-bottom: 10px;">
+        <input bind:value={comex.newStaffUser} placeholder="Pioneer @username" style="margin-bottom: 8px;" />
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <button
+            type="button"
+            class="seg-btn {comex.newStaffRole === 'STAFF' ? 'active' : ''}"
+            style="padding: 10px 8px;"
+            onclick={() => (comex.newStaffRole = "STAFF")}
+          >
+            <div style="font-size: 0.78rem; font-weight: 700;">STAFF</div>
+            <div style="font-size: 0.64rem; color: #78716c;">Counter & Orders</div>
+          </button>
           {#if comex.isOwner}
-            <option value="MANAGER">MANAGER (Store)</option>
+            <button
+              type="button"
+              class="seg-btn {comex.newStaffRole === 'MANAGER' ? 'active' : ''}"
+              style="padding: 10px 8px;"
+              onclick={() => (comex.newStaffRole = "MANAGER")}
+            >
+              <div style="font-size: 0.78rem; font-weight: 700;">MANAGER</div>
+              <div style="font-size: 0.64rem; color: #b45309;">Store & Catalogue</div>
+            </button>
           {/if}
-        </select>
+        </div>
       </div>
       <button class="act-btn" style="width: 100%; margin-bottom: 12px;" onclick={() => comex.handleAddStaff()}>Assign Role</button>
       {#each comex.staffList as s (s.id)}
