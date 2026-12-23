@@ -195,30 +195,33 @@
   </div>
 {/if}
 {#if deskSection === "VAULT"}
-  <div class="panel">
-    <div class="panel-head">Physical Vault Restock</div>
-    <label for="bar-code">Vault Bar ID</label><input id="bar-code" bind:value={comex.barCode} placeholder="e.g. BAR-MY-003" />
-    <label for="bar-serial">Assay Serial Number</label><input id="bar-serial" bind:value={comex.barSerial} placeholder="e.g. PAMP-SUISSE-99482" />
-    <label for="bar-refinery">Refinery</label><input id="bar-refinery" bind:value={comex.barRefinery} />
-    <label for="bar-grams">Weight (Grams)</label><input id="bar-grams" type="number" bind:value={comex.barGrams} min="1" />
-    <button class="cta-gold" onclick={() => comex.addVaultBar()}>Register Bar & Mint CMXGOLD</button>
-  </div>
-  {#if comex.userRole === "OWNER"}
+  {#if comex.isOwner}
     <div class="panel">
-      <div class="panel-head">Manager & Staff Access Control</div>
-      <label for="staff-user">Staff Pi Username</label><input id="staff-user" bind:value={comex.newStaffUser} placeholder="e.g. ahmad_goldsmith" />
-      <label for="staff-role">Role</label>
-      <select id="staff-role" bind:value={comex.newStaffRole}>
-        <option value="STAFF">MANAGER / STAFF (Orders, Catalogue & CRM)</option>
-        <option value="OWNER">CO-OWNER (Full Backoffice Access)</option>
-      </select>
-      <button class="act-btn" style="width: 100%; margin-bottom: 12px;" onclick={() => comex.addStaff()}>Grant Backoffice Access</button>
-      {#each comex.staffList as s (s.pi_username)}
+      <div class="panel-head">Vault Restock</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <input bind:value={comex.newBarCode} placeholder="BAR003" />
+        <input bind:value={comex.newSerial} placeholder="Serial" />
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <input bind:value={comex.newRefinery} placeholder="Refinery" />
+        <input type="number" bind:value={comex.newGrams} placeholder="Grams" />
+      </div>
+      <button class="cta-gold" onclick={() => comex.handleAddBar()}>Register New Vault Bar</button>
+    </div>
+    <div class="panel">
+      <div class="panel-head">Shop Staff Access</div>
+      <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+        <input bind:value={comex.newStaffUser} placeholder="Staff Pi @username" style="margin-bottom: 0;" />
+        <button class="act-btn" onclick={() => comex.handleAddStaff()} style="white-space: nowrap;">Add Staff</button>
+      </div>
+      {#each comex.staffList as s (s.id)}
         <div class="list-card" style="display: flex; justify-content: space-between; align-items: center;">
-          <span style="font-size: 0.8rem;"><strong>@{s.pi_username}</strong> ({s.role})</span>
-          <button class="act-btn" style="background: #fee2e2; color: #991b1b;" onclick={() => comex.removeStaff(s.pi_username)}>Remove</button>
+          <div><strong>@{s.pi_username}</strong> • <span class="tag-verified">{s.role}</span></div>
+          <button class="act-btn" style="background: #78716c;" onclick={() => comex.handleRemoveStaff(s.id)}>Remove</button>
         </div>
       {/each}
     </div>
+  {:else}
+    <div class="panel" style="font-size: 0.8rem; color: #57534e;">Vault restocking and staff permissions are restricted to the Boutique Owner.</div>
   {/if}
 {/if}
