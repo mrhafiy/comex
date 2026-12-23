@@ -62,6 +62,6 @@ cargo test --manifest-path contracts/Cargo.toml
 
 <p align="center">
   <a href="https://github.com/mrhafiy">
-    <sub><strong>BOFH</strong> — <em>bə-NEV-uh-lənt &or; bæs.tərd</em></sub>
+    <img src="public/bofh-footer.svg" alt="BOFH - bə-NEV-uh-lənt ∨ bæs.tərd" width="260" />
   </a>
 </p>
