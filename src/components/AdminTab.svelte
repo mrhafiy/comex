@@ -6,6 +6,8 @@
   let orderFilter = $state<"ALL" | "PENDING" | "COMPLETED" | "SHIPPED">("ALL");
   let custSearch = $state("");
   let editId = $state("");
+  let editorEl = $state<HTMLElement | null>(null);
+  let flashForm = $state(false);
   let prodName = $state("");
   let prodPurity = $state<"916 (22K)" | "999 (24K)">("916 (22K)");
   let prodCategory = $state<"JEWELLERY" | "BULLION">("JEWELLERY");
@@ -25,6 +27,8 @@
     return q ? list.filter((c) => (c.pi_username || "").toLowerCase().includes(q)) : list;
   }
   function startEdit(item: CatalogItem) {
+    editorEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    flashForm = true; setTimeout(() => (flashForm = false), 1200);
     editId = item.id; prodName = item.name; prodPurity = item.purity;
     prodCategory = item.category; prodStyle = item.style; prodGrams = item.grams;
     prodFee = item.fee; prodBadge = item.badge; prodDesc = item.desc; prodImg = item.imageUrl || "";
@@ -103,7 +107,7 @@
   </div>
 {/if}
 {#if deskSection === "CATALOG"}
-  <div class="panel">
+  <div class="panel" bind:this={editorEl} style="scroll-margin-top: 14px; transition: box-shadow 0.3s ease; {flashForm ? 'box-shadow: 0 0 0 2px #d97706, 0 12px 24px rgba(217, 119, 6, 0.18);' : ''}">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
       <div class="panel-head" style="margin-bottom: 0;">{editId ? `Editing: ${prodName}` : "Add New 916 / 999 Piece"}</div>
       {#if editId}
