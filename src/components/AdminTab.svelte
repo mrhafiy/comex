@@ -15,12 +15,15 @@
   let prodBadge = $state("916 ARTISAN");
   let prodDesc = $state("");
   let prodImg = $state("");
-  const filteredOrders = $derived(
-    orderFilter === "ALL" ? comex.orders : comex.orders.filter((o) => o.status === orderFilter)
-  );
-  const filteredCustomers = $derived(
-    comex.customers.filter((c) => c.pi_username.toLowerCase().includes(custSearch.toLowerCase().trim()))
-  );
+  function getFilteredOrders() {
+    const list = Array.isArray(comex.orders) ? comex.orders : [];
+    return orderFilter === "ALL" ? list : list.filter((o) => o.status === orderFilter);
+  }
+  function getFilteredCustomers() {
+    const list = Array.isArray(comex.customers) ? comex.customers : [];
+    const q = custSearch.toLowerCase().trim();
+    return q ? list.filter((c) => (c.pi_username || "").toLowerCase().includes(q)) : list;
+  }
   function startEdit(item: CatalogItem) {
     editId = item.id; prodName = item.name; prodPurity = item.purity;
     prodCategory = item.category; prodStyle = item.style; prodGrams = item.grams;
@@ -78,10 +81,10 @@
         <button type="button" onclick={() => (orderFilter = st as "ALL" | "PENDING" | "COMPLETED" | "SHIPPED")} style="padding: 4px 10px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; cursor: pointer; border: 1px solid {orderFilter === st ? '#065f46' : '#d6cbb5'}; background: {orderFilter === st ? '#064e3b' : '#faf6ee'}; color: {orderFilter === st ? '#fef3c7' : '#57534e'};">{st}</button>
       {/each}
     </div>
-    {#if filteredOrders.length === 0}
+    {#if getFilteredOrders().length === 0}
       <div style="font-size: 0.8rem; color: #78716c;">No orders in this status.</div>
     {/if}
-    {#each filteredOrders as o (o.id)}
+    {#each getFilteredOrders() as o (o.id)}
       <div class="list-card">
         <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
           <strong style="color: #064e3b; font-size: 0.84rem;">{o.order_code} (@{o.pi_username})</strong>
@@ -174,10 +177,10 @@
       <button type="button" class="act-btn" onclick={() => comex.loadCustomers()}>Sync</button>
     </div>
     <input bind:value={custSearch} placeholder="Search Pioneer @username..." />
-    {#if filteredCustomers.length === 0}
+    {#if getFilteredCustomers().length === 0}
       <div style="font-size: 0.78rem; color: #78716c;">No Pioneer profiles found yet.</div>
     {/if}
-    {#each filteredCustomers as c (c.pi_username)}
+    {#each getFilteredCustomers() as c (c.pi_username)}
       <div class="list-card">
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <strong style="color: #064e3b; font-size: 0.85rem;">@{c.pi_username}</strong>
