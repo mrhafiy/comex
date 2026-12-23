@@ -29,6 +29,10 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "POST") {
+      if (uname !== OWNER) {
+        const m = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${uname} AND role = 'MANAGER'`;
+        if (!m.length) return res.status(403).json({ error: "Owner or Manager required to grant VIP gifts" });
+      }
       const targetUser = cleanText(req.body?.pi_username, 40).replace(/^@/, "");
       const bonusCmx = Number(req.body?.bonus_cmx || 0);
       const allowedTiers = ["MEMBER", "SILVER", "GOLD", "SOVEREIGN"];

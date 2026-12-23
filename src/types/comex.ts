@@ -1,6 +1,6 @@
 export type TabId = "buy" | "shop" | "p2p" | "vault" | "desk";
 export type TradeSide = "BUY" | "SELL";
-export type UserRole = "OWNER" | "STAFF" | "USER";
+export type UserRole = "OWNER" | "MANAGER" | "STAFF" | "USER";
 export type FulfillMode = "COUNTER_PICKUP" | "DELIVERY";
 
 export interface GoldBar {

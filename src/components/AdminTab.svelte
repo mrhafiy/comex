@@ -204,7 +204,7 @@
 {#if deskSection === "VAULT"}
   {#if comex.isOwner}
     <div class="panel">
-      <div class="panel-head">Vault Restock</div>
+      <div class="panel-head">Vault Restock (Owner Only)</div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
         <input bind:value={comex.newBarCode} placeholder="BAR003" />
         <input bind:value={comex.newSerial} placeholder="Serial" />
@@ -215,20 +215,36 @@
       </div>
       <button class="cta-gold" onclick={() => comex.handleAddBar()}>Register New Vault Bar</button>
     </div>
+  {/if}
+  {#if comex.isManager}
     <div class="panel">
-      <div class="panel-head">Shop Staff Access</div>
-      <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-        <input bind:value={comex.newStaffUser} placeholder="Staff Pi @username" style="margin-bottom: 0;" />
-        <button class="act-btn" onclick={() => comex.handleAddStaff()} style="white-space: nowrap;">Add Staff</button>
+      <div class="panel-head">Boutique Org & Team Hierarchy</div>
+      <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 10px; line-height: 1.4;">
+        <strong>Owner:</strong> Vault + Managers + Staff • <strong>Manager:</strong> Catalogue, CRM & Staff • <strong>Staff:</strong> Orders & Photos
       </div>
+      <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 8px;">
+        <input bind:value={comex.newStaffUser} placeholder="Pioneer @username" style="margin-bottom: 0;" />
+        <select bind:value={comex.newStaffRole} style="margin-bottom: 0;">
+          <option value="STAFF">STAFF (Counter)</option>
+          {#if comex.isOwner}
+            <option value="MANAGER">MANAGER (Store)</option>
+          {/if}
+        </select>
+      </div>
+      <button class="act-btn" style="width: 100%; margin-bottom: 12px;" onclick={() => comex.handleAddStaff()}>Assign Role</button>
       {#each comex.staffList as s (s.id)}
         <div class="list-card" style="display: flex; justify-content: space-between; align-items: center;">
-          <div><strong>@{s.pi_username}</strong> • <span class="tag-verified">{s.role}</span></div>
-          <button class="act-btn" style="background: #78716c;" onclick={() => comex.handleRemoveStaff(s.id)}>Remove</button>
+          <div>
+            <strong>@{s.pi_username}</strong> •
+            <span class="tag-verified" style="{s.role === 'MANAGER' ? 'background: #fef3c7; color: #92400e; border-color: #d97706;' : ''}">{s.role}</span>
+          </div>
+          {#if comex.isOwner || s.role === "STAFF"}
+            <button class="act-btn" style="background: #78716c;" onclick={() => comex.handleRemoveStaff(s.id)}>Remove</button>
+          {/if}
         </div>
       {/each}
     </div>
   {:else}
-    <div class="panel" style="font-size: 0.8rem; color: #57534e;">Vault restocking and staff permissions are restricted to the Boutique Owner.</div>
+    <div class="panel" style="font-size: 0.8rem; color: #57534e;">You are signed in as <strong>STAFF</strong> (Order Fulfillment & Product Photos).</div>
   {/if}
 {/if}

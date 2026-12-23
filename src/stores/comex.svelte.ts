@@ -86,8 +86,10 @@ class ComexStore {
   newRefinery = $state("PAMP Suisse 999.9");
   newGrams = $state(500);
   newStaffUser = $state("");
+  newStaffRole = $state<"MANAGER" | "STAFF">("STAFF");
   isOwner = $derived(this.userRole === "OWNER");
-  isAdmin = $derived(this.userRole === "OWNER" || this.userRole === "STAFF");
+  isManager = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER");
+  isAdmin = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER" || this.userRole === "STAFF");
   buybackUsd = $derived(Number((this.unitUsd * 0.97).toFixed(2)));
   totalGrams = $derived(this.bars.reduce((a, b) => a + Number(b.grams), 0));
   mySavedGrams = $derived(
@@ -445,7 +447,7 @@ class ComexStore {
   }
   async handleAddStaff() {
     if (!this.newStaffUser.trim()) return;
-    await fetch("/api/staff", { method: "POST", headers: this.authHeaders(), body: JSON.stringify({ pi_username: this.newStaffUser }) });
+    await fetch("/api/staff", { method: "POST", headers: this.authHeaders(), body: JSON.stringify({ pi_username: this.newStaffUser, role: this.newStaffRole }) });
     this.newStaffUser = "";
     await this.loadStaff();
   }

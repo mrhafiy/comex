@@ -36,7 +36,7 @@ module.exports = async (req, res) => {
     const uname = verifiedUser.toLowerCase();
     let isPriv = uname === OWNER;
     if (!isPriv) {
-      const s = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${uname}`;
+      const s = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${uname} AND role IN ('MANAGER', 'STAFF')`;
       isPriv = s.length > 0;
     }
     if (!isPriv) return res.status(403).json({ error: "Manager or Staff access only" });
@@ -87,6 +87,10 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "DELETE") {
+      if (uname !== OWNER) {
+        const m = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${uname} AND role = 'MANAGER'`;
+        if (!m.length) return res.status(403).json({ error: "Owner or Manager required to delete pieces" });
+      }
       const id = cleanText(req.body?.id, 32).replace(/[^a-z0-9_-]/gi, "");
       if (!id) return res.status(400).json({ error: "Invalid ID" });
       await sql`DELETE FROM catalog_items WHERE id = ${id}`;
