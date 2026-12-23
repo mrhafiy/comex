@@ -64,6 +64,9 @@ class ComexStore {
   pieceQty = $state(1);
   shopPayMode = $state<"REDEEM_CMX" | "DIRECT_ORDER">("REDEEM_CMX");
   useLoyaltyDiscount = $state(false);
+  piecePhotos = $state<Record<string, string>>({});
+  dbCatalog = $state<CatalogItem[]>([]);
+  customers = $state<PioneerProfile[]>([]);
   selectedPlanId = $state<number>(664);
   activeSubServiceId = $state<number | null>(null);
   fulfillMode = $state<FulfillMode>("COUNTER_PICKUP");
@@ -103,6 +106,7 @@ class ComexStore {
   };
   initPiSdk() {
     this.loadVault();
+    this.loadCatalog();
     this.loadP2p();
     if (window.Pi) { window.Pi.init({ version: "2.0", sandbox: false }); this.piReady = true; return; }
     const s = document.createElement("script");
@@ -166,6 +170,76 @@ class ComexStore {
         }
       );
     });
+  }
+  get mergedCatalog(): CatalogItem[] {
+    const map = new Map<string, CatalogItem>();
+    for (const item of CATALOG) {
+      map.set(item.id, { ...item, imageUrl: this.piecePhotos[item.id] || item.imageUrl });
+    }
+    for (const row of this.dbCatalog as any[]) {
+      if (row.is_active === false) { map.delete(row.id); continue; }
+      map.set(row.id, {
+        id: row.id,
+        name: row.name,
+        purity: row.purity,
+        category: row.category,
+        style: row.style,
+        cmx: Number(row.cmx),
+        grams: Number(row.grams),
+        fee: Number(row.fee),
+        badge: row.badge,
+        desc: row.description || "",
+        imageUrl: row.image_data || this.piecePhotos[row.id] || map.get(row.id)?.imageUrl
+      });
+    }
+    return [...map.values()];
+  }
+  async loadCatalog() {
+    try {
+      const r = await fetch("/api/catalog");
+      if (r.ok) { const d = await r.json(); this.dbCatalog = d.items || []; }
+    } catch {}
+  }
+  async saveCatalogItem(payload: Record<string, unknown>) {
+    const r = await fetch("/api/catalog", {
+      method: "POST",
+      headers: this.authHeaders(),
+      body: JSON.stringify(payload)
+    });
+    if (r.ok) {
+      await this.loadCatalog();
+      this.notify("Catalogue item saved!");
+      return true;
+    }
+    const d = await r.json();
+    this.notify(d.error || "Failed to save item");
+    return false;
+  }
+  async deleteCatalogItem(id: string) {
+    const r = await fetch("/api/catalog", {
+      method: "DELETE",
+      headers: this.authHeaders(),
+      body: JSON.stringify({ id })
+    });
+    if (r.ok) { await this.loadCatalog(); this.notify("Removed custom item."); }
+  }
+  async loadCustomers() {
+    if (!this.pioneer) return;
+    try {
+      const r = await fetch("/api/customers", { headers: this.authHeaders() });
+      if (r.ok) { const d = await r.json(); this.customers = d.customers || []; }
+    } catch {}
+  }
+  async rewardCustomer(pi_username: string, bonus_cmx: number, tier?: string) {
+    const r = await fetch("/api/customers", {
+      method: "POST",
+      headers: this.authHeaders(),
+      body: JSON.stringify({ pi_username, bonus_cmx, tier })
+    });
+    if (r.ok) {
+      await this.loadCustomers();
+      this.notify(`Updated @${pi_username} loyalty profile!`);
+    }
   }
   async loadVault() {
     const r = await fetch("/api/vault");

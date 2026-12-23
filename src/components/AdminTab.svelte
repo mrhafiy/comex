@@ -59,7 +59,7 @@
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
     <div>
       <div class="panel-head" style="margin-bottom: 2px;">COMEX Backoffice</div>
-      <div style="font-size: 0.72rem; color: #57534e;">Role: <strong>{comex.userRole}</strong> • @{comex.pioneer?.username}</div>
+      <div style="font-size: 0.72rem; color: #57534e;">Role: <strong>{comex.userRole}</strong> • @{comex.pioneer}</div>
     </div>
     <span class="tag-verified">WEB3 POS</span>
   </div>
