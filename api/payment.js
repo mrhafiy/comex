@@ -102,7 +102,7 @@ module.exports = async function handler(req, res) {
 
           const distAccount = await server.loadAccount(distKeypair.publicKey());
           const tx = new StellarSdk.TransactionBuilder(distAccount, {
-            fee: StellarSdk.BASE_FEE,
+            fee: "100000",
             networkPassphrase: "Pi Testnet",
           })
             .addOperation(
