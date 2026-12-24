@@ -9,3 +9,4 @@ contracts/target/
 text.md
 public/validation-key.txt
 *.text
+contracts/test_snapshots/
