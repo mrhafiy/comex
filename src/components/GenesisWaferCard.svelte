@@ -9,9 +9,25 @@
   let statusMsg = $state("");
   let statusOk = $state(false);
   let showInfo = $state(false);
+  let ownedIds = $state<number[]>([]);
 
   const serial = $derived(String(Math.min(3140, Math.max(1, Number(tokenId) || 1))).padStart(4, "0"));
   const priceText = $derived(isTestnet ? `${mintPricePi} π (Testnet)` : `${mintPricePi.toLocaleString()} π (3.14K)`);
+
+  $effect(() => {
+    const w = validWallet();
+    if (!w) { ownedIds = []; return; }
+    fetch("/api/perks?wallet=" + encodeURIComponent(w))
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d?.ownedTokenIds?.length) {
+          ownedIds = d.ownedTokenIds;
+          tokenId = d.ownedTokenIds[0];
+        } else {
+          ownedIds = [];
+        }
+      }).catch(() => {});
+  });
 
   onMount(async () => {
     try {
@@ -128,7 +144,12 @@
       <text x="120" y="269" fill="#451A03" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle">NO. {serial}</text>
     </svg>
     <div style="flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 8px;">
-      <div style="font-size: 0.76rem; font-weight: 600; color: #fde68a;">Launch Perk: Zero-Spread Gold Mint Pass</div>
+            <div style="font-size: 0.76rem; font-weight: 600; color: #fde68a;">
+        Launch Perk: Zero-Spread Gold Mint Pass
+        {#if ownedIds.length > 0}
+          <span style="margin-left: 6px; font-size: 0.66rem; background: rgba(16,185,129,0.25); color: #a7f3d0; padding: 2px 6px; border-radius: 4px;">OWNED ({ownedIds.map(id => "#" + String(id).padStart(4, "0")).join(", ")})</span>
+        {/if}
+      </div>
       <div style="font-size: 0.71rem; color: #d1fae5; line-height: 1.4;">
         Holders enjoy 100% minting fee waiver &amp; priority access on limited COMEX 999.9 gold drops.
       </div>

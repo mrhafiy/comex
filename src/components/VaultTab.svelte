@@ -80,4 +80,31 @@
   {/each}
 </div>
 
+
+<div class="panel">
+  <div class="panel-head" style="display: flex; align-items: center; gap: 8px;">
+    <img src="/cmxgold-icon.png" alt="CMXGOLD" width="22" height="22" style="border-radius: 999px;" />
+    <span>CMXGOLD On-Chain Wallet Trustline</span>
+  </div>
+  <div style="font-size: 0.75rem; color: #57534e; margin-bottom: 8px;">
+    Link your Pi wallet address to verify your live <strong>CMXGOLD</strong> balance or generate a trustline XDR.
+  </div>
+  <input bind:value={comex.wallet} placeholder="Enter your G... Pi Wallet Address" />
+  <button class="cta-gold" onclick={() => comex.checkTrustline()}>Verify Wallet & Build Trustline</button>
+  {#if comex.trustInfo}
+    <div style="margin-top: 8px; font-size: 0.75rem; word-break: break-all;">
+      {#if comex.trustInfo.hasTrustline}
+        <span class="tag-verified">ACTIVE</span> Balance: <strong>{comex.trustInfo.balance} CMXGOLD</strong>
+      {:else if comex.trustInfo.unsignedXdr}
+        <div style="color: #b45309; font-weight: 600; margin-bottom: 4px;">Trustline not enabled yet:</div>
+        <button class="act-btn" onclick={() => { navigator.clipboard?.writeText(String(comex.trustInfo?.unsignedXdr || "")); comex.notify("Unsigned Trustline XDR copied!"); }}>
+          Copy Trustline XDR
+        </button>
+      {:else if comex.trustInfo.message || comex.trustInfo.error}
+        <div style="color: #b45309;">{comex.trustInfo.message || comex.trustInfo.error}</div>
+      {/if}
+    </div>
+  {/if}
+</div>
+
 <GenesisWaferCard />
