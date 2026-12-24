@@ -5,6 +5,12 @@
   let deskSection = $state<"ORDERS" | "CATALOG" | "CUSTOMERS" | "VAULT">("ORDERS");
   let orderFilter = $state<"ALL" | "PENDING" | "COMPLETED" | "SHIPPED">("ALL");
   let custSearch = $state("");
+  let tierFilter = $state<"ALL" | "MEMBER" | "SILVER" | "GOLD" | "SOVEREIGN">("ALL");
+  let activeCrmUser = $state("");
+  let crmNoteDraft = $state("");
+  let crmTagDraft = $state("");
+  const totalGmvGrams = $derived((comex.orders || []).reduce((acc, o) => acc + Number(o.cmxgold_amount || 0) * 0.01, 0));
+  const pendingOrdersCount = $derived((comex.orders || []).filter((o) => o.status === "PENDING").length);
   let editId = $state("");
   let editorEl = $state<HTMLElement | null>(null);
   let flashForm = $state(false);
@@ -24,7 +30,11 @@
   function getFilteredCustomers() {
     const list = Array.isArray(comex.customers) ? comex.customers : [];
     const q = custSearch.toLowerCase().trim();
-    return q ? list.filter((c) => (c.pi_username || "").toLowerCase().includes(q)) : list;
+    return list.filter((c) => {
+      const matchTier = tierFilter === "ALL" || (c.tier || "MEMBER") === tierFilter;
+      const hay = `${c.pi_username || ""} ${c.full_name || ""} ${c.wallet_pubkey || ""} ${c.crm_tags || ""}`.toLowerCase();
+      return matchTier && (!q || hay.includes(q));
+    });
   }
   function startEdit(item: CatalogItem) {
     editorEl?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -66,6 +76,24 @@
       <div style="font-size: 0.72rem; color: #57534e;">Role: <strong>{comex.userRole}</strong> • @{comex.pioneer}</div>
     </div>
     <span class="tag-verified">WEB3 POS</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;">
+    <div style="background: #faf6ee; border: 1px solid #e7dec8; border-radius: 8px; padding: 7px 6px; text-align: center;">
+      <div style="font-size: 0.6rem; color: #78716c; text-transform: uppercase;">Gold Sold</div>
+      <div style="font-size: 0.82rem; font-weight: 800; color: #064e3b;">{totalGmvGrams.toFixed(2)}g</div>
+    </div>
+    <div style="background: #faf6ee; border: 1px solid #e7dec8; border-radius: 8px; padding: 7px 6px; text-align: center;">
+      <div style="font-size: 0.6rem; color: #78716c; text-transform: uppercase;">Pending</div>
+      <div style="font-size: 0.82rem; font-weight: 800; color: #b45309;">{pendingOrdersCount}</div>
+    </div>
+    <div style="background: #faf6ee; border: 1px solid #e7dec8; border-radius: 8px; padding: 7px 6px; text-align: center;">
+      <div style="font-size: 0.6rem; color: #78716c; text-transform: uppercase;">Pioneers</div>
+      <div style="font-size: 0.82rem; font-weight: 800; color: #064e3b;">{comex.customers.length}</div>
+    </div>
+    <div style="background: #faf6ee; border: 1px solid #e7dec8; border-radius: 8px; padding: 7px 6px; text-align: center;">
+      <div style="font-size: 0.6rem; color: #78716c; text-transform: uppercase;">3.14K Mints</div>
+      <div style="font-size: 0.82rem; font-weight: 800; color: #92400e;">{comex.genesisMintedCount}/3140</div>
+    </div>
   </div>
   <div class="seg-grid" style="grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0;">
     <button type="button" class="seg-btn {deskSection === 'ORDERS' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "ORDERS")}>Orders ({comex.orders.length})</button>
@@ -192,26 +220,68 @@
 {#if deskSection === "CUSTOMERS"}
   <div class="panel">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-      <div class="panel-head" style="margin-bottom: 0;">Pioneer User Base ({comex.customers.length})</div>
-      <button type="button" class="act-btn" onclick={() => comex.loadCustomers()}>Sync</button>
+      <div class="panel-head" style="margin-bottom: 0;">Pioneer CRM Directory ({comex.customers.length})</div>
+      <button type="button" class="act-btn" onclick={() => comex.loadCustomers()}>Sync CRM</button>
     </div>
-    <input bind:value={custSearch} placeholder="Search Pioneer @username..." />
+    <input bind:value={custSearch} placeholder="Search @username, name, tag, or G... wallet..." />
+    <div style="display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px;">
+      {#each ["ALL", "MEMBER", "SILVER", "GOLD", "SOVEREIGN"] as tf}
+        <button type="button" onclick={() => (tierFilter = tf as "ALL" | "MEMBER" | "SILVER" | "GOLD" | "SOVEREIGN")} style="padding: 3px 9px; border-radius: 999px; font-size: 0.65rem; font-weight: 700; cursor: pointer; border: 1px solid {tierFilter === tf ? '#065f46' : '#d6cbb5'}; background: {tierFilter === tf ? '#064e3b' : '#faf6ee'}; color: {tierFilter === tf ? '#fef3c7' : '#57534e'};">{tf}</button>
+      {/each}
+    </div>
     {#if getFilteredCustomers().length === 0}
-      <div style="font-size: 0.78rem; color: #78716c;">No Pioneer profiles found yet.</div>
+      <div style="font-size: 0.78rem; color: #78716c;">No Pioneer profiles match this filter.</div>
     {/if}
     {#each getFilteredCustomers() as c (c.pi_username)}
       <div class="list-card">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <strong style="color: #064e3b; font-size: 0.85rem;">@{c.pi_username}</strong>
-          <span class="tag-verified">{c.tier} TIER</span>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;">
+          <div>
+            <strong style="color: #064e3b; font-size: 0.86rem;">@{c.pi_username}</strong>
+            {#if c.full_name}
+              <span style="font-size: 0.74rem; color: #57534e;"> ({c.full_name})</span>
+            {/if}
+            {#if Array.isArray(c.genesis_tokens) && c.genesis_tokens.length > 0}
+              <span style="margin-left: 5px; font-size: 0.64rem; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 1px 6px; border-radius: 4px; font-weight: 700;">
+                3.14K #{c.genesis_tokens.map((id: number) => String(id).padStart(4, "0")).join(", #")}
+              </span>
+            {/if}
+          </div>
+          <span class="tag-verified">{c.tier || "MEMBER"}</span>
         </div>
-        <div style="font-size: 0.74rem; color: #44403c; margin-top: 4px;">
-          Saved: <strong>{Number(c.total_grams || 0).toFixed(3)}g</strong> • Orders: <strong>{c.total_orders}</strong> • Rebate: <strong>{Number(c.loyalty_cmx || 0).toFixed(4)} CMX</strong>
+        <div style="font-size: 0.73rem; color: #44403c; margin-top: 4px;">
+          LTV: <strong>{Number(c.total_grams || 0).toFixed(3)}g</strong> (${(Number(c.total_grams || 0) * comex.spotGram).toFixed(2)}) • Orders: <strong>{c.total_orders}</strong> • Rebate: <strong>{Number(c.loyalty_cmx || 0).toFixed(4)} CMX</strong>
         </div>
-        <div style="display: flex; gap: 6px; margin-top: 8px;">
-          <button type="button" class="act-btn" onclick={() => comex.rewardCustomer(c.pi_username, 0.5)}>+0.50 CMX Gift</button>
-          <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e;" onclick={() => comex.rewardCustomer(c.pi_username, 0, "GOLD")}>Set GOLD VIP</button>
+        {#if c.phone || c.shipping_address}
+          <div style="font-size: 0.7rem; color: #57534e; margin-top: 3px;">
+            Contact: {c.phone || "—"} • {c.shipping_address || "No saved address"}
+          </div>
+        {/if}
+        {#if c.wallet_pubkey}
+          <div style="font-size: 0.67rem; font-family: monospace; color: #78716c; margin-top: 3px;">
+            Wallet: {c.wallet_pubkey.slice(0, 8)}...{c.wallet_pubkey.slice(-8)}
+          </div>
+        {/if}
+        {#if c.crm_notes}
+          <div style="font-size: 0.7rem; color: #92400e; background: #fffbeb; padding: 4px 7px; border-radius: 6px; margin-top: 4px;">
+            Note: {c.crm_notes}
+          </div>
+        {/if}
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;">
+          <button type="button" class="act-btn" onclick={() => comex.updateCustomerCrm(c.pi_username, { bonus_cmx: 0.5 })}>+0.50 CMX</button>
+          <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e;" onclick={() => comex.updateCustomerCrm(c.pi_username, { tier: c.tier === "GOLD" ? "SOVEREIGN" : "GOLD" })}>Upgrade Tier</button>
+          <button type="button" class="act-btn" style="background: #e7dec8; color: #1c1917;" onclick={() => { activeCrmUser = activeCrmUser === c.pi_username ? "" : c.pi_username; crmNoteDraft = c.crm_notes || ""; crmTagDraft = c.crm_tags || "PIONEER"; }}>
+            {activeCrmUser === c.pi_username ? "Close CRM" : "CRM Notes"}
+          </button>
         </div>
+        {#if activeCrmUser === c.pi_username}
+          <div style="margin-top: 8px; padding: 8px; border-radius: 8px; background: #faf6ee; border: 1px solid #d6cbb5;">
+            <input bind:value={crmTagDraft} placeholder="CRM Tags (e.g. VIP, BULLION_COLLECTOR)" style="margin-bottom: 6px;" />
+            <input bind:value={crmNoteDraft} placeholder="Internal staff note about this Pioneer..." style="margin-bottom: 6px;" />
+            <button type="button" class="cta-gold" onclick={async () => { await comex.updateCustomerCrm(c.pi_username, { crm_tags: crmTagDraft, crm_notes: crmNoteDraft }); activeCrmUser = ""; }}>
+              Save CRM Record
+            </button>
+          </div>
+        {/if}
       </div>
     {/each}
   </div>

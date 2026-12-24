@@ -225,12 +225,57 @@ class ComexStore {
     });
     if (r.ok) { await this.loadCatalog(); this.notify("Removed custom item."); }
   }
+  async loadMyProfile() {
+    if (!this.pioneer) return;
+    try {
+      const r = await fetch("/api/customers?me=1", { headers: this.authHeaders() });
+      if (r.ok) {
+        const d = await r.json();
+        if (d.profile) {
+          this.profile = d.profile;
+          if (!this.wallet && d.profile.wallet_pubkey) this.wallet = d.profile.wallet_pubkey;
+          if (!this.shipName && d.profile.full_name) this.shipName = d.profile.full_name;
+          if (!this.shipPhone && d.profile.phone) this.shipPhone = d.profile.phone;
+          if (!this.shipAddress && d.profile.shipping_address) this.shipAddress = d.profile.shipping_address;
+        }
+      }
+    } catch {}
+  }
+  async saveMyProfile(payload: { full_name: string; phone: string; shipping_address: string; wallet_pubkey: string }) {
+    if (!this.pioneer) return false;
+    const r = await fetch("/api/customers", {
+      method: "PUT",
+      headers: this.authHeaders(),
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (!r.ok) { this.notify(d.error || "Could not save profile"); return false; }
+    if (d.profile) this.profile = d.profile;
+    if (payload.wallet_pubkey) this.wallet = payload.wallet_pubkey;
+    this.notify("Pioneer profile & delivery details saved!");
+    return true;
+  }
   async loadCustomers() {
     if (!this.pioneer) return;
     try {
       const r = await fetch("/api/customers", { headers: this.authHeaders() });
-      if (r.ok) { const d = await r.json(); this.customers = d.customers || []; }
+      if (r.ok) {
+        const d = await r.json();
+        this.customers = d.customers || [];
+        if (typeof d.genesisMintedCount === "number") this.genesisMintedCount = d.genesisMintedCount;
+      }
     } catch {}
+  }
+  async updateCustomerCrm(pi_username: string, patch: { bonus_cmx?: number; tier?: string; crm_notes?: string; crm_tags?: string }) {
+    const r = await fetch("/api/customers", {
+      method: "POST",
+      headers: this.authHeaders(),
+      body: JSON.stringify({ pi_username, ...patch })
+    });
+    if (r.ok) {
+      await this.loadCustomers();
+      this.notify(`CRM updated for @${pi_username}`);
+    }
   }
   async rewardCustomer(pi_username: string, bonus_cmx: number, tier?: string) {
     const r = await fetch("/api/customers", {
@@ -299,7 +344,7 @@ class ComexStore {
       });
       const data = await res.json();
       this.activeSubServiceId = plan.serviceId;
-      await this.loadOrders();
+      await Promise.all([this.loadOrders(), this.loadMyProfile()]);
       this.notify(data.order_code ? `Auto-Save #${plan.serviceId} active! First ${plan.gramsMonthly}g credited (${data.order_code})` : "Auto-Save activated!");
     } catch (e: unknown) {
       this.notify((e as Error)?.message || "Subscription cancelled.");
