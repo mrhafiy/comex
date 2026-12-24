@@ -1,0 +1,19 @@
+VERSION = "2.2.1"
+NETWORK_PASSPHRASE = "Pi Testnet"
+
+[DOCUMENTATION]
+ORG_NAME = "COMEX Jewellers"
+ORG_URL = "https://comex1926.pinet.com"
+ORG_DESCRIPTION = "1:1 Physical 999.9 Fine Gold Bullion & 916 Fine Jewellery RWA Protocol on Pi Network"
+ORG_OFFICIAL_EMAIL = "admin@comex1926.pinet.com"
+
+[[CURRENCIES]]
+code = "CMXGOLD"
+issuer = "GCOGPGEHA73CR25SLIT2H2PAUBQZWUHSQ7DUDPKYQFOD7CPC52LQHP6Z"
+display_decimals = 2
+name = "COMEX 999.9 Gold"
+desc = "100 CMXGOLD = 1.00g audited 999.9 fine gold bullion"
+conditions = "1:1 physical bullion reserve solvency invariant (S(t) <= 100 * W_vault)"
+image = "https://comex-coral-sigma.vercel.app/cmxgold-icon.png"
+anchor_asset_type = "commodity"
+anchor_asset = "GOLD"
