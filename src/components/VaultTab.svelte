@@ -164,6 +164,9 @@
         <div style="font-size: 0.76rem; color: #44403c; line-height: 1.45;">
           {o.item_label} • <strong>{o.cmxgold_amount} CMX</strong> ({(Number(o.cmxgold_amount) * 0.01).toFixed(2)}g)<br />
           <span style="color: #78716c;">Mode: {o.fulfillment_mode}</span>
+          {#if o.bar_serial}<br /><span style="color: #064e3b;"><strong>Assay Serial:</strong> {o.bar_serial}</span>{/if}
+          {#if o.tracking_number}<br /><span style="color: #92400e;"><strong>Tracking #:</strong> {o.tracking_number}</span>{/if}
+          {#if o.fulfillment_note}<br /><span style="color: #57534e;">{o.fulfillment_note}</span>{/if}
         </div>
       </div>
     {/each}

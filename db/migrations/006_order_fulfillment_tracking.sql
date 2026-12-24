@@ -1,0 +1,4 @@
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS tracking_number TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS bar_serial TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS fulfillment_note TEXT DEFAULT '';

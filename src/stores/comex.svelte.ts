@@ -476,11 +476,12 @@ class ComexStore {
     const r = await fetch("/api/trustline?wallet=" + encodeURIComponent(w));
     this.trustInfo = await r.json();
   }
-  async updateOrderStatus(id: number, status: string) {
-    const r = await fetch("/api/orders", { method: "PATCH", headers: this.authHeaders(), body: JSON.stringify({ id, status }) });
+  async updateOrderStatus(id: number, status: string, meta?: { tracking_number?: string; bar_serial?: string; fulfillment_note?: string }) {
+    const r = await fetch("/api/orders", { method: "PATCH", headers: this.authHeaders(), body: JSON.stringify({ id, status, ...(meta || {}) }) });
     const d = await r.json();
     await Promise.all([this.loadOrders(), this.loadVault()]);
     if (Number(d.vaultDeductedGrams) > 0) this.notify(`Fulfilled! Deducted ${d.vaultDeductedGrams}g from Vault reserve.`);
+    else if (r.ok) this.notify(`Order marked ${status}!`);
   }
   async handleAddBar() {
     const r = await fetch("/api/vault", {

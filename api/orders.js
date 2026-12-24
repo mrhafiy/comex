@@ -48,7 +48,7 @@ module.exports = async (req, res) => {
         }));
         return res.status(200).json({ orders, role, profile });
       }
-      const rows = await sql`SELECT id, order_code, pi_username, order_type, cmxgold_amount, item_label, fulfillment_mode, status, created_at FROM orders WHERE LOWER(pi_username) = ${uname} ORDER BY created_at DESC LIMIT 25`;
+      const rows = await sql`SELECT id, order_code, pi_username, order_type, cmxgold_amount, item_label, fulfillment_mode, status, tracking_number, bar_serial, fulfillment_note, created_at FROM orders WHERE LOWER(pi_username) = ${uname} ORDER BY created_at DESC LIMIT 25`;
       return res.status(200).json({ orders: rows, role: "USER", profile });
     }
 
@@ -128,7 +128,17 @@ module.exports = async (req, res) => {
       if (!existingRows.length) return res.status(404).json({ error: "Order not found" });
       const prevOrder = existingRows[0];
 
-      await sql`UPDATE orders SET status = ${safeStatus} WHERE id = ${id}`;
+      const trackingNumber = cleanText(req.body?.tracking_number, 80);
+      const barSerial = cleanText(req.body?.bar_serial, 80);
+      const fulfillmentNote = cleanText(req.body?.fulfillment_note, 240);
+      await sql`
+        UPDATE orders
+        SET status = ${safeStatus},
+            tracking_number = CASE WHEN ${trackingNumber} <> '' THEN ${trackingNumber} ELSE COALESCE(tracking_number, '') END,
+            bar_serial = CASE WHEN ${barSerial} <> '' THEN ${barSerial} ELSE COALESCE(bar_serial, '') END,
+            fulfillment_note = CASE WHEN ${fulfillmentNote} <> '' THEN ${fulfillmentNote} ELSE COALESCE(fulfillment_note, '') END
+        WHERE id = ${id}
+      `;
 
       let vaultDeductedGrams = 0;
       if (prevOrder.order_type === "PHYSICAL_CLAIM" && prevOrder.status !== "COMPLETED" && safeStatus === "COMPLETED") {
