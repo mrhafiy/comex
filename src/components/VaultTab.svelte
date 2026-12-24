@@ -19,10 +19,11 @@
   const loyaltyCmx = $derived(Number(comex.profile?.loyalty_cmx || 0));
   const loyaltyUsd = $derived(loyaltyCmx * comex.unitUsd);
   const totalGrams = $derived(Number(comex.profile?.total_grams || comex.mySavedGrams || 0));
+  const curTier = $derived((comex.profile?.tier || "MEMBER").toUpperCase());
   const nextTier = $derived(
-    totalGrams >= 100 ? { name: "SOVEREIGN", target: 100, pct: 100 }
-    : totalGrams >= 25 ? { name: "SOVEREIGN", target: 100, pct: Math.min(100, (totalGrams / 100) * 100) }
-    : totalGrams >= 5 ? { name: "GOLD", target: 25, pct: Math.min(100, (totalGrams / 25) * 100) }
+    curTier === "SOVEREIGN" || totalGrams >= 100 ? { name: "MAX TIER", target: 100, pct: 100 }
+    : curTier === "GOLD" || totalGrams >= 25 ? { name: "SOVEREIGN", target: 100, pct: Math.min(100, (totalGrams / 100) * 100) }
+    : curTier === "SILVER" || totalGrams >= 5 ? { name: "GOLD", target: 25, pct: Math.min(100, (totalGrams / 25) * 100) }
     : { name: "SILVER", target: 5, pct: Math.min(100, (totalGrams / 5) * 100) }
   );
 

@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { comex } from "../stores/comex.svelte";
   import type { CatalogItem } from "../types/comex";
   import PieceThumb from "./PieceThumb.svelte";
+  onMount(() => { if (comex.pioneer) comex.loadCustomers(); });
   let deskSection = $state<"ORDERS" | "CATALOG" | "CUSTOMERS" | "VAULT">("ORDERS");
   let orderFilter = $state<"ALL" | "PENDING" | "COMPLETED" | "SHIPPED">("ALL");
   let custSearch = $state("");
@@ -92,7 +94,7 @@
     </div>
     <div style="background: #faf6ee; border: 1px solid #e7dec8; border-radius: 8px; padding: 7px 6px; text-align: center;">
       <div style="font-size: 0.6rem; color: #78716c; text-transform: uppercase;">3.14K Mints</div>
-      <div style="font-size: 0.82rem; font-weight: 800; color: #92400e;">{comex.genesisMintedCount}/3140</div>
+      <div style="font-size: 0.82rem; font-weight: 800; color: #92400e;">{comex.genesisMintedCount ?? 0}/3140</div>
     </div>
   </div>
   <div class="seg-grid" style="grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0;">

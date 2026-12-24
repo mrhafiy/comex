@@ -119,7 +119,7 @@
       <div style="font-size: 0.98rem; font-weight: 700; color: #fff;">NO. {serial} / 3,140</div>
     </div>
     <div style="display: flex; align-items: center; gap: 6px;">
-      <span class="tag-verified" style="background: rgba(251, 191, 36, 0.2); color: #fde68a; border: 1px solid #d97706;">{isTestnet ? "TESTNET • 3.14 π" : "PI GENESIS 3.14K"}</span>
+      <span class="tag-verified" style="background: rgba(251, 191, 36, 0.2); color: #fde68a; border: 1px solid #d97706; white-space: nowrap;">{isTestnet ? "TESTNET • 3.14 π" : "PI GENESIS 3.14K"}</span>
       <button type="button" onclick={() => (showInfo = !showInfo)} style="width: 20px; height: 20px; border-radius: 999px; border: 1px solid #d97706; background: rgba(251, 191, 36, 0.15); color: #fde68a; font-size: 0.7rem; font-weight: 700; cursor: pointer;">?</button>
     </div>
   </div>
