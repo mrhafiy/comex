@@ -139,31 +139,35 @@
             {#if o.fulfillment_note}<div><strong>Note:</strong> {o.fulfillment_note}</div>{/if}
           </div>
         {/if}
-        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;">
-          <button class="act-btn" onclick={() => comex.updateOrderStatus(o.id, "COMPLETED")}>Complete</button>
-          <button class="act-btn" style="background: #e7dec8; color: #1c1917;" onclick={() => comex.updateOrderStatus(o.id, "SHIPPED")}>Mark Shipped</button>
-          <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e;" onclick={() => {
-            if (activeOrderId === o.id) { activeOrderId = null; }
-            else { activeOrderId = o.id; trackDraft = o.tracking_number || ""; serialDraft = o.bar_serial || ""; noteDraft = o.fulfillment_note || ""; }
-          }}>
-            {activeOrderId === o.id ? "Close Dispatch" : "Tracking & Serial"}
-          </button>
-        </div>
-        {#if activeOrderId === o.id}
+        {#if activeOrderId !== o.id}
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;">
+            <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 7px 8px;" onclick={() => {
+              activeOrderId = o.id; trackDraft = o.tracking_number || ""; serialDraft = o.bar_serial || ""; noteDraft = o.fulfillment_note || "";
+            }}>
+              Dispatch / Serial
+            </button>
+            <button type="button" class="act-btn" style="padding: 7px 8px;" onclick={() => comex.updateOrderStatus(o.id, "COMPLETED")}>
+              Quick Complete
+            </button>
+          </div>
+        {:else}
           <div style="margin-top: 8px; padding: 9px; border-radius: 8px; background: #faf6ee; border: 1px solid #d6cbb5;">
-            <div style="font-size: 0.7rem; font-weight: 700; color: #064e3b; margin-bottom: 6px;">Dispatch & Assay Assignment ({o.order_code})</div>
-            <input bind:value={serialDraft} placeholder="Vault Bar / Assay Serial (e.g. LBMA-9999-MY01)" style="margin-bottom: 6px;" />
-            <input bind:value={trackDraft} placeholder="Courier Tracking # (e.g. DHL / J&T / PosLaju)" style="margin-bottom: 6px;" />
-            <input bind:value={noteDraft} placeholder="Dispatch / Counter pickup notes..." style="margin-bottom: 8px;" />
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span style="font-size: 0.7rem; font-weight: 700; color: #064e3b;">Dispatch & Assay ({o.order_code})</span>
+              <button type="button" onclick={() => (activeOrderId = null)} style="font-size: 0.68rem; color: #78716c; background: transparent; border: none; cursor: pointer; font-weight: 700;">✕ Close</button>
+            </div>
+            <input bind:value={serialDraft} placeholder="Vault Bar / Assay Serial (e.g. LBMA-9999-MY01)" style="margin-bottom: 6px; font-size: 0.78rem;" />
+            <input bind:value={trackDraft} placeholder="Courier Tracking # (e.g. DHL / J&T / PosLaju)" style="margin-bottom: 6px; font-size: 0.78rem;" />
+            <input bind:value={noteDraft} placeholder="Dispatch / Counter pickup notes..." style="margin-bottom: 8px; font-size: 0.78rem;" />
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-              <button type="button" class="cta-gold" style="margin: 0;" onclick={async () => {
+              <button type="button" class="cta-gold" style="margin: 0; padding: 9px 6px; font-size: 0.74rem;" onclick={async () => {
                 await comex.updateOrderStatus(o.id, "SHIPPED", { tracking_number: trackDraft, bar_serial: serialDraft, fulfillment_note: noteDraft });
                 activeOrderId = null;
-              }}>Save & Mark Shipped</button>
-              <button type="button" class="act-btn" style="margin: 0; padding: 10px;" onclick={async () => {
+              }}>Ship Order</button>
+              <button type="button" class="act-btn" style="margin: 0; padding: 9px 6px; font-size: 0.74rem;" onclick={async () => {
                 await comex.updateOrderStatus(o.id, "COMPLETED", { tracking_number: trackDraft, bar_serial: serialDraft, fulfillment_note: noteDraft });
                 activeOrderId = null;
-              }}>Save & Complete</button>
+              }}>Complete Order</button>
             </div>
           </div>
         {/if}
