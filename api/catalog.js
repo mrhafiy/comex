@@ -8,23 +8,6 @@ module.exports = async (req, res) => {
   const OWNER = (process.env.ADMIN_PI_USERNAME || "").toLowerCase();
 
   try {
-    await sql`
-      CREATE TABLE IF NOT EXISTS catalog_items (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        purity TEXT NOT NULL DEFAULT '916 (22K)',
-        category TEXT NOT NULL DEFAULT 'JEWELLERY',
-        style TEXT NOT NULL DEFAULT 'RING',
-        cmx INTEGER NOT NULL DEFAULT 100,
-        grams NUMERIC(10,3) NOT NULL DEFAULT 1.0,
-        fee NUMERIC(10,2) NOT NULL DEFAULT 25,
-        badge TEXT NOT NULL DEFAULT '916 GOLD',
-        description TEXT NOT NULL DEFAULT '',
-        image_data TEXT DEFAULT '',
-        is_active BOOLEAN NOT NULL DEFAULT TRUE,
-        updated_at TIMESTAMPTZ DEFAULT NOW()
-      )
-    `;
 
     if (req.method === "GET") {
       const rows = await sql`SELECT * FROM catalog_items ORDER BY updated_at DESC`;

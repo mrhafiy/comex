@@ -1,6 +1,7 @@
 <script lang="ts">
   import { comex } from "../stores/comex.svelte";
   import GoldChart from "./GoldChart.svelte";
+  import GenesisWaferCard from "./GenesisWaferCard.svelte";
 
   const myOrders = $derived(
     comex.pioneer
@@ -78,3 +79,5 @@
     </div>
   {/each}
 </div>
+
+<GenesisWaferCard />

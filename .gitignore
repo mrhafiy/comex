@@ -11,3 +11,5 @@ public/validation-key.txt
 *.text
 contracts/test_snapshots/
 scratchpad.md
+.env*
+target/
