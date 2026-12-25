@@ -100,24 +100,36 @@ module.exports = async function handler(req, res) {
           const distKeypair = StellarSdk.Keypair.fromSecret(process.env.DIST_SECRET);
           const cmxGold = new StellarSdk.Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
 
-          const distAccount = await server.loadAccount(distKeypair.publicKey());
-          const tx = new StellarSdk.TransactionBuilder(distAccount, {
-            fee: "100000",
-            networkPassphrase: "Pi Testnet",
-          })
-            .addOperation(
-              StellarSdk.Operation.payment({
-                destination: userWallet.trim(),
-                asset: cmxGold,
-                amount: String(mintAmount),
-              })
-            )
-            .setTimeout(30)
-            .build();
+          let hasTrust = false;
+          try {
+            const destAccount = await server.loadAccount(userWallet.trim());
+            hasTrust = (destAccount.balances || []).some(
+              (b) => b.asset_code === "CMXGOLD" && b.asset_issuer === process.env.ISSUER_PUBLIC
+            );
+          } catch {}
 
-          tx.sign(distKeypair);
-          const txResult = await server.submitTransaction(tx);
-          mintTxHash = txResult.hash;
+          if (!hasTrust) {
+            mintTxHash = "VAULT_LEDGER_CREDITED";
+          } else {
+            const distAccount = await server.loadAccount(distKeypair.publicKey());
+            const tx = new StellarSdk.TransactionBuilder(distAccount, {
+              fee: "100000",
+              networkPassphrase: "Pi Testnet",
+            })
+              .addOperation(
+                StellarSdk.Operation.payment({
+                  destination: userWallet.trim(),
+                  asset: cmxGold,
+                  amount: String(mintAmount),
+                })
+              )
+              .setTimeout(30)
+              .build();
+
+            tx.sign(distKeypair);
+            const txResult = await server.submitTransaction(tx);
+            mintTxHash = txResult.hash;
+          }
         }
       }
 
