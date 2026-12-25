@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import QRCode from "qrcode";
   import { comex } from "../stores/comex.svelte";
 
   let showSettings = $state(false);
@@ -28,7 +29,13 @@
     }
   });
 
-  const qrSrc = $derived("https:" + "https://qrserver.com" + encodeURIComponent("COMEX|@" + comex.pioneer + "|" + curTier));
+  let qrSrc = $state("");
+  $effect(() => {
+    if (showQr && comex.pioneer) {
+      QRCode.toDataURL("COMEX|@" + comex.pioneer + "|" + curTier, { margin: 1, width: 156, color: { dark: "#064e3b", light: "#ffffff" } })
+        .then((u) => (qrSrc = u)).catch(() => {});
+    }
+  });
 
   function syncForm() {
     fullName = comex.profile?.full_name || "";
