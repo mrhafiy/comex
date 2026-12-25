@@ -58,6 +58,16 @@ cargo test --manifest-path contracts/Cargo.toml
 - **PDPA-Grade PII Encryption:** Customer names, phone numbers, and delivery addresses are encrypted at rest via `AES-256-GCM`.
 - **SQL & XSS Hardening:** Parameterized Neon SQL templates and strict input sanitization.
 
+
+## Pioneer Membership, P2P Escrow & 4-Role Pi Payroll (`v2.2`)
+- **Pioneer Digital Membership Card & Genesis 3.14K Wafer Pass (`api/customers.js`, `api/perks.js`):** Digital Pioneer Membership Card with VIP tier progress (`MEMBER` -> `SILVER` -> `GOLD` -> `SOVEREIGN`), encrypted KYC & insured delivery profile, live order tracking & refinery assay serial receipts, plus the commemorative 3,140-edition **Genesis 3.14K Wafer Pass** (`3.14 π` Testnet / `3,140 π` Mainnet).
+- **Order Dispatch & P2P Escrow Desk (`api/orders.js`, `api/p2p.js`):** Executive KPI strip (`Gold Sold`, `Pending`, `Pioneers`, `3.14K Mints`), courier tracking & assay serial assignment drawer, and Owner/Manager P2P escrow resolution.
+- **4-Role Governance, ESOP & Pi Wallet Payroll (`api/staff.js`, `api/catalog.js`):**
+  - **`OWNER`:** Full vault bar restock, role appointments, ESOP grants, and treasury payouts.
+  - **`MANAGER`:** Catalogue pricing/creation, Pioneer VIP CRM rewards, P2P escrow resolution, staff scheduling, and configurable Net Margin (`%`) profit-share.
+  - **`ACCOUNTANT`** *(standalone or dual-hatted on a Manager)*: Finance audit, `1.00 CMX` Employee Bullion Grants (ESOP), and 1-click Pi App-to-User (`A2U`) salary & profit-share payouts directly to team Pi Wallets.
+  - **`STAFF`:** Order dispatch, refinery bar serial & courier tracking assignment, product photo uploads, and customer CRM notes.
+
 ---
 
 <p align="center">
