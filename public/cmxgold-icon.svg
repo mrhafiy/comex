@@ -1,0 +1,33 @@
+<svg xmlns="http://w3.org" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#06372B"/>
+      <stop offset="55%" stop-color="#021C16"/>
+      <stop offset="100%" stop-color="#010E0B"/>
+    </radialGradient>
+    <linearGradient id="goldMain" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FFF4C8"/>
+      <stop offset="32%" stop-color="#E6C36A"/>
+      <stop offset="68%" stop-color="#C5962E"/>
+      <stop offset="100%" stop-color="#7C5410"/>
+    </linearGradient>
+    <linearGradient id="goldEdge" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8A5F12"/>
+      <stop offset="50%" stop-color="#F7DF94"/>
+      <stop offset="100%" stop-color="#B8861E"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="512" cy="512" r="392" fill="none" stroke="url(#goldMain)" stroke-width="5" opacity="0.88"/>
+  <circle cx="512" cy="512" r="372" fill="none" stroke="url(#goldEdge)" stroke-width="1.8" opacity="0.45"/>
+  <polygon points="512,158 552,472 866,512 552,552 512,866 472,552 158,512 472,472" fill="url(#goldMain)" opacity="0.22"/>
+  <polygon points="512,216 721,303 808,512 721,721 512,808 303,721 216,512 303,303" fill="none" stroke="url(#goldMain)" stroke-width="3.5" opacity="0.72"/>
+  <polygon points="512,248 698,326 776,512 698,698 512,776 326,698 248,512 326,326" fill="#021914" stroke="url(#goldEdge)" stroke-width="2"/>
+  <polygon points="512,176 525,214 512,232 499,214" fill="url(#goldMain)"/>
+  <polygon points="512,848 525,810 512,792 499,810" fill="url(#goldMain)"/>
+  <polygon points="176,512 214,499 232,512 214,525" fill="url(#goldMain)"/>
+  <polygon points="848,512 810,499 792,512 810,525" fill="url(#goldMain)"/>
+  <path d="M 604 414 A 134 134 0 1 0 604 610" fill="none" stroke="url(#goldMain)" stroke-width="36" stroke-linecap="butt"/>
+  <path d="M 588 432 A 106 106 0 1 0 588 592" fill="none" stroke="#FFF6D6" stroke-width="3" opacity="0.65"/>
+  <polygon points="622,512 652,492 682,512 652,532" fill="url(#goldMain)"/>
+</svg>
