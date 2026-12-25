@@ -116,7 +116,13 @@
       <div style="margin-top: 8px; font-size: 0.66rem; font-family: monospace; color: #a7f3d0; word-break: break-all;">
         Wallet: {(comex.wallet || comex.profile?.wallet_pubkey || "").slice(0, 8)}...{(comex.wallet || comex.profile?.wallet_pubkey || "").slice(-6)}
         {#if comex.trustInfo?.hasTrustline}
-          • <span style="color: #fde68a;">{comex.trustInfo.balance} CMXGOLD</span>
+          • <span style="color: #fde68a; font-weight: 700;">{comex.trustInfo.balance} CMXGOLD (On-Chain)</span>
+        {:else if comex.trustInfo?.configured === false}
+          • <span style="color: #fca5a5;">Token Env Not Set (ISSUER_PUBLIC)</span>
+        {:else if comex.trustInfo?.unfundedAccount}
+          • <span style="color: #fca5a5;">Unfunded Testnet Wallet</span>
+        {:else if comex.trustInfo?.hasTrustline === false}
+          • <span style="color: #fcd34d;">No CMXGOLD Trustline (Off-Chain Ledger)</span>
         {/if}
       </div>
     {/if}
