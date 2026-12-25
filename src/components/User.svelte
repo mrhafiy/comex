@@ -3,6 +3,7 @@
   import { comex } from "../stores/comex.svelte";
 
   let showSettings = $state(false);
+  let showQr = $state(false);
   let fullName = $state("");
   let phone = $state("");
   let shippingAddress = $state("");
@@ -26,6 +27,8 @@
       syncForm();
     }
   });
+
+  const qrSrc = $derived("https:" + "https://qrserver.com" + encodeURIComponent("COMEX|@" + comex.pioneer + "|" + curTier));
 
   function syncForm() {
     fullName = comex.profile?.full_name || "";
@@ -71,8 +74,8 @@
         <span class="tag-verified" style="background: rgba(251, 191, 36, 0.2); color: #fde68a; border: 1px solid #d97706;">
           {curTier}
         </span>
-        <button type="button" onclick={() => { syncForm(); showSettings = !showSettings; }} style="font-size: 0.66rem; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(253, 230, 138, 0.4); background: rgba(2, 44, 34, 0.75); color: #fde68a; cursor: pointer;">
-          {showSettings ? "Close" : "Settings"}
+        <button type="button" onclick={() => { showQr = !showQr; if (showQr) showSettings = false; }} style="font-size: 0.66rem; padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(253, 230, 138, 0.4); background: rgba(2, 44, 34, 0.75); color: #fde68a; cursor: pointer;">
+          {showQr ? "Hide QR" : "QR Pass"}</button> <button type="button" onclick={() => { syncForm(); showSettings = !showSettings; if (showSettings) showQr = false; }} style="font-size:0.66rem;padding:4px 8px;border-radius:6px;border:1px solid rgba(253,230,138,0.4);background:rgba(2,44,34,0.75);color:#fde68a;cursor:pointer;">{showSettings ? "Close" : "Settings"}
         </button>
       </div>
     </div>
@@ -110,6 +113,8 @@
         {/if}
       </div>
     {/if}
+
+    {#if showQr}<div style="margin-top:12px;padding:12px;border-radius:12px;background:#fcfaf6;color:#1c1917;text-align:center;border:1px solid #d97706;"><img src={qrSrc} alt="QR" width="148" height="148" style="border-radius:8px;padding:4px;background:#fff;" /><div style="font-size:0.68rem;font-family:monospace;color:#57534e;margin-top:6px;">@{comex.pioneer} | {curTier}</div></div>{/if}
 
     {#if showSettings}
       <div style="margin-top: 12px; padding: 10px; border-radius: 10px; background: rgba(2, 44, 34, 0.9); border: 1px solid rgba(251, 191, 36, 0.45);">

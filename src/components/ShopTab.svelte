@@ -37,7 +37,7 @@
 </script>
 <div class="panel" style="padding: 16px 14px;">
   <div style="margin-bottom: 12px; padding: 0 2px;">
-    <div class="panel-head" style="margin-bottom: 4px; font-size: 1.05rem;">COMEX Jewellery Boutique</div>
+    <div class="panel-head" style="margin-bottom: 4px; font-size: 1.05rem;">Boutique</div>
     <div style="font-size: 0.76rem; color: #57534e; line-height: 1.35;">999.9 Assay Wafers & 916 (22K) Hallmarked Pieces</div>
   </div>
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px;">
@@ -77,7 +77,7 @@
   {/if}
   {#if filteredItems.length === 0}
     <div class="list-card" style="text-align: center; padding: 18px; font-size: 0.78rem; color: #78716c;">
-      No pieces match this weight & style filter.
+      No matching items.
       <button type="button" class="act-btn" style="margin-top: 8px; display: inline-block;" onclick={() => { category = "ALL"; weightFilter = "ALL"; styleFilter = "ALL"; }}>
         Reset Filters
       </button>
@@ -104,7 +104,7 @@
               <span style="color: #78716c;"> (incl. ${item.fee} upah)</span>
             </div>
           </div>
-          <button class="act-btn" style="white-space: nowrap; flex-shrink: 0; padding: 10px 14px;" onclick={() => openCheckout(item)}>Select Piece</button>
+          <button class="act-btn" style="white-space: nowrap; flex-shrink: 0; padding: 10px 14px;" onclick={() => openCheckout(item)}>Select</button>
         </div>
       </div>
     {/each}
@@ -143,7 +143,7 @@
         <input id="shop-addr" bind:value={comex.custAddr} placeholder="Street, Postcode, City, State" />
       {/if}
       <label for="shop-qty">Piece Quantity</label>
-      <input id="shop-qty" type="number" bind:value={comex.pieceQty} min="1" step="1" />
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><button type="button" class="act-btn" style="padding:6px 12px;background:#e7dec8;color:#1c1917;" onclick={() => (comex.pieceQty = Math.max(1, comex.pieceQty - 1))}>-</button><strong style="min-width:24px;text-align:center;">{comex.pieceQty}</strong><button type="button" class="act-btn" style="padding:6px 12px;" onclick={() => (comex.pieceQty += 1)}>+</button></div>
       {#if comex.pioneer && usableLoyaltyCmx > 0}
         <button
           type="button"
