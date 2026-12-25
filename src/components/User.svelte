@@ -123,6 +123,15 @@
           • <span style="color: #fca5a5;">Unfunded Testnet Wallet</span>
         {:else if comex.trustInfo?.hasTrustline === false}
           • <span style="color: #fcd34d;">No CMXGOLD Trustline (Off-Chain Ledger)</span>
+          <div style="margin-top:6px;padding:8px;border-radius:8px;background:rgba(2,44,34,0.85);border:1px solid rgba(251,191,36,0.4);color:#ecfdf5;font-size:0.65rem;line-height:1.45;">
+            <div style="color:#fde68a;font-weight:700;margin-bottom:3px;">Enable CMXGOLD in Pi Wallet:</div>
+            <div>Asset: <strong>CMXGOLD</strong></div>
+            <div style="word-break:break-all;">Issuer: <strong>{comex.trustInfo.issuerPublic}</strong></div>
+            <div style="display:flex;gap:6px;margin-top:6px;">
+              <button type="button" onclick={() => navigator.clipboard?.writeText(String(comex.trustInfo?.issuerPublic || ""))} style="padding:3px 8px;border-radius:6px;border:1px solid #d97706;background:#064e3b;color:#fde68a;font-size:0.64rem;cursor:pointer;">Copy Issuer</button>
+              <button type="button" onclick={() => navigator.clipboard?.writeText(String(comex.trustInfo?.unsignedXdr || ""))} style="padding:3px 8px;border-radius:6px;border:1px solid #d97706;background:#064e3b;color:#fde68a;font-size:0.64rem;cursor:pointer;">Copy Trustline XDR</button>
+            </div>
+          </div>
         {/if}
       </div>
     {/if}
