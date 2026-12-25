@@ -35,6 +35,25 @@ module.exports = async (req, res) => {
       return p[0] || { pi_username: verifiedUser, tier: "MEMBER", loyalty_cmx: 0, total_orders: 0, total_grams: 0 };
     };
 
+        if (req.method === "POST" && req.body?.action === "award_stamps") {
+      const role = await checkPrivileged();
+      if (role !== "OWNER" && role !== "STAFF") return res.status(403).json({ error: "Staff or Owner access only" });
+      const targetUser = cleanText(req.body?.pi_username, 64).replace(/^@/, "");
+      const bonusCmx = Math.max(0, Number(req.body?.bonus_cmx || 0.25));
+      if (!targetUser) return res.status(400).json({ error: "pi_username required" });
+      await sql`INSERT INTO pioneer_profiles (pi_username, loyalty_cmx, updated_at) VALUES (${targetUser}, ${bonusCmx}, NOW()) ON CONFLICT (pi_username) DO UPDATE SET loyalty_cmx = pioneer_profiles.loyalty_cmx + ${bonusCmx}, updated_at = NOW()`;
+      return res.status(200).json({ ok: true, pi_username: targetUser, bonus_cmx: bonusCmx });
+    }
+    if (req.method === "POST" && req.body?.action === "fulfill_order") {
+      const role = await checkPrivileged();
+      if (role !== "OWNER" && role !== "STAFF") return res.status(403).json({ error: "Staff or Owner access only" });
+      const code = cleanText(req.body?.order_code, 64);
+      const note = cleanText(req.body?.fulfillment_note, 240);
+      if (!code) return res.status(400).json({ error: "order_code required" });
+      const rows = await sql`UPDATE orders SET status = 'COMPLETED', fulfillment_note = ${note} WHERE order_code = ${code} RETURNING order_code`;
+      if (!rows.length) return res.status(404).json({ error: "Order not found" });
+      return res.status(200).json({ ok: true, order_code: code });
+    }
     if (req.method === "GET") {
       const role = await checkPrivileged();
       const profile = await getOrCreateProfile();

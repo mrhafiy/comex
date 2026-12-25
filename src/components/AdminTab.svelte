@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { comex } from "../stores/comex.svelte";
+  import QrScanner from "./qrscanner.svelte";
   import type { CatalogItem } from "../types/comex";
   import PieceThumb from "./PieceThumb.svelte";
   import TeamVaultPanel from "./TeamVaultPanel.svelte";
@@ -77,6 +78,8 @@
     if (ok) resetForm();
   }
 </script>
+
+<QrScanner />
 <div class="panel" style="padding: 14px;">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
     <div>
