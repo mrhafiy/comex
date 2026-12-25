@@ -3,8 +3,10 @@
   import { comex } from "../stores/comex.svelte";
   import type { CatalogItem } from "../types/comex";
   import PieceThumb from "./PieceThumb.svelte";
-  onMount(() => { if (comex.pioneer) comex.loadCustomers(); });
-  let deskSection = $state<"ORDERS" | "CATALOG" | "CUSTOMERS" | "VAULT">("ORDERS");
+  import TeamVaultPanel from "./TeamVaultPanel.svelte";
+  import P2PAdminPanel from "./P2PAdminPanel.svelte";
+  onMount(() => { if (comex.pioneer) { comex.loadCustomers(); comex.loadP2p(); comex.loadStaff(); } });
+  let deskSection = $state<"ORDERS" | "P2P" | "CATALOG" | "CUSTOMERS" | "VAULT">("ORDERS");
   let orderFilter = $state<"ALL" | "PENDING" | "COMPLETED" | "SHIPPED">("ALL");
   let activeOrderId = $state<number | null>(null);
   let trackDraft = $state("");
@@ -78,7 +80,7 @@
 <div class="panel" style="padding: 14px;">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
     <div>
-      <div class="panel-head" style="margin-bottom: 2px;">COMEX Backoffice</div>
+      <div class="panel-head" style="margin-bottom: 2px;">Store Desk</div>
       <div style="font-size: 0.72rem; color: #57534e;">Role: <strong>{comex.userRole}</strong> • @{comex.pioneer}</div>
     </div>
     <span class="tag-verified">WEB3 POS</span>
@@ -102,7 +104,7 @@
     </div>
   </div>
   <div class="seg-grid" style="grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0;">
-    <button type="button" class="seg-btn {deskSection === 'ORDERS' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "ORDERS")}>Orders ({comex.orders.length})</button>
+    <button type="button" class="seg-btn {deskSection === 'ORDERS' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "ORDERS")}>Orders</button>
     <button type="button" class="seg-btn {deskSection === 'CATALOG' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "CATALOG")}>Catalogue</button>
     <button type="button" class="seg-btn {deskSection === 'CUSTOMERS' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => { deskSection = "CUSTOMERS"; comex.loadCustomers(); }}>Pioneers ({comex.customers.length})</button>
     <button type="button" class="seg-btn {deskSection === 'VAULT' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "VAULT")}>Vault & Staff</button>
@@ -144,10 +146,10 @@
             <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 7px 8px;" onclick={() => {
               activeOrderId = o.id; trackDraft = o.tracking_number || ""; serialDraft = o.bar_serial || ""; noteDraft = o.fulfillment_note || "";
             }}>
-              Dispatch / Serial
+              Dispatch
             </button>
             <button type="button" class="act-btn" style="padding: 7px 8px;" onclick={() => comex.updateOrderStatus(o.id, "COMPLETED")}>
-              Quick Complete
+              Done
             </button>
           </div>
         {:else}
@@ -174,6 +176,9 @@
       </div>
     {/each}
   </div>
+{/if}
+{#if deskSection === "P2P"}
+  <P2PAdminPanel />
 {/if}
 {#if deskSection === "CATALOG"}
   <div class="panel" bind:this={editorEl} style="scroll-margin-top: 14px; transition: box-shadow 0.3s ease; {flashForm ? 'box-shadow: 0 0 0 2px #d97706, 0 12px 24px rgba(217, 119, 6, 0.18);' : ''}">
@@ -261,10 +266,10 @@
 {#if deskSection === "CUSTOMERS"}
   <div class="panel">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-      <div class="panel-head" style="margin-bottom: 0;">Pioneer CRM Directory ({comex.customers.length})</div>
-      <button type="button" class="act-btn" onclick={() => comex.loadCustomers()}>Sync CRM</button>
+      <div class="panel-head" style="margin-bottom: 0;">CRM ({comex.customers.length})</div>
+      <button type="button" class="act-btn" onclick={() => comex.loadCustomers()}>Sync</button>
     </div>
-    <input bind:value={custSearch} placeholder="Search @username, name, tag, or G... wallet..." />
+    <input bind:value={custSearch} placeholder="Search @username, name, wallet..." />
     <div style="display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px;">
       {#each ["ALL", "MEMBER", "SILVER", "GOLD", "SOVEREIGN"] as tf}
         <button type="button" onclick={() => (tierFilter = tf as "ALL" | "MEMBER" | "SILVER" | "GOLD" | "SOVEREIGN")} style="padding: 3px 9px; border-radius: 999px; font-size: 0.65rem; font-weight: 700; cursor: pointer; border: 1px solid {tierFilter === tf ? '#065f46' : '#d6cbb5'}; background: {tierFilter === tf ? '#064e3b' : '#faf6ee'}; color: {tierFilter === tf ? '#fef3c7' : '#57534e'};">{tf}</button>
@@ -307,11 +312,11 @@
             Note: {c.crm_notes}
           </div>
         {/if}
-        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;">
-          <button type="button" class="act-btn" onclick={() => comex.updateCustomerCrm(c.pi_username, { bonus_cmx: 0.5 })}>+0.50 CMX</button>
-          <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e;" onclick={() => comex.updateCustomerCrm(c.pi_username, { tier: c.tier === "GOLD" ? "SOVEREIGN" : "GOLD" })}>Upgrade Tier</button>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px;">
+          <button type="button" class="act-btn" onclick={() => comex.updateCustomerCrm(c.pi_username, { bonus_cmx: 0.5 })}>+0.5 CMX</button>
+          <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e;" onclick={() => comex.updateCustomerCrm(c.pi_username, { tier: c.tier === "GOLD" ? "SOVEREIGN" : "GOLD" })}>Upgrade</button>
           <button type="button" class="act-btn" style="background: #e7dec8; color: #1c1917;" onclick={() => { activeCrmUser = activeCrmUser === c.pi_username ? "" : c.pi_username; crmNoteDraft = c.crm_notes || ""; crmTagDraft = c.crm_tags || "PIONEER"; }}>
-            {activeCrmUser === c.pi_username ? "Close CRM" : "CRM Notes"}
+            {activeCrmUser === c.pi_username ? "Close" : "Notes"}
           </button>
         </div>
         {#if activeCrmUser === c.pi_username}
@@ -319,7 +324,7 @@
             <input bind:value={crmTagDraft} placeholder="CRM Tags (e.g. VIP, BULLION_COLLECTOR)" style="margin-bottom: 6px;" />
             <input bind:value={crmNoteDraft} placeholder="Internal staff note about this Pioneer..." style="margin-bottom: 6px;" />
             <button type="button" class="cta-gold" onclick={async () => { await comex.updateCustomerCrm(c.pi_username, { crm_tags: crmTagDraft, crm_notes: crmNoteDraft }); activeCrmUser = ""; }}>
-              Save CRM Record
+              Save
             </button>
           </div>
         {/if}
@@ -328,65 +333,5 @@
   </div>
 {/if}
 {#if deskSection === "VAULT"}
-  {#if comex.isOwner}
-    <div class="panel">
-      <div class="panel-head">Vault Restock (Owner Only)</div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        <input bind:value={comex.newBarCode} placeholder="BAR003" />
-        <input bind:value={comex.newSerial} placeholder="Serial" />
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        <input bind:value={comex.newRefinery} placeholder="Refinery" />
-        <input type="number" bind:value={comex.newGrams} placeholder="Grams" />
-      </div>
-      <button class="cta-gold" onclick={() => comex.handleAddBar()}>Register New Vault Bar</button>
-    </div>
-  {/if}
-  {#if comex.isManager}
-    <div class="panel">
-      <div class="panel-head">Boutique Org & Team Hierarchy</div>
-      <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 10px; line-height: 1.4;">
-        <strong>Owner:</strong> Vault + Managers + Staff • <strong>Manager:</strong> Catalogue, CRM & Staff • <strong>Staff:</strong> Orders & Photos
-      </div>
-      <div style="margin-bottom: 10px;">
-        <input bind:value={comex.newStaffUser} placeholder="Pioneer @username" style="margin-bottom: 8px;" />
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-          <button
-            type="button"
-            class="seg-btn {comex.newStaffRole === 'STAFF' ? 'active' : ''}"
-            style="padding: 10px 8px;"
-            onclick={() => (comex.newStaffRole = "STAFF")}
-          >
-            <div style="font-size: 0.78rem; font-weight: 700;">STAFF</div>
-            <div style="font-size: 0.64rem; color: #78716c;">Counter & Orders</div>
-          </button>
-          {#if comex.isOwner}
-            <button
-              type="button"
-              class="seg-btn {comex.newStaffRole === 'MANAGER' ? 'active' : ''}"
-              style="padding: 10px 8px;"
-              onclick={() => (comex.newStaffRole = "MANAGER")}
-            >
-              <div style="font-size: 0.78rem; font-weight: 700;">MANAGER</div>
-              <div style="font-size: 0.64rem; color: #b45309;">Store & Catalogue</div>
-            </button>
-          {/if}
-        </div>
-      </div>
-      <button class="act-btn" style="width: 100%; margin-bottom: 12px;" onclick={() => comex.handleAddStaff()}>Assign Role</button>
-      {#each comex.staffList as s (s.id)}
-        <div class="list-card" style="display: flex; justify-content: space-between; align-items: center;">
-          <div>
-            <strong>@{s.pi_username}</strong> •
-            <span class="tag-verified" style="{s.role === 'MANAGER' ? 'background: #fef3c7; color: #92400e; border-color: #d97706;' : ''}">{s.role}</span>
-          </div>
-          {#if comex.isOwner || s.role === "STAFF"}
-            <button class="act-btn" style="background: #78716c;" onclick={() => comex.handleRemoveStaff(s.id)}>Remove</button>
-          {/if}
-        </div>
-      {/each}
-    </div>
-  {:else}
-    <div class="panel" style="font-size: 0.8rem; color: #57534e;">You are signed in as <strong>STAFF</strong> (Order Fulfillment & Product Photos).</div>
-  {/if}
+  <TeamVaultPanel />
 {/if}
