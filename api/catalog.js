@@ -17,15 +17,24 @@ module.exports = async (req, res) => {
     const verifiedUser = await verifyPiUser(req);
     if (!verifiedUser) return res.status(401).json({ error: "Valid Pi session required" });
     const uname = verifiedUser.toLowerCase();
-    let isPriv = uname === OWNER;
-    if (!isPriv) {
-      const s = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${uname} AND role IN ('MANAGER', 'STAFF')`;
-      isPriv = s.length > 0;
+    let callerRole = uname === OWNER ? "OWNER" : "USER";
+    if (callerRole === "USER") {
+      const s = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${uname}`;
+      if (s.length) callerRole = s[0].role;
     }
-    if (!isPriv) return res.status(403).json({ error: "Manager or Staff access only" });
+    if (!["OWNER", "MANAGER", "STAFF"].includes(callerRole)) return res.status(403).json({ error: "Manager or Staff access only" });
 
     if (req.method === "POST") {
       const body = req.body || {};
+      if (callerRole === "STAFF") {
+        const tid = cleanText(body.id, 32).replace(/[^a-z0-9_-]/gi, "");
+        const img = String(body.image_data || "").trim();
+        if (!tid || !img) return res.status(403).json({ error: "Staff can only update photos on existing items." });
+        if (!img.startsWith("https://") && !img.startsWith("data:image/") && !img.startsWith("/pieces/")) return res.status(400).json({ error: "Invalid image format" });
+        if (img.length > 450000) return res.status(400).json({ error: "Photo too large (max 320KB)" });
+        await sql`UPDATE catalog_items SET image_data = ${img}, updated_at = NOW() WHERE id = ${tid}`;
+        return res.status(200).json({ status: "photo_updated", id: tid });
+      }
       const id = cleanText(body.id, 32).replace(/[^a-z0-9_-]/gi, "") || ("item_" + Date.now().toString(36));
       const name = cleanText(body.name, 80);
       if (!name) return res.status(400).json({ error: "Product name required" });

@@ -86,7 +86,8 @@ module.exports = async (req, res) => {
 
       if (action === "RELEASE") {
         const isSeller = item.seller_username.toLowerCase() === user;
-        const isAdmin = user === ADMIN_USER;
+        const mgrRows = await sql`SELECT id FROM shop_staff WHERE LOWER(pi_username) = ${user} AND role = 'MANAGER'`;
+        const isAdmin = user === ADMIN_USER || mgrRows.length > 0;
         if (!isSeller && !isAdmin) return res.status(403).json({ error: "Seller or Admin only" });
 
         let releaseTxHash = "VERIFIED_ESCROW_RELEASE";
@@ -122,7 +123,8 @@ module.exports = async (req, res) => {
 
       if (action === "CANCEL") {
         const isSeller = item.seller_username.toLowerCase() === user;
-        const isAdmin = user === ADMIN_USER;
+        const mgrRows = await sql`SELECT id FROM shop_staff WHERE LOWER(pi_username) = ${user} AND role = 'MANAGER'`;
+        const isAdmin = user === ADMIN_USER || mgrRows.length > 0;
         if (!isSeller && !isAdmin) return res.status(403).json({ error: "Seller or Admin only" });
         await sql`UPDATE p2p_listings SET status = 'CANCELLED' WHERE id = ${id}`;
         return res.status(200).json({ status: "CANCELLED" });
