@@ -33,7 +33,22 @@ const decryptPII = (stored) => {
   }
 };
 
-const verifyPiUser = async (req) => {
+const verifyPiSession = async (req) => {
+  const authHeader = req.headers["authorization"] || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) return null;
+  const cached = tokenCache.get(token);
+  if (cached && cached.exp > Date.now()) return { username: cached.username, uid: cached.uid || "" };
+  try {
+    const r = await fetch("https://api." + "minepi" + ".com/v2/me", { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return null;
+    const data = await r.json();
+    if (!data?.username) return null;
+    tokenCache.set(token, { username: data.username, uid: data.uid || "", exp: Date.now() + 5 * 60 * 1000 });
+    return { username: data.username, uid: data.uid || "" };
+  } catch (e) { return null; }
+};
+const _legacyVerifyPiUser = async (req) => {
   const authHeader = req.headers["authorization"] || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) return null;
@@ -95,5 +110,7 @@ const verifyHorizonDeposit = async (txHash, expectedAmount) => {
     return { valid: false, error: "Horizon verification timeout: " + e.message };
   }
 };
+
+const verifyPiUser = async (req) => { const s = await verifyPiSession(req); return s ? s.username : null; };
 
 module.exports = { verifyPiUser, cleanText, encryptPII, decryptPII, verifyHorizonDeposit };
