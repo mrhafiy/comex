@@ -103,11 +103,12 @@
       <div style="font-size: 0.82rem; font-weight: 800; color: #92400e;">{comex.genesisMintedCount ?? 0}/3140</div>
     </div>
   </div>
-  <div class="seg-grid" style="grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 0;">
-    <button type="button" class="seg-btn {deskSection === 'ORDERS' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "ORDERS")}>Orders</button>
-    <button type="button" class="seg-btn {deskSection === 'CATALOG' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "CATALOG")}>Catalogue</button>
-    <button type="button" class="seg-btn {deskSection === 'CUSTOMERS' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => { deskSection = "CUSTOMERS"; comex.loadCustomers(); }}>Pioneers ({comex.customers.length})</button>
-    <button type="button" class="seg-btn {deskSection === 'VAULT' ? 'active' : ''}" style="padding: 8px 4px; font-size: 0.72rem;" onclick={() => (deskSection = "VAULT")}>Vault & Staff</button>
+  <div class="seg-grid" style="grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 0;">
+    <button type="button" class="seg-btn {deskSection === 'ORDERS' ? 'active' : ''}" style="padding: 7px 2px; font-size: 0.68rem;" onclick={() => (deskSection = "ORDERS")}>Orders</button>
+    <button type="button" class="seg-btn {deskSection === 'P2P' ? 'active' : ''}" style="padding: 7px 2px; font-size: 0.68rem;" onclick={() => { deskSection = "P2P"; comex.loadP2p(); }}>P2P</button>
+    <button type="button" class="seg-btn {deskSection === 'CATALOG' ? 'active' : ''}" style="padding: 7px 2px; font-size: 0.68rem;" onclick={() => (deskSection = "CATALOG")}>Catalog</button>
+    <button type="button" class="seg-btn {deskSection === 'CUSTOMERS' ? 'active' : ''}" style="padding: 7px 2px; font-size: 0.68rem;" onclick={() => { deskSection = "CUSTOMERS"; comex.loadCustomers(); }}>CRM</button>
+    <button type="button" class="seg-btn {deskSection === 'VAULT' ? 'active' : ''}" style="padding: 7px 2px; font-size: 0.68rem;" onclick={() => { deskSection = "VAULT"; comex.loadStaff(); }}>Team</button>
   </div>
 </div>
 {#if deskSection === "ORDERS"}
@@ -176,6 +177,9 @@
       </div>
     {/each}
   </div>
+{/if}
+{#if deskSection === "P2P"}
+  <P2PAdminPanel />
 {/if}
 {#if deskSection === "P2P"}
   <P2PAdminPanel />

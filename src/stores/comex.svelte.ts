@@ -86,10 +86,10 @@ class ComexStore {
   newRefinery = $state("PAMP Suisse 999.9");
   newGrams = $state(500);
   newStaffUser = $state("");
-  newStaffRole = $state<"MANAGER" | "STAFF">("STAFF");
+  newStaffRole = $state<"MANAGER" | "ACCOUNTANT" | "STAFF">("STAFF");
   isOwner = $derived(this.userRole === "OWNER");
   isManager = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER");
-  isAdmin = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER" || this.userRole === "STAFF");
+  isAdmin = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER" || this.userRole === "ACCOUNTANT" || this.userRole === "STAFF");
   buybackUsd = $derived(Number((this.unitUsd * 0.97).toFixed(2)));
   totalGrams = $derived(this.bars.reduce((a, b) => a + Number(b.grams), 0));
   mySavedGrams = $derived(
@@ -491,11 +491,21 @@ class ComexStore {
     });
     if (r.ok) { await this.loadVault(); this.notify("New gold bar added to vault!"); }
   }
-  async handleAddStaff() {
+  async handleAddStaff(opts?: { is_accountant?: boolean; profit_share_pct?: number; salary_pi?: number }) {
     if (!this.newStaffUser.trim()) return;
-    await fetch("/api/staff", { method: "POST", headers: this.authHeaders(), body: JSON.stringify({ pi_username: this.newStaffUser, role: this.newStaffRole }) });
+    const r = await fetch("/api/staff", { method: "POST", headers: { "Content-Type": "application/json", ...this.authHeaders() }, body: JSON.stringify({ pi_username: this.newStaffUser, role: this.newStaffRole, ...(opts || {}) }) });
+    const d = await r.json();
+    if (!r.ok) return this.notify(d.error || "Failed to assign role");
     this.newStaffUser = "";
     await this.loadStaff();
+    this.notify("Team role & compensation saved!");
+  }
+  async payStaffPi(staff_id: number, amount_pi: number, payout_type: "SALARY" | "PROFIT_SHARE", note = "") {
+    const r = await fetch("/api/staff", { method: "POST", headers: { "Content-Type": "application/json", ...this.authHeaders() }, body: JSON.stringify({ action: "PAY_PI", staff_id, amount_pi, payout_type, note }) });
+    const d = await r.json();
+    if (!r.ok) return this.notify(d.error || "Pi payout failed");
+    await this.loadStaff();
+    this.notify(`Paid ${amount_pi} π (${payout_type}) via Pi Wallet!`);
   }
   async handleRemoveStaff(id: number) {
     await fetch("/api/staff", { method: "DELETE", headers: this.authHeaders(), body: JSON.stringify({ id }) });
