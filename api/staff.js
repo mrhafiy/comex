@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiSession, cleanText } = require("./_auth");
+let schemaReady = false;
 
 module.exports = async (req, res) => {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -8,7 +9,8 @@ module.exports = async (req, res) => {
   const OWNER = (process.env.ADMIN_PI_USERNAME || "").toLowerCase();
 
   try {
-    await sql`ALTER TABLE shop_staff ADD COLUMN IF NOT EXISTS is_accountant BOOLEAN DEFAULT FALSE`;
+    if (!schemaReady) {
+      await sql`ALTER TABLE shop_staff ADD COLUMN IF NOT EXISTS is_accountant BOOLEAN DEFAULT FALSE`;
     await sql`ALTER TABLE shop_staff ADD COLUMN IF NOT EXISTS salary_pi NUMERIC(14,4) DEFAULT 0`;
     await sql`ALTER TABLE shop_staff ADD COLUMN IF NOT EXISTS profit_share_pct NUMERIC(5,2) DEFAULT 0`;
     await sql`ALTER TABLE shop_staff ADD COLUMN IF NOT EXISTS total_paid_pi NUMERIC(14,4) DEFAULT 0`;
@@ -25,6 +27,8 @@ module.exports = async (req, res) => {
       note TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )`;
+      schemaReady = true;
+    }
     const session = await verifyPiSession(req);
     if (!session) return res.status(401).json({ error: "Valid Pi session required" });
     const verifiedUser = session.username;

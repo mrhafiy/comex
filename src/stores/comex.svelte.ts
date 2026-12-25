@@ -47,7 +47,7 @@ class ComexStore {
   orders = $state<ComexOrder[]>([]);
   p2pList = $state<P2PListing[]>([]);
   staffList = $state<StaffMember[]>([]);
-  userRole = $state<UserRole>((typeof sessionStorage !== "undefined" && (sessionStorage.getItem("cmx_role") as UserRole)) || "USER");
+  userRole = $state<UserRole>((typeof sessionStorage !== "undefined" && (localStorage.getItem("cmx_role") as UserRole)) || "USER");
   profile = $state<PioneerProfile | null>(null);
   spotGram = $state(117.05);
   piUsdRate = $state(1.0);
@@ -313,7 +313,7 @@ class ComexStore {
   async loadStaff() {
     if (!this.pioneer) return;
     const r = await fetch("/api/staff", { headers: this.authHeaders() });
-    if (r.ok) { const d = await r.json(); if (d.role) this.userRole = d.role; this.staffList = d.staff || []; this.payoutsList = d.payouts || []; this.isAccountant = Boolean(d.isAccountant); try { sessionStorage.setItem("cmx_role", this.userRole); } catch {} }
+    if (r.ok) { const d = await r.json(); if (d.role) this.userRole = d.role; this.staffList = d.staff || []; this.payoutsList = d.payouts || []; this.isAccountant = Boolean(d.isAccountant); try { localStorage.setItem("cmx_role", this.userRole); } catch {} }
   }
   async handleSubscribe(plan: AutoSavePlan) {
     if (!this.pioneer) { this.notify("Sign in with Pi first."); return; }
