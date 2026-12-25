@@ -131,10 +131,18 @@ class ComexStore {
   async handleLogin() {
     if (!this.piReady || !window.Pi) return this.notify("Open inside Pi Browser to sign in.");
     try {
-      const auth = await window.Pi.authenticate(["username", "payments"], this.handleIncompletePayment);
+      let auth;
+      try {
+        auth = await window.Pi.authenticate(["username", "payments", "wallet_address"], this.handleIncompletePayment);
+      } catch {
+        auth = await window.Pi.authenticate(["username", "payments"], this.handleIncompletePayment);
+      }
       this.pioneer = auth.user.username;
       this.piToken = auth.accessToken || "";
-      if (auth.user.wallet_address) this.wallet = auth.user.wallet_address;
+      if (auth.user.wallet_address) {
+        this.wallet = auth.user.wallet_address;
+        this.saveMyProfile({ wallet_pubkey: auth.user.wallet_address });
+      }
       await Promise.all([this.loadStaff(), this.loadOrders()]);
     } catch { this.notify("Sign-in cancelled."); }
   }
