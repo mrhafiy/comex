@@ -181,9 +181,6 @@
 {#if deskSection === "P2P"}
   <P2PAdminPanel />
 {/if}
-{#if deskSection === "P2P"}
-  <P2PAdminPanel />
-{/if}
 {#if deskSection === "CATALOG"}
   <div class="panel" bind:this={editorEl} style="scroll-margin-top: 14px; transition: box-shadow 0.3s ease; {flashForm ? 'box-shadow: 0 0 0 2px #d97706, 0 12px 24px rgba(217, 119, 6, 0.18);' : ''}">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">

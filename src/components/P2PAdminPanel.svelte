@@ -4,11 +4,11 @@
 
 <div class="panel">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-    <div class="panel-head" style="margin-bottom: 0;">P2P Escrow & Trade Desk ({comex.p2pList.length})</div>
+    <div class="panel-head" style="margin-bottom: 0;">P2P ({comex.p2pList.length})</div>
     <button type="button" class="act-btn" onclick={() => comex.loadP2p()}>Refresh</button>
   </div>
   {#if comex.p2pList.length === 0}
-    <div style="font-size: 0.78rem; color: #78716c;">No active P2P listings in escrow right now.</div>
+    <div style="font-size: 0.78rem; color: #78716c;">No active P2P listings.</div>
   {/if}
   {#each comex.p2pList as item (item.id)}
     <div class="list-card">
