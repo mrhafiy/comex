@@ -59,26 +59,15 @@ module.exports = async function handler(req, res) {
     const contractId = process.env.GENESIS_314K_CONTRACT_ID;
     let ownedTokenIds = [];
     if (/^G[A-Z2-7]{55}$/.test(wallet) && dbUrl && contractId) {
-      const sql = neon(dbUrl);
-      const rows = await sql`SELECT DISTINCT token_id FROM genesis_mints WHERE wallet_pubkey = ${wallet} ORDER BY token_id ASC LIMIT 20`;
-      const ids = rows.length ? rows.map(r => Number(r.token_id)) :;
-      for (const id of ids) {
-        const owner = await fetchOnChainOwner(contractId, id);
-        if (owner === wallet) ownedTokenIds.push(id);
-      }
-    }
-    const wallet = cleanText(req.query.wallet || "", 64);
-    const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-    const contractId = process.env.GENESIS_314K_CONTRACT_ID;
-    let ownedTokenIds = [];
-    if (/^G[A-Z2-7]{55}$/.test(wallet) && dbUrl && contractId) {
-      const sql = neon(dbUrl);
-      const rows = await sql`SELECT DISTINCT token_id FROM genesis_mints WHERE wallet_pubkey = ${wallet} ORDER BY token_id ASC LIMIT 20`;
-      const ids = rows.length ? rows.map(r => Number(r.token_id)) :;
-      for (const id of ids) {
-        const owner = await fetchOnChainOwner(contractId, id);
-        if (owner === wallet) ownedTokenIds.push(id);
-      }
+      try {
+        const sql = neon(dbUrl);
+        const rows = await sql`SELECT DISTINCT token_id FROM genesis_mints WHERE wallet_pubkey = ${wallet} ORDER BY token_id ASC LIMIT 20`;
+        const ids = rows.map(r => Number(r.token_id));
+        for (const id of ids) {
+          const owner = await fetchOnChainOwner(contractId, id);
+          if (owner === wallet) ownedTokenIds.push(id);
+        }
+      } catch {}
     }
     const tokenId = Math.min(MAX_SUPPLY_314K, Math.max(1, Number(req.query.tokenId || 1)));
     return res.status(200).json({
@@ -91,7 +80,6 @@ module.exports = async function handler(req, res) {
       backedByBullion: false,
       tokenId,
       serial: "NO. " + String(tokenId).padStart(4, "0"),
-      ownedTokenIds,
       ownedTokenIds
     });
   }
