@@ -12,7 +12,6 @@
   let ownedIds = $state<number[]>([]);
 
   const serial = $derived(String(Math.min(3140, Math.max(1, Number(tokenId) || 1))).padStart(4, "0"));
-  const priceText = $derived(isTestnet ? `${mintPricePi} π (Testnet)` : `${mintPricePi.toLocaleString()} π (3.14K)`);
 
   function validWallet() {
     const w = comex.wallet.trim();
@@ -119,13 +118,13 @@
       <div style="font-size: 0.98rem; font-weight: 700; color: #fff;">NO. {serial} / 3,140</div>
     </div>
     <div style="display: flex; align-items: center; gap: 6px;">
-      <span class="tag-verified" style="background: rgba(251, 191, 36, 0.2); color: #fde68a; border: 1px solid #d97706; white-space: nowrap;">{isTestnet ? "TESTNET • 3.14 π" : "PI GENESIS 3.14K"}</span>
+      <span class="tag-verified" style="background: rgba(251, 191, 36, 0.2); color: #fde68a; border: 1px solid #d97706; white-space: nowrap;">3,140 EDITION</span>
       <button type="button" onclick={() => (showInfo = !showInfo)} style="width: 20px; height: 20px; border-radius: 999px; border: 1px solid #d97706; background: rgba(251, 191, 36, 0.15); color: #fde68a; font-size: 0.7rem; font-weight: 700; cursor: pointer;">?</button>
     </div>
   </div>
   {#if showInfo}
     <div style="font-size: 0.68rem; color: #fde68a; background: rgba(2, 44, 34, 0.85); border: 1px solid rgba(217, 119, 6, 0.5); border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; line-height: 1.4;">
-      Commemorative 3,140 edition pass on Pi Network (CAQMA7...Q7US). Mint price is 3.14 π on Pi Testnet and 3,140 π (3.14K) on Mainnet. Separate from 1:1 physical CMXGOLD bullion.
+      Limited 3,140-edition pass on Pi Network. Separate from 1:1 physical CMXGOLD bullion.
     </div>
   {/if}
   <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
@@ -149,12 +148,11 @@
           <span style="margin-left: 6px; font-size: 0.65rem; background: rgba(16,185,129,0.25); color: #a7f3d0; padding: 2px 6px; border-radius: 4px;">OWNED ({ownedIds.map((id) => "#" + String(id).padStart(4, "0")).join(", ")})</span>
         {/if}
       </div>
-      <div style="font-size: 0.71rem; color: #d1fae5; line-height: 1.4;">Holders enjoy 100% minting fee waiver &amp; priority access on limited COMEX 999.9 gold drops.</div>
-      <button onclick={mintPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Processing..." : `Mint Genesis Pass • ${priceText}`}</button>
+      <button onclick={mintPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Processing..." : "Mint Pass"}</button>
       <div style="display: flex; gap: 6px; align-items: center;">
         <label for="wafer-id" style="font-size: 0.7rem; color: #fde68a;">Wafer #</label>
         <input id="wafer-id" type="number" min="1" max="3140" bind:value={tokenId} style="width: 72px; padding: 5px 8px; border-radius: 6px; border: 1px solid #b45309; background: #022c22; color: #fff; font-size: 0.8rem;" />
-        <button onclick={claimPerk} disabled={busy} style="flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid #10b981; background: rgba(16, 185, 129, 0.2); color: #a7f3d0; font-weight: 700; font-size: 0.72rem; cursor: pointer;">Claim Launch Perk</button>
+        <button onclick={claimPerk} disabled={busy} style="flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid #10b981; background: rgba(16, 185, 129, 0.2); color: #a7f3d0; font-weight: 700; font-size: 0.72rem; cursor: pointer;">Claim Perk</button>
       </div>
       {#if statusMsg}
         <div style="font-size: 0.72rem; padding: 6px 8px; border-radius: 6px; background: {statusOk ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}; color: {statusOk ? '#a7f3d0' : '#fecaca'}; border: 1px solid {statusOk ? '#10b981' : '#ef4444'};">{statusMsg}</div>
