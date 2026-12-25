@@ -2,7 +2,7 @@
 
 - **Pi Browser App**: https://comex1926.pinet.com
 - **Web Endpoint**: https://comex-coral-sigma.vercel.app
-- **Legal & Compliance**: [Privacy Policy](https://comex-coral-sigma.vercel.app/privacy.html) | [Terms of Service](https://comex-coral-sigma.vercel.app/terms.html)
+- **Legal & Compliance**: [Privacy Policy](https://comex-coral-sigma.vercel.app/privacy.html) | [Terms of Service](https://comex-coral-sigma.vercel.app/terms.html) | [Risk Warning](https://comex-coral-sigma.vercel.app/risk.html)
 - **Blockchain Network**: Pi Testnet (`networkPassphrase: "Pi Testnet"`)
 - **Horizon RPC Endpoint**: `https://api.testnet.minepi.com`
 - **Base Transaction Fee**: `100000` stroops (`0.01 Test-Pi` per operation)
@@ -19,17 +19,20 @@
 
 ## 3. Tech Stack & Project Structure
 
-- **Frontend (`src/`)**: SolidJS + Vite + Three.js (`GoldBar3D.jsx` procedural metallic ingot & stamped Pi coin) + HTML5 Canvas (`GoldChart.jsx` touch-scrubbing `7D/30D/1Y` trend chart) in a Royal Emerald (`#064e3b`) & Champagne-Ivory (`#fcfaf6`) luxury boutique UI with 24K glass shimmer buttons and `x-vercel-ip-country` FX localization.
-- **Backend API (`api/`)**: Vercel Serverless Functions (`_auth.js`, `vault.js`, `orders.js`, `p2p.js`, `staff.js`, `trustline.js`, `payment.js`) using `@neondatabase/serverless` and dynamic ESM `await import("@stellar/stellar-sdk")`.
+- **Frontend (`src/`)**: Svelte 5 (Runes) + TypeScript + Vite + Three.js (`GoldBar3D.svelte` procedural metallic ingot & stamped Pi coin) + HTML5 Canvas (`GoldChart.svelte` touch-scrubbing `7D/30D/1Y` trend chart), modular `User.svelte` (Pioneer Card, VIP tier progress, auto-detected `wallet_address`, encrypted KYC/delivery settings), `GenesisWaferCard.svelte` (3,140-edition Genesis 3.14K Wafer Pass), `P2PTab.svelte`, `VaultTab.svelte`, and `AdminTab.svelte` (`Store Desk` with `Orders`, `P2PAdminPanel`, `Catalog`, `CRM`, and `TeamVaultPanel`) in a Royal Emerald (`#064e3b`) & Champagne-Ivory (`#fcfaf6`) luxury boutique UI with `x-vercel-ip-country` FX localization.
+- **Backend API (`api/`)**: Vercel Serverless Functions (`_auth.js`, `oracle.js`, `vault.js`, `catalog.js`, `orders.js`, `p2p.js`, `customers.js`, `perks.js`, `staff.js`, `trustline.js`, `payment.js`) using `@neondatabase/serverless` and `@stellar/stellar-sdk`.
 - **Smart Contract (`contracts/src/lib.rs`)**: Rust Soroban RWA contract compiled to `wasm32-unknown-unknown`.
 - **CLI Tooling (`mint-setup.js`, `scripts/inspect.js`)**: Node.js Horizon setup and audit scripts (`node --env-file=.env`).
 
-## 4. Database Schema (Neon Serverless Postgres)
+## 4. Database Schema (Neon Serverless Postgres — `schema.sql` + `db/migrations/001..007`)
 
 - **`vault_bars`**: `id`, `bar_code` (UNIQUE), `serial_number` (UNIQUE), `refinery`, `grams` (`NUMERIC(10,3)`), `tokens_issued` (`NUMERIC(14,2)`), `vault_location`, `created_at`.
-- **`orders`**: `id`, `order_code` (UNIQUE), `pi_username`, `wallet_address`, `order_type`, `cmxgold_amount` (`NUMERIC(14,2)`), `item_label`, `fulfillment_mode`, `recipient_name` (AES-256-GCM), `recipient_phone` (AES-256-GCM), `delivery_address` (AES-256-GCM), `tx_hash`, `status` (`PENDING`), `created_at`.
+- **`catalog_items`**: `id`, `sku` (UNIQUE), `title`, `purity`, `weight_grams`, `making_fee_usd`, `image_url`, `stock_qty`, `active`, `created_at`.
+- **`orders`**: `id`, `order_code` (UNIQUE), `pi_username`, `wallet_address`, `order_type`, `cmxgold_amount` (`NUMERIC(14,2)`), `item_label`, `fulfillment_mode`, `recipient_name` (AES-256-GCM), `recipient_phone` (AES-256-GCM), `delivery_address` (AES-256-GCM), `bar_serial`, `tracking_number`, `fulfillment_note`, `tx_hash`, `status` (`PENDING`), `created_at`.
 - **`p2p_listings`**: `id`, `listing_code` (UNIQUE), `seller_username`, `seller_wallet`, `cmxgold_amount` (`NUMERIC(14,2)`), `price_per_cmx_usd` (`NUMERIC(10,4)`), `currency` (`USD`), `payment_method`, `payment_details`, `buyer_username`, `buyer_wallet`, `payment_ref`, `deposit_tx_hash`, `release_tx_hash`, `status` (`OPEN`), `created_at`.
-- **`shop_staff`**: `id`, `pi_username` (UNIQUE), `role` (`STAFF`), `added_by`, `created_at`.
+- **`pioneer_profiles`**: `id`, `pi_username` (UNIQUE), `pi_uid`, `wallet_pubkey`, `full_name` (AES-256-GCM), `phone` (AES-256-GCM), `shipping_address` (AES-256-GCM), `tier` (`MEMBER` / `SILVER` / `GOLD` / `SOVEREIGN`), `loyalty_cmx`, `total_grams`, `total_orders`, `staff_notes`, `created_at`.
+- **`genesis_mints` / `event_perks` / `perk_claims`**: Commemorative 3,140-edition Genesis 3.14K Wafer Pass mint records (`3.14 π` Testnet / `3,140 π` Mainnet) and holder perk redemptions.
+- **`shop_staff` & `staff_payouts`**: 4-role RBAC (`OWNER`, `MANAGER`, `ACCOUNTANT`, `STAFF`, plus `is_accountant` dual-hat flag), `salary_pi`, `profit_share_pct`, `total_paid_pi`, `pi_uid`, and Pi App-to-User (`A2U`) salary / net-margin profit-share payout ledger.
 
 ## 5. Rust Soroban RWA Contract Methods (`contracts/src/lib.rs`)
 
@@ -42,7 +45,7 @@
 ## 6. Production Security & RBAC Standards
 
 - **Server-Side Pi Auth**: Verify `Authorization: Bearer <accessToken>` directly against Pi Network `/v2/me`. Never hardcode owner usernames in client JS.
-- **3-Tier RBAC**: `OWNER` (full vault restock + staff management), `STAFF` (order fulfillment & courier dispatch), and `USER` (trade, P2P, redeem, personal receipts).
+- **4-Role RBAC & Pi Payroll**: `OWNER` (vault restock, role appointments, ESOP & treasury payouts), `MANAGER` (catalogue pricing, Pioneer VIP CRM, P2P escrow resolution, staff scheduling, net-margin profit-share), `ACCOUNTANT` (standalone or dual-hatted on Manager: finance audit, `1.00 CMX` ESOP grants, 1-click Pi A2U salary/profit-share payouts), `STAFF` (order dispatch, refinery bar serial & tracking assignment, product photo uploads, CRM notes), and `USER` (buy, auto-save, sell, P2P, redeem, profile settings).
 - **PDPA-Grade PII Encryption**: Encrypt customer shipping names, phone numbers, and addresses at rest using `AES-256-GCM` (`ENCRYPTION_SECRET`), decrypting only for verified `OWNER` and `STAFF` sessions.
 - **Replay-Proof P2P Deposits**: Validate 64-character Horizon `deposit_tx_hash` transfers to `DIST_PUBLIC` and block duplicate hash reuse.
 
