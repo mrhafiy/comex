@@ -72,6 +72,21 @@
   <div style="font-size: 0.74rem; color: #57534e; margin-bottom: 12px; line-height: 1.4;">
     Recurring Pi savings into 999 gold. Redeem 1g wafers, sell back, or trade P2P upon maturity.
   </div>
+  <div style="margin-bottom: 10px;">
+    <label for="autosave-store" style="display: block; font-size: 0.7rem; font-weight: 700; color: #064e3b; margin-bottom: 4px;">
+      Save Toward Store
+    </label>
+    <select
+      id="autosave-store"
+      bind:value={comex.selectedAutoSaveVendor}
+      style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #d6cbb5; background: #faf6ee; color: #1c1917; font-size: 0.78rem; font-weight: 600;"
+    >
+      <option value="">COMEX Vault (Any Store)</option>
+      {#each comex.verifiedVendors as v}
+        <option value={v.slug}>{v.shop_name} ({v.vendor_type === "BULLION_999" ? "999 Bullion" : "916 Jewellery"})</option>
+      {/each}
+    </select>
+  </div>
 
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
     {#each AUTOSAVE_PLANS as plan (plan.serviceId)}

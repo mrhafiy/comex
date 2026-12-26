@@ -68,6 +68,8 @@ class ComexStore {
   dbCatalog = $state<CatalogItem[]>([]);
   customers = $state<PioneerProfile[]>([]);
   selectedPlanId = $state<number>(664);
+  verifiedVendors = $state<any[]>([]);
+  selectedAutoSaveVendor = $state<string>("");
   activeSubServiceId = $state<number | null>(null);
   fulfillMode = $state<FulfillMode>("COUNTER_PICKUP");
   custName = $state("");
@@ -110,6 +112,7 @@ class ComexStore {
     this.loadVault();
     this.loadCatalog();
     this.loadP2p();
+    this.loadVendors();
     if (window.Pi) { window.Pi.init({ version: "2.0", sandbox: false }); this.piReady = true; return; }
     const s = document.createElement("script");
     s.src = "https://sdk." + "minepi" + ".com/pi-sdk.js";
@@ -212,6 +215,12 @@ class ComexStore {
     try {
       const r = await fetch("/api/catalog");
       if (r.ok) { const d = await r.json(); this.dbCatalog = d.items || []; }
+    } catch {}
+  }
+  async loadVendors() {
+    try {
+      const r = await fetch("/api/vendors?mode=directory");
+      if (r.ok) { const d = await r.json(); this.verifiedVendors = d.vendors || []; }
     } catch {}
   }
   async saveCatalogItem(payload: Record<string, unknown>) {
@@ -331,14 +340,16 @@ class ComexStore {
     if (!this.pioneer) { this.notify("Sign in with Pi first."); return; }
     try {
       let subRef = "SUB_SRV_" + plan.serviceId;
+      const targetStore = this.verifiedVendors.find((v) => v.slug === this.selectedAutoSaveVendor);
+      const storeTag = targetStore ? ` • Store: ${targetStore.shop_name}` : "";
       if ((window.Pi as any)?.createSubscription) {
         const subRes = await (window.Pi as any).createSubscription({ serviceId: plan.serviceId, autoRenew: true });
         subRef = subRes?.subscriptionId || subRes?.txid || subRef;
       } else {
         subRef = await this.requestPiPayment(
           plan.piMonthly * (this.piUsdRate || 1),
-          `COMEX Auto-Save #${plan.serviceId} (${plan.gramsMonthly}g/mo)`,
-          { type: "SUBSCRIPTION", serviceId: plan.serviceId, cmx: plan.cmxMonthly },
+          `COMEX Auto-Save #${plan.serviceId} (${plan.gramsMonthly}g/mo)${storeTag}`,
+          { type: "SUBSCRIPTION", serviceId: plan.serviceId, cmx: plan.cmxMonthly, vendor_slug: targetStore?.slug || "COMEX_VAULT" },
           plan.cmxMonthly
         );
       }
@@ -349,7 +360,7 @@ class ComexStore {
           wallet_address: this.wallet.trim() || "PI_VERIFIED_WALLET",
           order_type: "BUY_GOLD",
           cmxgold_amount: plan.cmxMonthly,
-          item_label: `Auto-Save Plan #${plan.serviceId} (${plan.piMonthly} Pi/mo -> ${plan.gramsMonthly}g)`,
+          item_label: `Auto-Save Plan #${plan.serviceId} (${plan.piMonthly} Pi/mo -> ${plan.gramsMonthly}g)${storeTag}`,
           fulfillment_mode: "AUTO_SAVE_VAULT",
           tx_hash: subRef
         })

@@ -128,7 +128,9 @@ module.exports = async (req, res) => {
           return res.status(400).json({ error: "Valid shop_name and 56-char Pi G-wallet required" });
         }
         const slug = shopName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") + "-" + crypto.randomBytes(2).toString("hex");
-        const commissionBps = vendorType === "BULLION_999" ? 200 : 450;
+        const planId = Number(body.plan_service_id || 663);
+        const planBpsMap = { 663: 450, 664: 300, 665: 150 };
+        const commissionBps = vendorType === "BULLION_999" ? 200 : (planBpsMap[planId] || 450);
 
         const ins = await sql`
           INSERT INTO vendors (slug, shop_name, vendor_type, owner_pi_uid, owner_pi_username, payout_wallet, ssm_reg_encrypted, whatsapp_encrypted, commission_bps)
@@ -147,6 +149,22 @@ module.exports = async (req, res) => {
         `;
         await logAudit({ vendorId: vendorRow.id, actor: session.username, role: "VENDOR_OWNER", action: "VENDOR_APPLIED", target: slug });
         return res.status(200).json({ ok: true, vendor: vendorRow, counterQrToken: qrToken });
+      }
+
+      if (action === "upgrade_plan") {
+        const vendorId = Number(body.vendor_id);
+        const planId = Number(body.plan_service_id);
+        const txRef = cleanText(body.tx_ref, 90);
+        const planBpsMap = { 663: 450, 664: 300, 665: 150 };
+        if (!planBpsMap[planId]) return res.status(400).json({ error: "Invalid plan ID" });
+        const member = await getMembership(vendorId, session.username);
+        if (!member || !["VENDOR_OWNER", "PLATFORM_ADMIN"].includes(member.role)) {
+          return res.status(403).json({ error: "Only Store Owner can upgrade plan" });
+        }
+        const nextBps = planBpsMap[planId];
+        await sql`UPDATE vendors SET commission_bps = ${nextBps}, updated_at = NOW() WHERE id = ${vendorId}`;
+        await logAudit({ vendorId, actor: session.username, role: member.role, action: "PLAN_UPGRADED_" + planId, target: txRef, meta: { nextBps } });
+        return res.status(200).json({ ok: true, plan_service_id: planId, commission_bps: nextBps });
       }
 
       if (action === "approve_vendor") {

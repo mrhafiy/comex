@@ -19,6 +19,12 @@
 
   let shopName = $state("");
   let vendorType = $state("GOLDSMITH_916");
+  let sellerPlanId = $state<number>(664);
+  const SELLER_PLANS = [
+    { id: 663, name: "Starter", pi: 1.2, feePct: "4.5%", desc: "Standard store" },
+    { id: 664, name: "Pro", pi: 6, feePct: "3.0%", desc: "Priority + QR" },
+    { id: 665, name: "Guild NFT", pi: 12, feePct: "1.5%", desc: "Vault NFT mint" }
+  ];
   let payoutWallet = $state(comex.wallet || "");
   let ssmReg = $state("");
   let whatsapp = $state("");
@@ -107,6 +113,7 @@
         action: "apply_vendor",
         shop_name: shopName,
         vendor_type: vendorType,
+        plan_service_id: sellerPlanId,
         payout_wallet: payoutWallet || comex.wallet,
         ssm_reg: ssmReg,
         whatsapp,
@@ -128,18 +135,18 @@
 </script>
 
 <div class="card">
-  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+  <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
     <div>
       <div style="font-weight:700; font-size:1rem;">Verified Stores</div>
       <div style="font-size:0.74rem; opacity:0.75;">Official goldsmiths & bullion dealers</div>
     </div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-      <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => (subTab = "stores")}>Stores</button>
-      <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => (subTab = "orders")}>My Orders</button>
-      <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => (subTab = "seller")}>Seller Desk</button>
-      <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => (subTab = "apply")}>Open Store</button>
+    <div class="seg-grid" style="grid-template-columns: repeat({isAdmin || comex.isOwner ? 5 : 4}, 1fr); gap:5px; width:100%;">
+      <button type="button" class="seg-btn {subTab === 'stores' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "stores")}>Stores</button>
+      <button type="button" class="seg-btn {subTab === 'orders' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "orders")}>Orders</button>
+      <button type="button" class="seg-btn {subTab === 'seller' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "seller")}>Seller</button>
+      <button type="button" class="seg-btn {subTab === 'apply' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "apply")}>Open Store</button>
       {#if isAdmin || comex.isOwner}
-        <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => (subTab = "review")}>Approvals</button>
+        <button type="button" class="seg-btn {subTab === 'review' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "review")}>Admin</button>
       {/if}
     </div>
   </div>
@@ -226,6 +233,20 @@
       <input class="input" placeholder="Business Registration No." bind:value={ssmReg} />
       <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
       <input class="input" placeholder="Showroom Address" bind:value={branchAddr} />
+      <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Select Store Plan (Pi Sub)</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+        {#each SELLER_PLANS as sp}
+          <button
+            type="button"
+            onclick={() => (sellerPlanId = sp.id)}
+            style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? '#d97706' : '#d6cbb5'}; background:{sellerPlanId === sp.id ? '#fef3c7' : '#faf6ee'}; color:#1c1917;"
+          >
+            <div style="font-weight:700; font-size:0.76rem;">{sp.name}</div>
+            <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{sp.pi} π/mo</div>
+            <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee • #{sp.id}</div>
+          </button>
+        {/each}
+      </div>
       <button class="auth-btn" onclick={submitApplication}>Submit Application</button>
     </div>
   {:else if subTab === "seller"}
@@ -293,6 +314,50 @@
             onclick={() => postVendor({ action: "verify_handover_pin", order_code: pinOrderCode, pin: pinDigits }, "Handover PIN verified!")}
           >
             Confirm Handover
+          </button>
+        </div>
+
+        <div style="padding:12px; border:1px solid #d6cbb5; border-radius:10px; display:grid; gap:8px;">
+          <div style="font-weight:700; font-size:0.86rem;">Store Plan (Lower Fee)</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+            {#each SELLER_PLANS as sp}
+              <button
+                type="button"
+                onclick={() => (sellerPlanId = sp.id)}
+                style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? '#d97706' : '#d6cbb5'}; background:{sellerPlanId === sp.id ? '#fef3c7' : '#faf6ee'}; color:#1c1917;"
+              >
+                <div style="font-weight:700; font-size:0.75rem;">{sp.name}</div>
+                <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{sp.pi} π/mo</div>
+                <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} • #{sp.id}</div>
+              </button>
+            {/each}
+          </div>
+          <button
+            class="auth-btn"
+            onclick={async () => {
+              const chosen = SELLER_PLANS.find((p) => p.id === sellerPlanId) || SELLER_PLANS[1];
+              if (!comex.pioneer) await comex.handleLogin();
+              if (!comex.pioneer) return;
+              try {
+                let txRef = "SUB_VENDOR_" + chosen.id;
+                if ((window.Pi as any)?.createSubscription) {
+                  const sr = await (window.Pi as any).createSubscription({ serviceId: chosen.id, autoRenew: true });
+                  txRef = sr?.subscriptionId || sr?.txid || txRef;
+                } else {
+                  txRef = await comex.requestPiPayment(
+                    chosen.pi * (comex.piUsdRate || 1),
+                    `COMEX Store Plan #${chosen.id} (${chosen.name})`,
+                    { type: "VENDOR_PLAN", serviceId: chosen.id, vendor_id: activeVendorId },
+                    0
+                  );
+                }
+                await postVendor({ action: "upgrade_plan", vendor_id: activeVendorId, plan_service_id: chosen.id, tx_ref: txRef }, `Plan upgraded to ${chosen.name} (${chosen.feePct} fee)!`);
+              } catch (e: any) {
+                comex.notify(e?.message || "Plan payment cancelled.");
+              }
+            }}
+          >
+            Activate Plan #{sellerPlanId}
           </button>
         </div>
 
