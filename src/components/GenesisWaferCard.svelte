@@ -69,7 +69,7 @@
             headers: { "Content-Type": "application/json", ...comex.authHeaders() },
             body: JSON.stringify({ action: "complete", paymentId, txid, userWallet: wallet })
           });
-          const data = await res.json();
+          const data = await res.json().catch(() => ({ error: "Server HTTP " + res.status }));
           busy = false;
           if (!res.ok) { statusOk = false; statusMsg = data.error || "Mint failed"; return; }
           const mintedId = Number(data.tokenId) || tokenId;
@@ -97,7 +97,7 @@
         headers: { "Content-Type": "application/json", ...comex.authHeaders() },
         body: JSON.stringify({ action: "claim", eventId: "GENESIS-314K-LAUNCH", tokenId: id, walletPublicKey: wallet })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({ error: "Server HTTP " + res.status }));
       statusOk = res.ok;
       statusMsg = res.ok
         ? "Unlocked! " + (data.perk?.title || "Zero-Spread Mint Pass") + " activated for NO. " + serial

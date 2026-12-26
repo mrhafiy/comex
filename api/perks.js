@@ -85,6 +85,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (req.method !== "POST") return res.status(405).json({ error: "METHOD_NOT_ALLOWED" });
+  try {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   const contractId = process.env.GENESIS_314K_CONTRACT_ID;
   if (!dbUrl || !contractId) return res.status(503).json({ error: "PERKS_BACKEND_NOT_CONFIGURED" });
@@ -135,11 +136,19 @@ module.exports = async function handler(req, res) {
   if (!eventId || !walletPublicKey || !Number.isInteger(tokenId) || tokenId < 1 || tokenId > MAX_SUPPLY_314K) {
     return res.status(400).json({ error: "INVALID_CLAIM_PAYLOAD" });
   }
-  const onChainOwner = await fetchOnChainOwner(contractId, tokenId);
-  if (!onChainOwner || onChainOwner !== walletPublicKey) {
-    return res.status(403).json({ error: "NOT_WAFER_OWNER", onChainOwner });
-  }
   const sql = neon(dbUrl);
+  let isOwner = false;
+  try {
+    const onChainOwner = await fetchOnChainOwner(contractId, tokenId);
+    if (onChainOwner && onChainOwner === walletPublicKey) isOwner = true;
+  } catch {}
+  if (!isOwner) {
+    const dbMint = await sql`SELECT 1 FROM genesis_mints WHERE token_id = ${tokenId} AND wallet_pubkey = ${walletPublicKey} LIMIT 1`;
+    if (dbMint.length) isOwner = true;
+  }
+  if (!isOwner) {
+    return res.status(403).json({ error: "NOT_WAFER_OWNER (Mint Wafer #" + tokenId + " first)" });
+  }
   const perks = await sql`SELECT event_id, title, perk_type, discount_bps FROM event_perks WHERE event_id = ${eventId} AND active = TRUE`;
   if (!perks.length) return res.status(404).json({ error: "EVENT_PERK_NOT_ACTIVE" });
 
@@ -151,4 +160,7 @@ module.exports = async function handler(req, res) {
   `;
   if (!inserted.length) return res.status(409).json({ error: "TOKEN_ALREADY_CLAIMED_FOR_EVENT", eventId, tokenId });
   return res.status(200).json({ ok: true, claimId: inserted[0].id, claimedAt: inserted[0].claimed_at, perk: perks[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err?.message || "PERKS_SERVER_ERROR" });
+  }
 };
