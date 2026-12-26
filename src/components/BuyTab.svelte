@@ -3,6 +3,7 @@
   import GoldBar3D from "./GoldBar3D.svelte";
 
   let tradeModal = $state(false);
+  let subModal = $state(false);
   let showAdv = $state(false);
 
   const unitRate = $derived(comex.tradeSide === "BUY" ? comex.unitUsd : comex.buybackUsd);
@@ -72,22 +73,6 @@
   <div style="font-size: 0.74rem; color: #57534e; margin-bottom: 12px; line-height: 1.4;">
     Recurring Pi savings into 999 gold. Redeem 1g wafers, sell back, or trade P2P upon maturity.
   </div>
-  <div style="margin-bottom: 10px;">
-    <label for="autosave-store" style="display: block; font-size: 0.7rem; font-weight: 700; color: #064e3b; margin-bottom: 4px;">
-      Save Toward Store
-    </label>
-    <select
-      id="autosave-store"
-      bind:value={comex.selectedAutoSaveVendor}
-      style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #d6cbb5; background: #faf6ee; color: #1c1917; font-size: 0.78rem; font-weight: 600;"
-    >
-      <option value="">COMEX Vault (Any Store)</option>
-      {#each comex.verifiedVendors as v}
-        <option value={v.slug}>{v.shop_name} ({v.vendor_type === "BULLION_999" ? "999 Bullion" : "916 Jewellery"})</option>
-      {/each}
-    </select>
-  </div>
-
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
     {#each AUTOSAVE_PLANS as plan (plan.serviceId)}
       <button
@@ -112,7 +97,7 @@
     type="button"
     class="cta-gold"
     style="background: linear-gradient(135deg, #065f46 0%, #022c22 100%); color: #fef3c7; border: 1px solid #d97706;"
-    onclick={() => comex.handleSubscribe(activePlan)}
+    onclick={() => (subModal = true)}
   >
     {comex.activeSubServiceId === activePlan.serviceId
       ? `✓ Subscribed to #${activePlan.serviceId} (${activePlan.piMonthly} π/mo)`
@@ -180,6 +165,45 @@
 
       <button class="cta-gold" onclick={() => { tradeModal = false; comex.handleBuy(); }}>
         {!comex.pioneer ? "Sign in with Pi to Confirm" : comex.tradeSide === "BUY" ? `Confirm ${(comex.buyQty * 0.01).toFixed(2)}g Gold Order` : `Confirm ${(comex.buyQty * 0.01).toFixed(2)}g Buyback`}
+      </button>
+    </div>
+  </div>
+{/if}
+
+{#if subModal}
+  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+  <div class="modal-backdrop" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) subModal = false; }}>
+    <div class="modal-sheet">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <div class="panel-head" style="margin-bottom: 0;">Monthly Gold Auto-Save</div>
+        <button type="button" class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (subModal = false)}>Close</button>
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label for="autosave-store" style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">
+          Save Toward Store
+        </label>
+        <select
+          id="autosave-store"
+          bind:value={comex.selectedAutoSaveVendor}
+          style="width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #d6cbb5; background: #faf6ee; color: #1c1917; font-size: 0.8rem; font-weight: 600;"
+        >
+          <option value="">COMEX Vault (Any Store)</option>
+          {#each comex.verifiedVendors as v}
+            <option value={v.slug}>{v.shop_name} ({v.vendor_type === "BULLION_999" ? "999 Bullion" : "916 Jewellery"})</option>
+          {/each}
+        </select>
+      </div>
+      <div class="quote-strip" style="margin-bottom: 14px;">
+        <span>Plan <strong>#{activePlan.serviceId}</strong> (+{activePlan.gramsMonthly}g/mo)</span>
+        <span><strong>{activePlan.piMonthly} π/mo</strong></span>
+      </div>
+      <button
+        type="button"
+        class="cta-gold"
+        style="background: linear-gradient(135deg, #065f46 0%, #022c22 100%); color: #fef3c7; border: 1px solid #d97706;"
+        onclick={async () => { await comex.handleSubscribe(activePlan); subModal = false; }}
+      >
+        {comex.pioneer ? `Confirm ${activePlan.piMonthly} π/mo Auto-Save` : "Sign In With Pi To Confirm"}
       </button>
     </div>
   </div>

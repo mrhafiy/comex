@@ -400,7 +400,7 @@ class ComexStore {
         wallet_address: w || "PI_VERIFIED_WALLET",
         order_type: this.tradeSide === "BUY" ? "BUY_GOLD" : "SELL_GOLD",
         cmxgold_amount: this.buyQty,
-        item_label: this.tradeSide === "BUY" ? `${(this.buyQty * 0.01).toFixed(3)}g Bullion Buy` : `${(this.buyQty * 0.01).toFixed(3)}g Buyback (${this.payoutNote || "Pi Wallet"})`,
+        item_label: (this.tradeSide === "BUY" ? `${(this.buyQty * 0.01).toFixed(3)}g Bullion Buy` : `${(this.buyQty * 0.01).toFixed(3)}g Buyback (${this.payoutNote || "Pi Wallet"})`) + (this.selectedAutoSaveVendor ? ` • Store: ${this.verifiedVendors.find((v) => v.slug === this.selectedAutoSaveVendor)?.shop_name || this.selectedAutoSaveVendor}` : ""),
         fulfillment_mode: this.tradeSide === "BUY" ? "WALLET_MINT" : "BUYBACK_PAYOUT",
         tx_hash: txRef
       })
