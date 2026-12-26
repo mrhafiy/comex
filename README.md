@@ -20,6 +20,11 @@ A production-grade Real-World Asset (RWA) gold savings, fine jewellery redemptio
   3. **Physical Redemption & 916 Boutique (`api/catalog.js`, `api/orders.js`):** Burn multiples of `100 CMXGOLD` (`1.00g`) for `999` bullion wafers or `916 (22K)` fine jewellery with transparent workmanship (*upah*) fees, `0.25%` `CMXGOLD` loyalty rebates, refinery bar serial assignment, and courier tracking via **Shop Pickup** or **Insured Courier**.
   4. **P2P Marketplace & Escrow Desk (`api/p2p.js`):** Pioneers buy and sell `CMXGOLD` directly using Pi Transfer, Local Bank / E-Wallet, or Wise with Horizon escrow verification, `pi.toml` DEX discovery, a `1%` shop facilitation fee, and Owner/Manager escrow resolution.
   5. **Pioneer Profile & Genesis 3.14K Wafer Pass (`api/customers.js`, `api/perks.js`):** Pioneer Card with VIP tier progress (`MEMBER` -> `SILVER` -> `GOLD` -> `SOVEREIGN`), encrypted KYC & delivery settings, auto-detected Pi Wallet (`wallet_address` scope), order receipts, and the 3,140-edition **Genesis 3.14K Wafer Pass** (`3.14 π` Testnet / `3,140 π` Mainnet).
+  6. **Multi-Vendor Stores, Seller Plans & Handover PIN Escrow (`api/vendors.js`, `db/migrations/008_multivendor_guild_escrow.sql`):**
+     - **Verified Goldsmith & Bullion Guild:** Third-party `916` jewellery stores and `999.9` bullion dealers onboard with encrypted SSM registration, multi-branch counter QR tokens, and role-based staff access (`VENDOR_OWNER`, `BRANCH_MANAGER`, `COUNTER_STAFF`).
+     - **Store-Tagged Auto-Save & Direct Checkout:** Pioneers select a target store in **Buy**, **Monthly Gold Auto-Save** (`#663`–`#665`), or **Shop** to accumulate savings or purchase store-listed items directly.
+     - **Seller Subscription Tiers (`#663`–`#665`):** Merchants subscribe to **Starter** (`1.2 π/mo` • `4.5%` fee), **Pro** (`6.0 π/mo` • `3.0%` fee), or **Guild NFT** (`12.0 π/mo` • `1.5%` fee + Vault NFT minting approval).
+     - **6-State Stock & 6-Digit Handover PIN Escrow:** Enforces `WAITING_ISSUER` -> `IN_STOCK` -> `SOLD_PENDING_HANDOVER` -> `OUT_OF_STOCK` lifecycle, locking escrow funds until the buyer inspects the gold and shares their unique **6-Digit Handover PIN** (with 24-hour uncut unboxing video arbitration for courier disputes).
 
 ## Tech Stack
 - **Frontend:** Svelte 5 (Runes) + TypeScript + Vite + Three.js (procedural 3D `999.9` bullion ingot & π coin).
@@ -64,7 +69,7 @@ cargo test --manifest-path contracts/Cargo.toml
 ## Security & Risk Controls
 - **Server-Side Pi Token Auth (`api/_auth.js`):** Verifies `Authorization: Bearer <accessToken>` directly against Pi's `/v2/me` endpoint and links Pioneer `uid` for on-chain A2U payroll.
 - **PDPA-Grade PII Encryption:** Customer names, phone numbers, and delivery addresses are encrypted at rest via `AES-256-GCM`.
-- **SQL, XSS & Anti-Fraud Hardening:** Parameterized Neon SQL templates, strict input sanitization, and dedicated Risk Warning & Anti-Fraud disclosures (`/terms.html`, `/risk.html`).
+- **SQL, XSS & Anti-Fraud Hardening:** Parameterized Neon SQL templates, strict input sanitization, SHA-256 salted **6-Digit Handover PIN** escrow release, and dedicated Marketplace & Anti-Fraud disclosures (`/terms.html`, `/risk.html`).
 
 ---
 
