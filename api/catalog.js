@@ -10,7 +10,13 @@ module.exports = async (req, res) => {
   try {
 
     if (req.method === "GET") {
-      const rows = await sql`SELECT * FROM catalog_items ORDER BY updated_at DESC`;
+      const rows = await sql`
+        SELECT c.*, v.shop_name AS vendor_name, v.vendor_type, v.status AS vendor_status
+        FROM catalog_items c
+        LEFT JOIN vendors v ON v.id = c.vendor_id
+        WHERE c.vendor_id IS NULL OR v.status = 'VERIFIED'
+        ORDER BY c.updated_at DESC
+      `;
       return res.status(200).json({ items: rows });
     }
 

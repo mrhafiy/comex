@@ -7,7 +7,7 @@
   let styleFilter = $state<"ALL" | "CHARM" | "RING" | "BRACELET">("ALL");
   let checkoutOpen = $state(false);
   const filteredItems = $derived(
-    CATALOG.filter((i) => {
+    comex.mergedCatalog.filter((i) => {
       if (category !== "ALL" && i.category !== category) return false;
       if (weightFilter !== "ALL" && i.grams !== weightFilter) return false;
       if (category === "JEWELLERY" && styleFilter !== "ALL" && i.style !== styleFilter) return false;
@@ -42,7 +42,7 @@
   </div>
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px;">
     <button type="button" class="seg-btn {category === 'ALL' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "ALL"; styleFilter = "ALL"; }}>
-      All ({CATALOG.length})
+      All ({comex.mergedCatalog.length})
     </button>
     <button type="button" class="seg-btn {category === 'BULLION' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "BULLION"; styleFilter = "ALL"; }}>
       999 Wafers
@@ -94,6 +94,7 @@
               <span class="tag-verified" style="white-space: nowrap; flex-shrink: 0;">{item.badge}</span>
             </div>
             <div style="font-size: 0.73rem; color: #78716c; margin-top: 4px; line-height: 1.38;">{item.desc}</div>
+            {#if (item as any).vendor_name}<div style="font-size: 0.7rem; color: #065f46; font-weight: 600; margin-top: 4px;">Store: {(item as any).vendor_name}{(item as any).nft_asset_code ? ` • NFT ${(item as any).nft_asset_code}` : ""}</div>{/if}
           </div>
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid #ede4d3;">

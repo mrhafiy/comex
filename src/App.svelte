@@ -3,6 +3,7 @@
   import { comex } from "./stores/comex.svelte";
   import BuyTab from "./components/BuyTab.svelte";
   import ShopTab from "./components/ShopTab.svelte";
+  import VendorTab from "./components/VendorTab.svelte";
   import P2PTab from "./components/P2PTab.svelte";
   import VaultTab from "./components/VaultTab.svelte";
   import AdminTab from "./components/AdminTab.svelte";
@@ -32,6 +33,8 @@
     <BuyTab />
   {:else if comex.tab === "shop"}
     <ShopTab />
+  {:else if comex.tab === "stores"}
+    <VendorTab />
   {:else if comex.tab === "p2p"}
     <P2PTab />
   {:else if comex.tab === "vault"}
@@ -66,6 +69,10 @@
       <button class="dock-tab {comex.tab === 'shop' ? 'active' : ''}" onclick={() => (comex.tab = "shop")}>
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
         Shop
+      </button>
+      <button class="dock-tab {comex.tab === 'stores' ? 'active' : ''}" onclick={() => (comex.tab = "stores")}>
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        Stores
       </button>
       <button class="dock-tab {comex.tab === 'p2p' ? 'active' : ''}" onclick={() => { comex.tab = "p2p"; comex.loadP2p(); }}>
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>

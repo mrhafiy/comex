@@ -199,8 +199,12 @@ class ComexStore {
         fee: Number(row.fee),
         badge: row.badge,
         desc: row.description || "",
-        imageUrl: row.image_data || this.piecePhotos[row.id] || map.get(row.id)?.imageUrl
-      });
+        imageUrl: row.image_data || this.piecePhotos[row.id] || map.get(row.id)?.imageUrl,
+        vendor_id: row.vendor_id || null,
+        vendor_name: row.vendor_name || "",
+        stock_state: row.stock_state || "IN_STOCK",
+        nft_asset_code: row.nft_asset_code || ""
+      } as CatalogItem);
     }
     return [...map.values()];
   }
@@ -439,9 +443,37 @@ class ComexStore {
       })
     });
     const data = await res.json();
+    let pinText = "";
+    const selVendorId = (this.selectedPiece as any)?.vendor_id;
+    if (selVendorId) {
+      const piPaid = Math.max(0.01, Number((chargeUsd / (this.piUsdRate || 1)).toFixed(4)));
+      const er = await fetch("/api/vendors", {
+        method: "POST",
+        headers: this.authHeaders(),
+        body: JSON.stringify({
+          action: "create_escrow_order",
+          item_id: this.selectedPiece.id,
+          gross_pi: piPaid,
+          payment_txid: txRef,
+          fulfillment_mode: this.fulfillMode
+        })
+      });
+      if (er.ok) {
+        const ed = await er.json();
+        if (ed.handover_pin) {
+          pinText = ` • Handover PIN: ${ed.handover_pin} (${ed.order_code})`;
+          try {
+            const prev = JSON.parse(localStorage.getItem("cmx_escrow_pins") || "[]");
+            prev.unshift({ order_code: ed.order_code, handover_pin: ed.handover_pin, item_name: this.selectedPiece.name });
+            localStorage.setItem("cmx_escrow_pins", JSON.stringify(prev.slice(0, 20)));
+          } catch {}
+        }
+        await this.loadCatalog();
+      }
+    }
     await this.loadOrders();
     const reb = Number(data.loyalty_earned) > 0 ? ` (+${Number(data.loyalty_earned).toFixed(4)} CMX loyalty)` : "";
-    this.notify(data.order_code ? `Boutique Order ${data.order_code} created!${reb}` : `Order Error: ${data.error || "Check Neon env"}`);
+    this.notify(data.order_code ? `Order ${data.order_code} confirmed!${pinText}${reb}` : `Order Error: ${data.error || "Check Neon env"}`);
   }
   async handlePostP2p() {
     if (!this.pioneer) await this.handleLogin();
