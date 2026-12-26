@@ -19,7 +19,7 @@
       <div class="crest">Au</div>
       <div>
         <div class="brand-name">COMEX Jewellers</div>
-        <div class="brand-tag">999 Gold • 916 Fine Jewellery • v2.2.0</div>
+        <div class="brand-tag">999 Gold • 916 Fine Jewellery • v2.2.3</div>
       </div>
     </div>
     {#if comex.pioneer}
