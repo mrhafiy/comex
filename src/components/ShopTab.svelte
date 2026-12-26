@@ -160,7 +160,7 @@
         <input id="shop-addr" bind:value={comex.custAddr} placeholder="Street, Postcode, City, State" />
       {/if}
       <label for="shop-qty">Piece Quantity</label>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><button type="button" class="act-btn" style="padding:6px 12px;background:#e7dec8;color:#1c1917;" onclick={() => (comex.pieceQty = Math.max(1, comex.pieceQty - 1))}>-</button><strong style="min-width:24px;text-align:center;">{comex.pieceQty}</strong><button type="button" class="act-btn" style="padding:6px 12px;" onclick={() => (comex.pieceQty += 1)}>+</button></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><button type="button" class="act-btn" style="padding:6px 12px;background:#e7dec8;color:#1c1917;" onclick={() => (comex.pieceQty = Math.max(1, comex.pieceQty - 1))}>-</button><strong style="min-width:24px;text-align:center;">{comex.pieceQty}</strong><button type="button" class="act-btn" style="padding:6px 12px;" onclick={() => (comex.pieceQty = (comex.selectedPiece as any).vendor_id ? 1 : comex.pieceQty + 1)}>+</button></div>
       {#if comex.pioneer && usableLoyaltyCmx > 0}
         <button
           type="button"
