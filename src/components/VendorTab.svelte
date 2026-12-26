@@ -414,7 +414,7 @@
           <option value="BULLION_999">999.9 Bullion Dealer</option>
         </select>
         <input class="input" placeholder="Pi Payout Wallet (G...)" bind:value={payoutWallet} />
-        <input class="input" placeholder="Business Registration No." bind:value={ssmReg} />
+        <input class="input" placeholder="Business Reg / Tax ID (Global)" bind:value={ssmReg} />
         <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
         <input class="input" placeholder="Showroom Address" bind:value={branchAddr} />
         <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Select Store Plan (Pi Sub)</div>
