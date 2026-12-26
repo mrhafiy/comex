@@ -8,6 +8,10 @@
   let checkoutOpen = $state(false);
   const filteredItems = $derived(
     comex.mergedCatalog.filter((i) => {
+      if (comex.selectedAutoSaveVendor) {
+        const vMatch = comex.verifiedVendors.find((v) => v.slug === comex.selectedAutoSaveVendor);
+        if (vMatch && Number((i as any).vendor_id) !== Number(vMatch.id)) return false;
+      }
       if (category !== "ALL" && i.category !== category) return false;
       if (weightFilter !== "ALL" && i.grams !== weightFilter) return false;
       if (category === "JEWELLERY" && styleFilter !== "ALL" && i.style !== styleFilter) return false;
@@ -39,6 +43,18 @@
   <div style="margin-bottom: 12px; padding: 0 2px;">
     <div class="panel-head" style="margin-bottom: 4px; font-size: 1.05rem;">Boutique</div>
     <div style="font-size: 0.76rem; color: #57534e; line-height: 1.35;">999.9 Assay Wafers & 916 (22K) Hallmarked Pieces</div>
+  </div>
+  <div style="margin-bottom: 10px;">
+    <select
+      aria-label="Filter by Store"
+      bind:value={comex.selectedAutoSaveVendor}
+      style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #d6cbb5; background: #faf6ee; color: #1c1917; font-size: 0.78rem; font-weight: 600;"
+    >
+      <option value="">All Stores & COMEX Vault</option>
+      {#each comex.verifiedVendors as v}
+        <option value={v.slug}>{v.shop_name} ({v.vendor_type === "BULLION_999" ? "999 Bullion" : "916 Jewellery"})</option>
+      {/each}
+    </select>
   </div>
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px;">
     <button type="button" class="seg-btn {category === 'ALL' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "ALL"; styleFilter = "ALL"; }}>
