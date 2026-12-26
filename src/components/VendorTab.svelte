@@ -2,7 +2,8 @@
   import { onMount } from "svelte";
   import { comex } from "../stores/comex.svelte";
 
-  let subTab = $state<"stores" | "orders" | "seller" | "apply" | "review">("stores");
+  let subTab = $state<"stores" | "orders" | "seller" | "review">("stores");
+  let applyModal = $state(false);
   let myOrders = $state<any[]>([]);
   let savedPins = $state<Record<string, string>>({});
   let disputeCode = $state("");
@@ -123,6 +124,7 @@
     );
     if (res) {
       shopName = "";
+      applyModal = false;
       subTab = "seller";
     }
   }
@@ -136,17 +138,21 @@
 
 <div class="card">
   <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
-    <div>
-      <div style="font-weight:700; font-size:1rem;">Verified Stores</div>
-      <div style="font-size:0.74rem; opacity:0.75;">Official goldsmiths & bullion dealers</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div>
+        <div style="font-weight:700; font-size:1rem;">Verified Stores</div>
+        <div style="font-size:0.74rem; opacity:0.75;">Official goldsmiths & bullion dealers</div>
+      </div>
+      <button type="button" class="act-btn" style="padding:7px 12px; font-size:0.74rem; white-space:nowrap;" onclick={() => (applyModal = true)}>
+        + Open Store
+      </button>
     </div>
-    <div class="seg-grid" style="grid-template-columns: repeat({isAdmin || comex.isOwner ? 5 : 4}, 1fr); gap:5px; width:100%;">
-      <button type="button" class="seg-btn {subTab === 'stores' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "stores")}>Stores</button>
-      <button type="button" class="seg-btn {subTab === 'orders' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "orders")}>Orders</button>
-      <button type="button" class="seg-btn {subTab === 'seller' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "seller")}>Seller</button>
-      <button type="button" class="seg-btn {subTab === 'apply' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "apply")}>Open Store</button>
+    <div class="seg-grid" style="grid-template-columns: repeat({isAdmin || comex.isOwner ? 4 : 3}, 1fr); gap:6px; width:100%;">
+      <button type="button" class="seg-btn {subTab === 'stores' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "stores")}>Stores</button>
+      <button type="button" class="seg-btn {subTab === 'orders' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "orders")}>Orders</button>
+      <button type="button" class="seg-btn {subTab === 'seller' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "seller")}>Seller</button>
       {#if isAdmin || comex.isOwner}
-        <button type="button" class="seg-btn {subTab === 'review' ? 'active' : ''}" style="padding:7px 4px; font-size:0.7rem;" onclick={() => (subTab = "review")}>Admin</button>
+        <button type="button" class="seg-btn {subTab === 'review' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "review")}>Admin</button>
       {/if}
     </div>
   </div>
@@ -222,33 +228,7 @@
         </div>
       {/if}
     </div>
-  {:else if subTab === "apply"}
-    <div style="display:grid; gap:8px;">
-      <input class="input" placeholder="Store Name" bind:value={shopName} />
-      <select class="input" bind:value={vendorType}>
-        <option value="GOLDSMITH_916">916 Jewellery Store</option>
-        <option value="BULLION_999">999.9 Bullion Dealer</option>
-      </select>
-      <input class="input" placeholder="Pi Payout Wallet (G...)" bind:value={payoutWallet} />
-      <input class="input" placeholder="Business Registration No." bind:value={ssmReg} />
-      <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
-      <input class="input" placeholder="Showroom Address" bind:value={branchAddr} />
-      <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Select Store Plan (Pi Sub)</div>
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
-        {#each SELLER_PLANS as sp}
-          <button
-            type="button"
-            onclick={() => (sellerPlanId = sp.id)}
-            style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? '#d97706' : '#d6cbb5'}; background:{sellerPlanId === sp.id ? '#fef3c7' : '#faf6ee'}; color:#1c1917;"
-          >
-            <div style="font-weight:700; font-size:0.76rem;">{sp.name}</div>
-            <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{sp.pi} π/mo</div>
-            <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee • #{sp.id}</div>
-          </button>
-        {/each}
-      </div>
-      <button class="auth-btn" onclick={submitApplication}>Submit Application</button>
-    </div>
+
   {:else if subTab === "seller"}
     {#if myStores.length === 0}
       <div style="padding:14px; border:1px dashed rgba(255,255,255,0.18); border-radius:10px; font-size:0.82rem;">
@@ -418,3 +398,41 @@
     </div>
   {/if}
 </div>
+
+{#if applyModal}
+  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+  <div class="modal-backdrop" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) applyModal = false; }}>
+    <div class="modal-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div class="panel-head" style="margin-bottom:0;">Open Store</div>
+        <button type="button" class="act-btn" style="background:#e7dec8; color:#44403c;" onclick={() => (applyModal = false)}>Close</button>
+      </div>
+      <div style="display:grid; gap:8px;">
+        <input class="input" placeholder="Store Name" bind:value={shopName} />
+        <select class="input" bind:value={vendorType}>
+          <option value="GOLDSMITH_916">916 Jewellery Store</option>
+          <option value="BULLION_999">999.9 Bullion Dealer</option>
+        </select>
+        <input class="input" placeholder="Pi Payout Wallet (G...)" bind:value={payoutWallet} />
+        <input class="input" placeholder="Business Registration No." bind:value={ssmReg} />
+        <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
+        <input class="input" placeholder="Showroom Address" bind:value={branchAddr} />
+        <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Select Store Plan (Pi Sub)</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+          {#each SELLER_PLANS as sp}
+            <button
+              type="button"
+              onclick={() => (sellerPlanId = sp.id)}
+              style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? '#d97706' : '#d6cbb5'}; background:{sellerPlanId === sp.id ? '#fef3c7' : '#faf6ee'}; color:#1c1917;"
+            >
+              <div style="font-weight:700; font-size:0.76rem;">{sp.name}</div>
+              <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{sp.pi} π/mo</div>
+              <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee • #{sp.id}</div>
+            </button>
+          {/each}
+        </div>
+        <button class="auth-btn" onclick={submitApplication}>Submit Application</button>
+      </div>
+    </div>
+  </div>
+{/if}
