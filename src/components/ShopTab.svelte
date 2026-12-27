@@ -3,10 +3,12 @@
   import type { CatalogItem } from "../types/comex";
   import PieceThumb from "./PieceThumb.svelte";
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
+  import VendorTab from "./VendorTab.svelte";
   let category = $state<"ALL" | "BULLION" | "JEWELLERY">("ALL");
   let weightFilter = $state<"ALL" | 1 | 2 | 5>("ALL");
   let styleFilter = $state<"ALL" | "CHARM" | "RING" | "BRACELET">("ALL");
   let checkoutOpen = $state(false);
+  let shopView = $state<"boutique" | "vendors">(typeof window !== "undefined" && window.location.hash === "#/stores" ? "vendors" : "boutique");
   const filteredItems = $derived(
     comex.mergedCatalog.filter((i) => {
       if (comex.selectedAutoSaveVendor) {
@@ -40,6 +42,15 @@
     checkoutOpen = true;
   }
 </script>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;background:#efe7d6;padding:4px;border-radius:10px;">
+  <button type="button" class="seg-btn {shopView === 'boutique' ? 'active' : ''}" style="padding:7px;font-size:0.76rem;" onclick={() => (shopView = "boutique")}>Boutique</button>
+  <button type="button" class="seg-btn {shopView === 'vendors' ? 'active' : ''}" style="padding:7px;font-size:0.76rem;" onclick={() => (shopView = "vendors")}>Vendors ({comex.verifiedVendors.length})</button>
+</div>
+
+{#if shopView === "vendors"}
+  <VendorTab />
+{:else}
 <div class="panel" style="padding: 16px 14px;">
   <div style="margin-bottom: 12px; padding: 0 2px;">
     <div class="panel-head" style="margin-bottom: 4px; font-size: 1.05rem;">Boutique</div>
@@ -201,4 +212,7 @@
       </button>
     </div>
   </div>
+{/if}
+
+
 {/if}
