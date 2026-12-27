@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SelectSheet from "./SelectSheet.svelte";
   import { onMount } from "svelte";
   import { comex, STORE_PLANS } from "../stores/comex.svelte";
   import ShowroomMap from "./ShowroomMap.svelte";
@@ -254,24 +255,14 @@
       </div>
     {:else}
       <div style="display:grid; gap:12px;">
-        <select class="input" bind:value={activeVendorId}>
-          {#each myStores as g}
-            <option value={g.id}>{g.shop_name} ({g.status} • {g.my_role})</option>
-          {/each}
-        </select>
+        <SelectSheet title="Active Store" bind:value={activeVendorId} options={myVendors.map((v: any) => ({ value: v.id, label: v.shop_name, sub: v.status }))} />
 
         <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
           <div style="font-weight:700; font-size:0.86rem;">Add Product</div>
           <input class="input" placeholder="Item Name (e.g. 2g 916 Ring)" bind:value={prodName} />
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <select class="input" bind:value={prodPurity}>
-              <option value="916 (22K)">916 (22K)</option>
-              <option value="999 (24K)">999 (24K)</option>
-            </select>
-            <select class="input" bind:value={prodCategory}>
-              <option value="JEWELLERY">Jewellery</option>
-              <option value="BULLION">Bullion</option>
-            </select>
+            <SelectSheet title="Gold Purity" bind:value={prodPurity} options={[{ value: "999 (24K)", label: "999 (24K)" }, { value: "916 (22K)", label: "916 (22K)" }, { value: "750 (18K)", label: "750 (18K)" }]} />
+            <SelectSheet title="Category" bind:value={prodCategory} options={[{ value: "JEWELLERY", label: "JEWELLERY" }, { value: "BULLION", label: "BULLION" }]} />
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
             <input class="input" type="number" step="0.1" placeholder="Weight (g)" bind:value={prodGrams} />
@@ -372,10 +363,7 @@
         <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
           <div style="font-weight:700; font-size:0.86rem;">Add Staff Member</div>
           <input class="input" placeholder="Staff Pi Username (@user)" bind:value={staffUser} />
-          <select class="input" bind:value={staffRole}>
-            <option value="COUNTER_STAFF">Counter Staff</option>
-            <option value="BRANCH_MANAGER">Branch Manager</option>
-          </select>
+          <SelectSheet title="Store Staff Role" bind:value={staffRole} options={[{ value: "COUNTER_STAFF", label: "Counter Staff" }, { value: "BRANCH_MANAGER", label: "Branch Manager" }]} />
           <button
             class="auth-btn"
             onclick={() => postVendor({ action: "invite_staff", vendor_id: activeVendorId, pi_username: staffUser, role: staffRole }, "Staff added!")}
@@ -437,10 +425,7 @@
       </div>
       <div style="display:grid; gap:8px;">
         <input class="input" placeholder="Store Name" bind:value={shopName} />
-        <select class="input" bind:value={vendorType}>
-          <option value="GOLDSMITH_916">916 Jewellery Store</option>
-          <option value="BULLION_999">999.9 Bullion Dealer</option>
-        </select>
+        <SelectSheet title="Business Type" bind:value={vendorType} options={[{ value: "GOLDSMITH", label: "Goldsmith / Jeweller" }, { value: "BULLION_DEALER", label: "Bullion Dealer" }, { value: "POPUP_PARTNER", label: "Pop-Up Event Vendor" }]} />
         <input class="input" placeholder="Pi Payout Wallet (G...)" bind:value={payoutWallet} />
         <input class="input" placeholder="Business Reg / Tax ID (Global)" bind:value={ssmReg} />
         <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />

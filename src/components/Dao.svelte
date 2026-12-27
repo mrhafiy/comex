@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { comex } from "../stores/comex.svelte";
   import DaoFeatureCard from "./DaoFeatureCard.svelte";
+  import SelectSheet from "./SelectSheet.svelte";
 
   let proposals = $state<any[]>([]);
   let votes = $state<any[]>([]);
@@ -93,7 +94,7 @@
     <div class="list-card" style="margin-bottom:8px;background:#faf6ee;">
       <input bind:value={title} placeholder="Proposal question (e.g. Next Drop Perk?)" style="margin-bottom:6px;font-size:0.76rem;" />
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-        <select bind:value={category} style="font-size:0.74rem;"><option value="PERK">PERK</option><option value="UTILITY">UTILITY</option><option value="FEATURE">FEATURE</option></select>
+        <SelectSheet title="Proposal Category" bind:value={category} style="padding:7px 9px;font-size:0.74rem;" options={[{ value: "PERK", label: "PERK" }, { value: "UTILITY", label: "UTILITY" }, { value: "FEATURE", label: "FEATURE" }]} />
         <input bind:value={opt1} placeholder="Option 1" style="font-size:0.74rem;" />
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">

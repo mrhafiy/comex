@@ -4,6 +4,7 @@
   import PieceThumb from "./PieceThumb.svelte";
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
   import VendorTab from "./VendorTab.svelte";
+  import SelectSheet from "./SelectSheet.svelte";
   import { shopCharge } from "../lib/money";
   let category = $state<"ALL" | "BULLION" | "JEWELLERY">("ALL");
   let weightFilter = $state<"ALL" | 1 | 2 | 5>("ALL");
@@ -54,16 +55,7 @@
   </div>
   <PopUpDropEvent mode="banner" />
   <div style="margin-bottom: 10px;">
-    <select
-      aria-label="Filter by Store"
-      bind:value={comex.selectedAutoSaveVendor}
-      style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #d6cbb5; background: #faf6ee; color: #1c1917; font-size: 0.78rem; font-weight: 600;"
-    >
-      <option value="">All Stores & COMEX Vault</option>
-      {#each comex.verifiedVendors as v}
-        <option value={v.slug}>{v.shop_name} ({v.vendor_type === "BULLION_999" ? "999 Bullion" : "916 Jewellery"})</option>
-      {/each}
-    </select>
+    <SelectSheet title="Filter Boutique Store" bind:value={comex.selectedStoreFilter} options={[{ value: "ALL", label: "All Stores & COMEX Vault" }, { value: "COMEX_VAULT", label: "COMEX Vault Direct" }, ...comex.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
   </div>
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px;">
     <button type="button" class="seg-btn {category === 'ALL' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "ALL"; styleFilter = "ALL"; }}>
