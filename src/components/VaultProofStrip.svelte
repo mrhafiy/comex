@@ -23,9 +23,9 @@
   </div>
   {#if open}
     <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #d6cbb5;display:grid;gap:6px;">
-      <div style="font-size:0.66rem;font-weight:700;color:#78350f;text-transform:uppercase;">Verified Partner Merchants (Bond: {totalBond.toLocaleString()} CMX)</div>
+      <div style="font-size:0.66rem;font-weight:700;color:#78350f;text-transform:uppercase;">Verified Vendors (Bond: {totalBond.toLocaleString()} CMX)</div>
       {#if comex.verifiedVendors.length === 0}
-        <div style="font-size:0.68rem;color:#57534e;">No verified partner stores active yet.</div>
+        <div style="font-size:0.68rem;color:#57534e;">No verified vendors active yet.</div>
       {:else}
         {#each comex.verifiedVendors as v}
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.68rem;color:#1c1917;background:#faf6ee;padding:5px 7px;border-radius:6px;">

@@ -57,6 +57,11 @@ module.exports = async (req, res) => {
     if (req.method === "POST") {
       const caller = (req.headers["x-pi-user"] || "").toLowerCase();
       if (caller !== ADMIN_USER) return res.status(403).json({ error: "Admin access only" });
+      if (req.body?.action === "set_bars") {
+        await sql`UPDATE vault_bars SET grams = 100, tokens_issued = 10000 WHERE bar_code = ${"BAR001"}`;
+        await sql`UPDATE vault_bars SET grams = 10, tokens_issued = 1000 WHERE bar_code = ${"BAR002"}`;
+        return res.status(200).json({ status: "bars_updated_100g_10g" });
+      }
       const { bar_code, serial_number, refinery, grams, vault_location } = req.body;
       const tokens_issued = Number(grams) * 100;
       await sql`
