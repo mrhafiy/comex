@@ -15,7 +15,7 @@
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
     <button type="button" onclick={() => (open = !open)} style="background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;gap:6px;color:#1c1917;">
       <span style="width:7px;height:7px;border-radius:50%;background:#059669;display:inline-block;"></span>
-      <span><strong>Vault:</strong> <span class="stat-val">{comex.totalGrams.toFixed(2)}g</span> ({backed.toLocaleString()} CMX) • <strong>{comex.verifiedVendors.length}</strong> {comex.verifiedVendors.length === 1 ? "Vendor" : "Vendors"}</span>
+      <span><strong>Genesis DAO Pool:</strong> <span class="stat-val">{comex.totalGrams.toFixed(2)}g</span> ({backed.toLocaleString()} CMX) • <strong>{comex.verifiedVendors.length}</strong> {comex.verifiedVendors.length === 1 ? "Vendor" : "Vendors"}</span>
     </button>
     <button type="button" onclick={() => (open = !open)} style="background:#f5efe2;border:1px solid #d6cbb5;color:#78350f;border-radius:6px;padding:2px 7px;font-size:0.65rem;font-weight:700;cursor:pointer;white-space:nowrap;">
       Audit {open ? "▲" : "▼"}
@@ -42,8 +42,8 @@
         </div>
       {/each}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-        <span style="font-size:0.64rem;color:#78716c;">S(t) ≤ 100 × W_vault</span>
-        <button type="button" onclick={() => { open = false; comex.tab = "vault"; window.location.hash = "#/vault"; comex.loadOrders(); }} style="background:#e7dec8;color:#1c1917;border:none;border-radius:6px;padding:4px 8px;font-size:0.65rem;font-weight:700;cursor:pointer;">Full Vault Audit →</button>
+        <span style="font-size:0.64rem;color:#78716c;">Non-redeemable physical • Tradeable via P2P</span>
+        <button type="button" onclick={() => { open = false; comex.tab = "vault"; window.location.hash = "#/vault"; comex.loadOrders(); }} style="background:#e7dec8;color:#1c1917;border:none;border-radius:6px;padding:4px 8px;font-size:0.65rem;font-weight:700;cursor:pointer;">DAO & Vault →</button>
       </div>
     </div>
   {/if}

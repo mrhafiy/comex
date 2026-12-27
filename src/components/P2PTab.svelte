@@ -75,10 +75,13 @@
     <label for="p2p-details">Payment Account / Pi Address</label>
     <input id="p2p-details" bind:value={comex.p2pPayDetails} placeholder="Account / Pi Address" />
 
+    {@const isGen = Boolean((comex.profile as any)?.genesis_pass || comex.orders.some((o: any) => String(o.item_id || o.item_name || "").toLowerCase().includes("genesis")))}
+    {@const netMult = isGen ? 1.0 : 0.99}
     <div class="quote-strip">
-      <span>Net Payout (-1%):</span>
-      <strong>${(comex.p2pQty * comex.p2pAskUsd * 0.99).toFixed(2)} {comex.fmtLocal(comex.p2pQty * comex.p2pAskUsd * 0.99)}</strong>
+      <span>{isGen ? "Net Payout (0% Genesis Perk):" : "Net Payout (-1% COMEX Fee):"}</span>
+      <strong>${(comex.p2pQty * comex.p2pAskUsd * netMult).toFixed(2)} {comex.fmtLocal(comex.p2pQty * comex.p2pAskUsd * netMult)}</strong>
     </div>
+    <div style="font-size:0.68rem;color:#78716c;margin:-4px 0 8px;">0% COMEX fee for Genesis holders • Standard 0.01 PI Pi Wallet transfer fee applies directly between buyer &amp; seller.</div>
     <button class="cta-gold" onclick={() => comex.handlePostP2p()}>Post Offer</button>
   {/if}
 </div>

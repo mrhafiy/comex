@@ -102,7 +102,13 @@ module.exports = async (req, res) => {
           const server = new (await import("@stellar/stellar-sdk")).Horizon.Server(RPC_URL);
           const escrowKeypair = (await import("@stellar/stellar-sdk")).Keypair.fromSecret(process.env.DIST_SECRET);
           const cmxGold = new (await import("@stellar/stellar-sdk")).Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
-          const netAmount = (Number(item.cmxgold_amount) * 0.99).toFixed(7);
+          let isGenesis = false;
+          try {
+            const gRows = await sql`SELECT id FROM orders WHERE LOWER(pi_username) = ${item.seller_username.toLowerCase()} AND (item_id ILIKE ${"%genesis%"} OR item_name ILIKE ${"%genesis%"}) LIMIT 1`;
+            isGenesis = gRows.length > 0;
+          } catch {}
+          const feeFactor = isGenesis ? 1.0 : 0.99;
+          const netAmount = (Number(item.cmxgold_amount) * feeFactor).toFixed(7);
 
           const escrowAccount = await server.loadAccount(escrowKeypair.publicKey());
           const tx = new (await import("@stellar/stellar-sdk")).TransactionBuilder(escrowAccount, {
