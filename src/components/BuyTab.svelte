@@ -144,7 +144,7 @@
           bind:value={comex.selectedAutoSaveVendor}
           style="width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #d6cbb5; background: #faf6ee; color: #1c1917; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px;"
         >
-          <option value="">COMEX Vault (Default)</option>
+          <option value="">COMEX Vault (Any Store)</option>
           {#each comex.verifiedVendors as v}
             <option value={v.slug}>{v.shop_name} ({v.vendor_type === "BULLION_999" ? "999 Bullion" : "916 Jewellery"})</option>
           {/each}
@@ -194,7 +194,7 @@
       </div>
       <div style="margin-bottom: 12px;">
         <label for="autosave-store" style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">
-          Save Toward Store
+          Store / Shop
         </label>
         <select
           id="autosave-store"

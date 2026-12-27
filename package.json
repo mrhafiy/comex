@@ -5,13 +5,14 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "ship": "git push origin main && npx vercel --prod",
+    "ship": "npm version patch -m 'release: v%s' && git push origin main --follow-tags && npx vercel --prod",
     "inspect": "node --env-file=.env scripts/inspect.js",
     "inspect:balances": "node --env-file=.env scripts/inspect.js balances",
     "inspect:supply": "node --env-file=.env scripts/inspect.js supply",
     "inspect:txs": "node --env-file=.env scripts/inspect.js txs",
     "inspect:ops": "node --env-file=.env scripts/inspect.js ops",
-    "inspect:security": "node --env-file=.env scripts/inspect.js security"
+    "inspect:security": "node --env-file=.env scripts/inspect.js security",
+    "ship:minor": "npm version minor -m 'release: v%s' && git push origin main --follow-tags && npx vercel --prod"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",
