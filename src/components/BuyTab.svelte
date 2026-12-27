@@ -1,6 +1,5 @@
 <script lang="ts">
   import { comex, AUTOSAVE_PLANS } from "../stores/comex.svelte";
-  import GoldBar3D from "./GoldBar3D.svelte";
 
   let tradeModal = $state(false);
   let subModal = $state(false);
@@ -13,7 +12,11 @@
 </script>
 
 <div class="vault-hero">
-  <GoldBar3D />
+  {#await import("./GoldBar3D.svelte")}
+    <div style="height:150px;display:flex;align-items:center;justify-content:center;color:#d97706;font-size:0.75rem;letter-spacing:0.08em;">999.9 BULLION VAULT</div>
+  {:then { default: GoldBar3D }}
+    <GoldBar3D />
+  {/await}
   <div style="text-align: center;">
     <div class="price-eyebrow">999 Gold Savings • 0.01g Unit</div>
     <div class="price-main">
