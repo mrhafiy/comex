@@ -75,7 +75,7 @@ class ComexStore {
   newBarCode = $state("BAR003");
   newSerial = $state("LBMA-9999-MY03");
   newRefinery = $state("PAMP Suisse 999.9");
-  newGrams = $state(500);
+  newGrams = $state(10);
   newStaffUser = $state("");
   newStaffRole = $state<"MANAGER" | "ACCOUNTANT" | "STAFF">("STAFF");
   shipName = $state("");

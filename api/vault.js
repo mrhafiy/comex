@@ -40,8 +40,8 @@ module.exports = async (req, res) => {
   const ADMIN_USER = (process.env.ADMIN_PI_USERNAME).toLowerCase();
 
   const fallbackBars = [
-    { bar_code: "BAR001", serial_number: "LBMA-9999-MY01", refinery: "PAMP Suisse 999.9", grams: 1000, tokens_issued: 100000, vault_location: "Kuala Lumpur Depository" },
-    { bar_code: "BAR002", serial_number: "LBMA-9999-MY02", refinery: "Perth Mint 999.9", grams: 500, tokens_issued: 50000, vault_location: "Kuala Lumpur Depository" }
+    { bar_code: "BAR001", serial_number: "LBMA-9999-MY01", refinery: "PAMP Suisse 999.9", grams: 100, tokens_issued: 10000, vault_location: "Kuala Lumpur Depository" },
+    { bar_code: "BAR002", serial_number: "LBMA-9999-MY02", refinery: "Perth Mint 999.9", grams: 10, tokens_issued: 1000, vault_location: "Kuala Lumpur Depository" }
   ];
 
   res.setHeader("Vary", "x-vercel-ip-country");
