@@ -89,6 +89,12 @@ class ComexStore {
   newGrams = $state(500);
   newStaffUser = $state("");
   newStaffRole = $state<"MANAGER" | "ACCOUNTANT" | "STAFF">("STAFF");
+  shipName = $state("");
+  shipPhone = $state("");
+  shipAddress = $state("");
+  genesisMintedCount = $state(0);
+  payoutsList = $state<any[]>([]);
+  isAccountant = $state(false);
   isOwner = $derived(this.userRole === "OWNER");
   isManager = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER");
   isAdmin = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER" || this.userRole === "ACCOUNTANT" || this.userRole === "STAFF");
@@ -144,7 +150,7 @@ class ComexStore {
       this.piToken = auth.accessToken || "";
       if (auth.user.wallet_address) {
         this.wallet = auth.user.wallet_address;
-        this.saveMyProfile({ wallet_pubkey: auth.user.wallet_address });
+        this.saveMyProfile({ full_name: this.shipName, phone: this.shipPhone, shipping_address: this.shipAddress, wallet_pubkey: auth.user.wallet_address });
       }
       await Promise.all([this.loadStaff(), this.loadOrders()]);
     } catch { this.notify("Sign-in cancelled."); }
@@ -544,7 +550,7 @@ class ComexStore {
   }
   async handleAddStaff(opts?: { is_accountant?: boolean; profit_share_pct?: number; salary_pi?: number }) {
     if (!this.newStaffUser.trim()) return;
-    const r = await fetch("/api/staff", { method: "POST", headers: { "Content-Type": "application/json", ...this.authHeaders() }, body: JSON.stringify({ pi_username: this.newStaffUser, role: this.newStaffRole, ...(opts || {}) }) });
+    const r = await fetch("/api/staff", { method: "POST", headers: this.authHeaders(), body: JSON.stringify({ pi_username: this.newStaffUser, role: this.newStaffRole, ...(opts || {}) }) });
     const d = await r.json();
     if (!r.ok) return this.notify(d.error || "Failed to assign role");
     this.newStaffUser = "";
@@ -552,7 +558,7 @@ class ComexStore {
     this.notify("Team role & compensation saved!");
   }
   async payStaffPi(staff_id: number, amount_pi: number, payout_type: "SALARY" | "PROFIT_SHARE", note = "") {
-    const r = await fetch("/api/staff", { method: "POST", headers: { "Content-Type": "application/json", ...this.authHeaders() }, body: JSON.stringify({ action: "PAY_PI", staff_id, amount_pi, payout_type, note }) });
+    const r = await fetch("/api/staff", { method: "POST", headers: this.authHeaders(), body: JSON.stringify({ action: "PAY_PI", staff_id, amount_pi, payout_type, note }) });
     const d = await r.json();
     if (!r.ok) return this.notify(d.error || "Pi payout failed");
     await this.loadStaff();
