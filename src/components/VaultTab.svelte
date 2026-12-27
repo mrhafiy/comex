@@ -4,6 +4,7 @@
   import User from "./User.svelte";
   import GoldChart from "./GoldChart.svelte";
   import GenesisWaferCard from "./GenesisWaferCard.svelte";
+  import PopUpDropEvent from "./PopUpDropEvent.svelte";
 
   let openOrderQr = $state("");
   let orderQrSvg = $state("");
@@ -20,6 +21,8 @@
 </script>
 
 <User />
+
+<PopUpDropEvent mode="owner" />
 
 <GenesisWaferCard />
 

@@ -2,6 +2,7 @@
   import { comex, CATALOG } from "../stores/comex.svelte";
   import type { CatalogItem } from "../types/comex";
   import PieceThumb from "./PieceThumb.svelte";
+  import PopUpDropEvent from "./PopUpDropEvent.svelte";
   let category = $state<"ALL" | "BULLION" | "JEWELLERY">("ALL");
   let weightFilter = $state<"ALL" | 1 | 2 | 5>("ALL");
   let styleFilter = $state<"ALL" | "CHARM" | "RING" | "BRACELET">("ALL");
@@ -44,6 +45,7 @@
     <div class="panel-head" style="margin-bottom: 4px; font-size: 1.05rem;">Boutique</div>
     <div style="font-size: 0.76rem; color: #57534e; line-height: 1.35;">999.9 Assay Wafers & 916 (22K) Hallmarked Pieces</div>
   </div>
+  <PopUpDropEvent mode="banner" />
   <div style="margin-bottom: 10px;">
     <select
       aria-label="Filter by Store"
@@ -132,7 +134,12 @@
   <div class="modal-backdrop" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) checkoutOpen = false; }}>
     <div class="modal-sheet">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-        <div class="panel-head" style="margin-bottom: 0;">{comex.selectedPiece.name}</div>
+        <div>
+          <div class="panel-head" style="margin-bottom: 2px;">{comex.selectedPiece.name}</div>
+          <div style="font-size: 0.72rem; font-weight: 600; color: #065f46;">
+            Sold by: {(comex.selectedPiece as any).vendor_name ? `${(comex.selectedPiece as any).vendor_name} • 6-Digit PIN Escrow` : "COMEX Official Vault"}
+          </div>
+        </div>
         <button class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (checkoutOpen = false)}>Close</button>
       </div>
       <div class="seg-grid" style="grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
