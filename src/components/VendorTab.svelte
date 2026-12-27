@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { comex } from "../stores/comex.svelte";
   import ShowroomMap from "./ShowroomMap.svelte";
+  import PopUpDropEvent from "./PopUpDropEvent.svelte";
 
   let subTab = $state<"stores" | "orders" | "seller" | "review">("stores");
   let applyModal = $state(false);
@@ -317,6 +318,17 @@
             Confirm Handover
           </button>
         </div>
+
+        {#each myStores.filter((g) => g.id === activeVendorId) as curStore}
+          <PopUpDropEvent
+            mode="vendor"
+            vendorId={curStore.id}
+            vendorSlug={curStore.slug}
+            vendorName={curStore.shop_name}
+            activeEventTitle={comex.verifiedVendors.find((v) => v.id === curStore.id)?.active_event_title || null}
+            onUpdated={loadAll}
+          />
+        {/each}
 
         <div style="padding:12px; border:1px solid #d6cbb5; border-radius:10px; display:grid; gap:8px;">
           <div style="font-weight:700; font-size:0.86rem;">Store Plan (Lower Fee)</div>
