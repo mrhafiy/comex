@@ -143,9 +143,11 @@ module.exports = async (req, res) => {
           VALUES (${vendorRow.id}, ${session.uid || ""}, ${session.username}, 'VENDOR_OWNER', ${session.username})
         `;
         const qrToken = "CMX-QR-" + crypto.randomBytes(5).toString("hex").toUpperCase();
+        const lat = Number.isFinite(Number(body.lat)) && body.lat !== "" ? Number(body.lat) : null;
+        const lng = Number.isFinite(Number(body.lng)) && body.lng !== "" ? Number(body.lng) : null;
         await sql`
-          INSERT INTO vendor_branches (vendor_id, branch_name, address_label, counter_qr_token)
-          VALUES (${vendorRow.id}, 'Main Showroom', ${branchAddr}, ${qrToken})
+          INSERT INTO vendor_branches (vendor_id, branch_name, address_label, lat, lng, counter_qr_token)
+          VALUES (${vendorRow.id}, 'Main Showroom', ${branchAddr}, ${lat}, ${lng}, ${qrToken})
         `;
         await logAudit({ vendorId: vendorRow.id, actor: session.username, role: "VENDOR_OWNER", action: "VENDOR_APPLIED", target: slug });
         return res.status(200).json({ ok: true, vendor: vendorRow, counterQrToken: qrToken });
@@ -165,6 +167,27 @@ module.exports = async (req, res) => {
         await sql`UPDATE vendors SET commission_bps = ${nextBps}, updated_at = NOW() WHERE id = ${vendorId}`;
         await logAudit({ vendorId, actor: session.username, role: member.role, action: "PLAN_UPGRADED_" + planId, target: txRef, meta: { nextBps } });
         return res.status(200).json({ ok: true, plan_service_id: planId, commission_bps: nextBps });
+      }
+
+      if (action === "update_branch_pin") {
+        const vendorId = Number(body.vendor_id);
+        const lat = Number(body.lat);
+        const lng = Number(body.lng);
+        const addr = cleanText(body.address_label, 140);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          return res.status(400).json({ error: "Valid lat and lng coordinates required" });
+        }
+        const member = await getMembership(vendorId, session.username);
+        if (!member || !["VENDOR_OWNER", "BRANCH_MANAGER", "PLATFORM_ADMIN"].includes(member.role)) {
+          return res.status(403).json({ error: "Owner or Manager required" });
+        }
+        await sql`
+          UPDATE vendor_branches
+          SET lat = ${lat}, lng = ${lng}, address_label = COALESCE(NULLIF(${addr}, ''), address_label)
+          WHERE vendor_id = ${vendorId}
+        `;
+        await logAudit({ vendorId, actor: session.username, role: member.role, action: "BRANCH_PIN_UPDATED", target: `${lat},${lng}` });
+        return res.status(200).json({ ok: true, lat, lng });
       }
 
       if (action === "approve_vendor") {

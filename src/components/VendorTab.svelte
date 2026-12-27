@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { comex } from "../stores/comex.svelte";
+  import ShowroomMap from "./ShowroomMap.svelte";
 
   let subTab = $state<"stores" | "orders" | "seller" | "review">("stores");
   let applyModal = $state(false);
@@ -30,6 +31,9 @@
   let ssmReg = $state("");
   let whatsapp = $state("");
   let branchAddr = $state("");
+  let branchLat = $state<number | null>(null);
+  let branchLng = $state<number | null>(null);
+  let showStoreMap = $state(false);
 
   let activeVendorId = $state<number>(0);
   let staffUser = $state("");
@@ -118,7 +122,9 @@
         payout_wallet: payoutWallet || comex.wallet,
         ssm_reg: ssmReg,
         whatsapp,
-        branch_address: branchAddr
+        branch_address: branchAddr,
+        lat: branchLat,
+        lng: branchLng
       },
       "Store application submitted!"
     );
@@ -158,6 +164,21 @@
   </div>
 
   {#if subTab === "stores"}
+    <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+      <button
+        type="button"
+        class="act-btn"
+        style="padding:5px 10px; font-size:0.72rem;"
+        onclick={() => (showStoreMap = !showStoreMap)}
+      >
+        {showStoreMap ? "Hide Map" : "Show Map"}
+      </button>
+    </div>
+    {#if showStoreMap}
+      <div style="margin-bottom:10px;">
+        <ShowroomMap {stores} height="220px" />
+      </div>
+    {/if}
     {#if stores.length === 0}
       <div style="padding:14px; border:1px dashed rgba(255,255,255,0.18); border-radius:10px; font-size:0.82rem;">
         No verified stores listed yet. Tap <b>Open Store</b> to register your shop.
@@ -417,6 +438,7 @@
         <input class="input" placeholder="Business Reg / Tax ID (Global)" bind:value={ssmReg} />
         <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
         <input class="input" placeholder="Showroom Address" bind:value={branchAddr} />
+        <ShowroomMap pickerMode={true} bind:lat={branchLat} bind:lng={branchLng} height="165px" />
         <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Select Store Plan (Pi Sub)</div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
           {#each SELLER_PLANS as sp}
