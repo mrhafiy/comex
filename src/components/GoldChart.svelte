@@ -9,7 +9,7 @@
   type RangeKey = "7D" | "30D" | "1Y";
   let range = $state<RangeKey>("30D");
   let idx = $state<number | null>(null);
-  let canvasEl: HTMLCanvasElement;
+  let canvasEl!: HTMLCanvasElement;
 
   const seriesMap: Record<RangeKey, number[]> = {
     "7D":  [0.986, 0.989, 0.992, 0.990, 0.995, 0.998, 1.000],

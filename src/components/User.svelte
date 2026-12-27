@@ -33,7 +33,7 @@
   $effect(() => {
     if (showQr && comex.pioneer) {
       QRCode.toDataURL("COMEX|@" + comex.pioneer + "|" + curTier, { margin: 1, width: 156, color: { dark: "#064e3b", light: "#ffffff" } })
-        .then((u) => (qrSrc = u)).catch(() => {});
+        .then((u: string) => (qrSrc = u)).catch(() => {});
     }
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "comex",
-  "version": "2.2.15",
+  "version": "2.2.14",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,7 @@
     "inspect:security": "node --env-file=.env scripts/inspect.js security",
     "ship:minor": "npm version minor -m 'release: v%s' && git push origin main --follow-tags && npx vercel --prod",
     "check": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",

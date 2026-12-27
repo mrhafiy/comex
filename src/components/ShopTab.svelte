@@ -4,6 +4,7 @@
   import PieceThumb from "./PieceThumb.svelte";
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
   import VendorTab from "./VendorTab.svelte";
+  import { shopCharge } from "../lib/money";
   let category = $state<"ALL" | "BULLION" | "JEWELLERY">("ALL");
   let weightFilter = $state<"ALL" | 1 | 2 | 5>("ALL");
   let styleFilter = $state<"ALL" | "CHARM" | "RING" | "BRACELET">("ALL");
@@ -24,17 +25,12 @@
   const totalCmx = $derived(comex.selectedPiece.cmx * comex.pieceQty);
   const totalGrams = $derived((comex.selectedPiece.grams * comex.pieceQty).toFixed(2));
   const totalFeeUsd = $derived(comex.selectedPiece.fee * comex.pieceQty);
-  const rawPayableUsd = $derived(
-    comex.shopPayMode === "REDEEM_CMX" ? totalFeeUsd : totalCmx * comex.unitUsd + totalFeeUsd
-  );
   const availLoyaltyCmx = $derived(Number(comex.profile?.loyalty_cmx || 0));
-  const usableLoyaltyCmx = $derived(
-    availLoyaltyCmx > 0
-      ? Number(Math.min(availLoyaltyCmx, Math.max(0, rawPayableUsd - 0.5) / (comex.unitUsd || 1)).toFixed(4))
-      : 0
-  );
+  const price = (loyaltyCmx: number) =>
+    shopCharge({ mode: comex.shopPayMode, cmx: comex.selectedPiece.cmx, fee: comex.selectedPiece.fee, qty: comex.pieceQty, unit: comex.unitUsd, loyaltyCmx });
+  const usableLoyaltyCmx = $derived(price(availLoyaltyCmx).redeemCmx);
   const loyaltyDiscountUsd = $derived(comex.useLoyaltyDiscount ? usableLoyaltyCmx * comex.unitUsd : 0);
-  const finalPayableUsd = $derived(Math.max(0.5, rawPayableUsd - loyaltyDiscountUsd));
+  const finalPayableUsd = $derived(price(comex.useLoyaltyDiscount ? availLoyaltyCmx : 0).chargeUsd);
   function openCheckout(item: CatalogItem) {
     comex.selectedPiece = item;
     comex.pieceQty = 1;
@@ -193,6 +189,16 @@
           </span>
           <span class="tag-verified">{comex.useLoyaltyDiscount ? "APPLIED" : "USE"}</span>
         </button>
+      {/if}
+      {#if comex.shopPayMode === "REDEEM_CMX"}
+        <div style="font-size: 0.72rem; color: #57534e; margin: 10px 0 8px; word-break: break-all;">
+          First send {totalCmx} CMXGOLD to <strong>{comex.escrowAddr}</strong>
+          {#if comex.depositNote} with the note <strong>{comex.depositNote}</strong>{/if}
+        </div>
+        <label for="redeem-wallet">Your wallet</label>
+        <input id="redeem-wallet" bind:value={comex.wallet} placeholder="Wallet you sent from" />
+        <label for="redeem-ref">Transfer reference</label>
+        <input id="redeem-ref" bind:value={comex.redeemRef} placeholder="Paste reference" />
       {/if}
       <div class="quote-strip" style="margin: 14px 0;">
         {#if comex.shopPayMode === "REDEEM_CMX"}

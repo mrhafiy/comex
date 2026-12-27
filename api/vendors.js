@@ -1,6 +1,10 @@
 const crypto = require("crypto");
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiSession, cleanText, encryptPII } = require("./_auth");
+const pi = require("./_pi");
+const { claimPayment, releasePayment } = require("./_ledger");
+const { rules } = require("./_money");
+const plans = require("../shared/plans.json");
 
 const VALID_STOCK_STATES = new Set([
   "DRAFT",
@@ -14,6 +18,8 @@ const VALID_STOCK_STATES = new Set([
 
 const hashPin = (pin, salt) =>
   crypto.createHash("sha256").update(`${String(pin).trim()}:${String(salt)}`).digest("hex");
+
+const UNCONFIRMED = "We couldn't confirm your payment. Please contact the store.";
 
 const isPlatformAdmin = (username) => {
   const mainAdmin = (process.env.ADMIN_PI_USERNAME || "mrhafiy").toLowerCase().trim();
@@ -33,7 +39,7 @@ module.exports = async (req, res) => {
   if (req.method === "OPTIONS") return res.status(200).end();
 
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-  if (!dbUrl) return res.status(500).json({ error: "DATABASE_URL not configured" });
+  if (!dbUrl) return res.status(500).json({ error: "Something went wrong. Please try again." });
   const sql = neon(dbUrl);
 
   const logAudit = async ({ vendorId, branchId = null, actor, role, action, target = "", meta = {} }) => {
@@ -128,9 +134,8 @@ module.exports = async (req, res) => {
           return res.status(400).json({ error: "Valid shop_name and 56-char Pi G-wallet required" });
         }
         const slug = shopName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") + "-" + crypto.randomBytes(2).toString("hex");
-        const planId = Number(body.plan_service_id || 663);
-        const planBpsMap = { 663: 450, 664: 300, 665: 150 };
-        const commissionBps = vendorType === "BULLION_999" ? 200 : (planBpsMap[planId] || 450);
+        // Lower fees are unlocked by paying for a plan (upgrade_plan), never by asking.
+        const commissionBps = vendorType === "BULLION_999" ? 200 : plans.store[0].bps;
 
         const ins = await sql`
           INSERT INTO vendors (slug, shop_name, vendor_type, owner_pi_uid, owner_pi_username, payout_wallet, ssm_reg_encrypted, whatsapp_encrypted, commission_bps)
@@ -156,16 +161,26 @@ module.exports = async (req, res) => {
       if (action === "upgrade_plan") {
         const vendorId = Number(body.vendor_id);
         const planId = Number(body.plan_service_id);
-        const txRef = cleanText(body.tx_ref, 90);
-        const planBpsMap = { 663: 450, 664: 300, 665: 150 };
-        if (!planBpsMap[planId]) return res.status(400).json({ error: "Invalid plan ID" });
+        const plan = plans.store.find((p) => p.id === planId);
+        if (!plan) return res.status(400).json({ error: "Please choose a plan." });
         const member = await getMembership(vendorId, session.username);
         if (!member || !["VENDOR_OWNER", "PLATFORM_ADMIN"].includes(member.role)) {
           return res.status(403).json({ error: "Only Store Owner can upgrade plan" });
         }
-        const nextBps = planBpsMap[planId];
+        const paymentId = body.payment_id;
+        const found = await pi.getPayment(paymentId);
+        const meta = found.data?.metadata;
+        if (
+          !found.ok || !pi.isSettled(found.data, session.uid) ||
+          meta?.type !== "VENDOR_PLAN" || Number(meta.serviceId) !== planId || Number(meta.vendor_id) !== vendorId ||
+          !pi.covers(found.data.amount, plan.pi, rules.settleTolerance)
+        ) return res.status(400).json({ error: "We couldn't confirm your payment. Please contact us." });
+        if (!(await claimPayment(sql, paymentId, "PLAN", session.username))) {
+          return res.status(409).json({ error: "This payment has already been used." });
+        }
+        const nextBps = plan.bps;
         await sql`UPDATE vendors SET commission_bps = ${nextBps}, updated_at = NOW() WHERE id = ${vendorId}`;
-        await logAudit({ vendorId, actor: session.username, role: member.role, action: "PLAN_UPGRADED_" + planId, target: txRef, meta: { nextBps } });
+        await logAudit({ vendorId, actor: session.username, role: member.role, action: "PLAN_UPGRADED_" + planId, target: paymentId, meta: { nextBps } });
         return res.status(200).json({ ok: true, plan_service_id: planId, commission_bps: nextBps });
       }
 
@@ -277,7 +292,8 @@ module.exports = async (req, res) => {
         if (hashPin(pin, ord.order_code) !== ord.handover_pin_hash) {
           return res.status(400).json({ error: "Invalid 6-digit Handover PIN" });
         }
-        await sql`UPDATE vendor_escrow_orders SET escrow_status = 'PIN_VERIFIED', released_at = NOW() WHERE id = ${ord.id}`;
+        const released = await sql`UPDATE vendor_escrow_orders SET escrow_status = 'PIN_VERIFIED', released_at = NOW() WHERE id = ${ord.id} AND escrow_status = 'PAID_ESCROW' RETURNING id`;
+        if (!released.length) return res.status(409).json({ error: "This order is already closed." });
         await sql`UPDATE catalog_items SET stock_state = 'OUT_OF_STOCK', is_active = FALSE WHERE id = ${ord.item_id}`;
         await logAudit({ vendorId: ord.vendor_id, branchId: ord.branch_id, actor: session.username, role: member.role, action: "HANDOVER_PIN_VERIFIED", target: orderCode });
         return res.status(200).json({ ok: true, order_code: orderCode, escrow_status: "PIN_VERIFIED", vendor_net_pi: ord.vendor_net_pi });
@@ -294,8 +310,8 @@ module.exports = async (req, res) => {
         if (ord.buyer_pi_username.toLowerCase() !== session.username.toLowerCase()) {
           return res.status(403).json({ error: "Only the buyer can open a dispute on this order" });
         }
-        if (ord.escrow_status === "PIN_VERIFIED" || ord.escrow_status === "RELEASED") {
-          return res.status(400).json({ error: "Cannot dispute an order after Handover PIN confirmation" });
+        if (ord.escrow_status !== "PAID_ESCROW") {
+          return res.status(400).json({ error: "This order can no longer be disputed." });
         }
         await sql`UPDATE vendor_escrow_orders SET escrow_status = 'DISPUTED_FROZEN', unboxing_video_url = ${evidenceUrl} WHERE id = ${ord.id}`;
         await sql`
@@ -340,23 +356,47 @@ module.exports = async (req, res) => {
 
       if (action === "create_escrow_order") {
         const itemId = cleanText(body.item_id, 80);
-        const grossPi = Math.max(0.01, Number(body.gross_pi) || 0);
-        const txid = cleanText(body.payment_txid, 90);
+        const paymentId = body.payment_id;
         const mode = cleanText(body.fulfillment_mode || "COUNTER_PICKUP", 24);
+
+        const found = await pi.getPayment(paymentId);
+        if (!found.ok || !pi.isSettled(found.data, session.uid) || found.data.metadata?.item !== itemId) {
+          return res.status(400).json({ error: UNCONFIRMED });
+        }
+        // /api/orders must already have checked that this payment covers the price.
+        const checked = await sql`
+          SELECT 1 AS ok FROM used_payments
+          WHERE payment_id = ${paymentId} AND purpose = 'ORDER' AND verified = TRUE AND pi_username = ${session.username}
+        `;
+        if (!checked.length) return res.status(400).json({ error: UNCONFIRMED });
+
         const items = await sql`SELECT * FROM catalog_items WHERE id = ${itemId}`;
         const item = items.at(0);
         if (!item || !item.vendor_id) return res.status(404).json({ error: "Store product not found" });
-        if (item.stock_state !== "IN_STOCK") return res.status(409).json({ error: "Item is no longer in stock" });
+
+        if (!(await claimPayment(sql, paymentId, "ESCROW", session.username))) {
+          return res.status(409).json({ error: "This payment has already been used." });
+        }
+        // One statement, so two buyers cannot both reserve the same piece.
+        const reserved = await sql`
+          UPDATE catalog_items SET stock_state = 'SOLD_PENDING_HANDOVER', is_active = FALSE, updated_at = NOW()
+          WHERE id = ${itemId} AND stock_state = 'IN_STOCK' RETURNING id
+        `;
+        if (!reserved.length) {
+          await releasePayment(sql, paymentId, "ESCROW");
+          return res.status(409).json({ error: "Sorry, this piece has just sold. Please contact the store." });
+        }
 
         const vRows = await sql`SELECT commission_bps FROM vendors WHERE id = ${item.vendor_id}`;
         const bps = Number(vRows.at(0)?.commission_bps || 350);
+        const grossPi = Number(found.data.amount);
         const feePi = Number(((grossPi * bps) / 10000).toFixed(6));
         const netPi = Number((grossPi - feePi).toFixed(6));
         const orderCode = "ESC-" + crypto.randomBytes(3).toString("hex").toUpperCase();
         const rawPin = String(crypto.randomInt(100000, 999999));
         const pinHash = hashPin(rawPin, orderCode);
+        const txid = cleanText(found.data.transaction?.txid, 90);
 
-        await sql`UPDATE catalog_items SET stock_state = 'SOLD_PENDING_HANDOVER', is_active = FALSE, updated_at = NOW() WHERE id = ${itemId}`;
         await sql`
           INSERT INTO vendor_escrow_orders (order_code, vendor_id, branch_id, item_id, buyer_pi_uid, buyer_pi_username, fulfillment_mode, gross_pi, platform_fee_pi, vendor_net_pi, payment_txid, handover_pin_hash, escrow_status)
           VALUES (${orderCode}, ${item.vendor_id}, ${item.branch_id}, ${itemId}, ${session.uid || ""}, ${session.username}, ${mode}, ${grossPi}, ${feePi}, ${netPi}, ${txid}, ${pinHash}, 'PAID_ESCROW')
@@ -382,6 +422,7 @@ module.exports = async (req, res) => {
 
     return res.status(405).json({ error: "Method not allowed" });
   } catch (e) {
-    return res.status(500).json({ error: e.message || "Server error" });
+    console.error("vendors", e);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };

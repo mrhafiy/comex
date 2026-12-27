@@ -1,7 +1,9 @@
 import type {
   TabId, TradeSide, UserRole, FulfillMode,
-  GoldBar, CatalogItem, ComexOrder, P2PListing, StaffMember, PioneerProfile, AutoSavePlan
+  GoldBar, CatalogItem, ComexOrder, P2PListing, StaffMember, StaffPayout, PioneerProfile, AutoSavePlan
 } from "../types/comex";
+import plans from "../../shared/plans.json";
+import { RULES, piFromUsd, shopCharge } from "../lib/money";
 declare global {
   interface PiPaymentCallbacks {
     onReadyForServerApproval: (paymentId: string) => void;
@@ -25,7 +27,7 @@ declare global {
 }
 import { AUTOSAVE_PLANS, CATALOG } from "../lib/comexCatalog";
 export { AUTOSAVE_PLANS, CATALOG };
-
+export const STORE_PLANS = plans.store;
 class ComexStore {
   tab = $state<TabId>("buy");
   piReady = $state(false);
@@ -36,6 +38,9 @@ class ComexStore {
   orders = $state<ComexOrder[]>([]);
   p2pList = $state<P2PListing[]>([]);
   staffList = $state<StaffMember[]>([]);
+  payoutsList = $state<StaffPayout[]>([]);
+  isAccountant = $state(false);
+  genesisMintedCount = $state(0);
   userRole = $state<UserRole>((typeof sessionStorage !== "undefined" && (localStorage.getItem("cmx_role") as UserRole)) || "USER");
   profile = $state<PioneerProfile | null>(null);
   spotGram = $state(117.05);
@@ -70,6 +75,10 @@ class ComexStore {
   p2pPayMethod = $state("Pi Wallet Transfer (Global)");
   p2pPayDetails = $state("");
   p2pDepositTx = $state("");
+  p2pDepositRef = $state("");
+  redeemRef = $state("");
+  depositNote = $state("");
+  feeWaived = $state(false);
   payRefInput = $state("");
   trustInfo = $state<Record<string, unknown> | null>(null);
   newBarCode = $state("BAR003");
@@ -78,19 +87,13 @@ class ComexStore {
   newGrams = $state(10);
   newStaffUser = $state("");
   newStaffRole = $state<"MANAGER" | "ACCOUNTANT" | "STAFF">("STAFF");
-  shipName = $state("");
-  shipPhone = $state("");
-  shipAddress = $state("");
-  genesisMintedCount = $state(0);
-  payoutsList = $state<any[]>([]);
-  isAccountant = $state(false);
   isOwner = $derived(this.userRole === "OWNER");
   isManager = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER");
   isAdmin = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER" || this.userRole === "ACCOUNTANT" || this.userRole === "STAFF");
-  buybackUsd = $derived(Number((this.unitUsd * 0.97).toFixed(2)));
+  buybackUsd = $derived(Number((this.unitUsd * RULES.buybackRate).toFixed(2)));
   totalGrams = $derived(this.bars.reduce((a, b) => a + Number(b.grams), 0));
   mySavedGrams = $derived(
-    this.orders.filter((o) => o.order_type === "BUY_GOLD").reduce((s, o) => s + Number(o.cmxgold_amount) * 0.01, 0)
+    this.orders.filter((o) => o.order_type === "BUY_GOLD" && o.status !== "AWAITING_PAYMENT_CHECK" && o.status !== "CANCELLED").reduce((s, o) => s + Number(o.cmxgold_amount) * 0.01, 0)
   );
   authHeaders() {
     return { "Content-Type": "application/json", Authorization: "Bearer " + this.piToken };
@@ -139,42 +142,41 @@ class ComexStore {
       this.piToken = auth.accessToken || "";
       if (auth.user.wallet_address) {
         this.wallet = auth.user.wallet_address;
-        this.saveMyProfile({ full_name: this.shipName, phone: this.shipPhone, shipping_address: this.shipAddress, wallet_pubkey: auth.user.wallet_address });
+        this.saveMyProfile({ wallet_pubkey: auth.user.wallet_address });
       }
-      await Promise.all([this.loadStaff(), this.loadOrders()]);
+      // P2P is reloaded so the signed-in buyer or seller can see the payment details.
+      await Promise.all([this.loadStaff(), this.loadOrders(), this.loadP2p()]);
     } catch { this.notify("Sign-in cancelled."); }
   }
-  requestPiPayment(usdAmount: number, memo: string, metadata: Record<string, unknown>, mintAmount = 0): Promise<string> {
+  requestPiPayment(usdAmount: number, memo: string, metadata: Record<string, unknown>): Promise<{ ref: string; paymentId: string }> {
     return new Promise((resolve, reject) => {
-      if (!window.Pi) return reject(new Error("Pi SDK unavailable"));
-      const piAmount = Math.max(0.01, Number((usdAmount / (this.piUsdRate || 1)).toFixed(4)));
+      if (!window.Pi) return reject(new Error("Open inside Pi Browser to pay."));
+      const post = (body: Record<string, unknown>) =>
+        fetch("/api/payment", { method: "POST", headers: this.authHeaders(), body: JSON.stringify(body) });
       window.Pi.createPayment(
-        { amount: piAmount, memo, metadata },
+        { amount: piFromUsd(usdAmount, this.piUsdRate), memo, metadata },
         {
           onReadyForServerApproval: async (paymentId) => {
-            await fetch("/api/payment", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "approve", paymentId })
-            });
+            try {
+              const r = await post({ action: "approve", paymentId });
+              if (!r.ok) reject(new Error((await r.json()).error || "Something went wrong. Please try again."));
+            } catch {
+              reject(new Error("Something went wrong. Please try again."));
+            }
           },
           onReadyForServerCompletion: async (paymentId, txid) => {
-            const r = await fetch("/api/payment", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                action: "complete",
-                paymentId,
-                txid,
-                userWallet: this.wallet.trim(),
-                mintAmount
-              })
-            });
-            const d = await r.json();
-            resolve(d.mintTxHash && d.mintTxHash !== "PI_PAID_PENDING_WALLET" ? d.mintTxHash : txid);
+            // The customer has paid by now, so always carry on and record the order.
+            // The server checks the payment again before giving any credit.
+            let ref = txid;
+            try {
+              const r = await post({ action: "complete", paymentId, txid, userWallet: this.wallet.trim() });
+              const d = await r.json();
+              if (d.mintTxHash && d.mintTxHash !== "PI_PAID_PENDING_WALLET") ref = d.mintTxHash;
+            } catch {}
+            resolve({ ref, paymentId });
           },
-          onCancel: () => reject(new Error("Pi payment cancelled.")),
-          onError: (err) => reject(err)
+          onCancel: () => reject(new Error("Payment cancelled.")),
+          onError: () => reject(new Error("Something went wrong. Please try again."))
         }
       );
     });
@@ -250,14 +252,14 @@ class ComexStore {
         if (d.profile) {
           this.profile = d.profile;
           if (!this.wallet && d.profile.wallet_pubkey) this.wallet = d.profile.wallet_pubkey;
-          if (!this.shipName && d.profile.full_name) this.shipName = d.profile.full_name;
-          if (!this.shipPhone && d.profile.phone) this.shipPhone = d.profile.phone;
-          if (!this.shipAddress && d.profile.shipping_address) this.shipAddress = d.profile.shipping_address;
+          if (!this.custName && d.profile.full_name) this.custName = d.profile.full_name;
+          if (!this.custPhone && d.profile.phone) this.custPhone = d.profile.phone;
+          if (!this.custAddr && d.profile.shipping_address) this.custAddr = d.profile.shipping_address;
         }
       }
     } catch {}
   }
-  async saveMyProfile(payload: { full_name: string; phone: string; shipping_address: string; wallet_pubkey: string }) {
+  async saveMyProfile(payload: { full_name?: string; phone?: string; shipping_address?: string; wallet_pubkey?: string }) {
     if (!this.pioneer) return false;
     const r = await fetch("/api/customers", {
       method: "PUT",
@@ -268,7 +270,7 @@ class ComexStore {
     if (!r.ok) { this.notify(d.error || "Could not save profile"); return false; }
     if (d.profile) this.profile = d.profile;
     if (payload.wallet_pubkey) this.wallet = payload.wallet_pubkey;
-    this.notify("Pioneer profile & delivery details saved!");
+    this.notify("Your details are saved.");
     return true;
   }
   async loadCustomers() {
@@ -317,14 +319,17 @@ class ComexStore {
     if (d.distributorPublic) this.escrowAddr = d.distributorPublic;
     this.bars = d.bars || [];
   }
+  async refreshAll() {
+    await Promise.all([this.loadOrders(), this.loadCustomers()]);
+  }
   async loadOrders() {
     if (!this.pioneer) return;
     const r = await fetch("/api/orders", { headers: this.authHeaders() });
     if (r.ok) { const d = await r.json(); this.orders = d.orders || []; if (d.profile) this.profile = d.profile; if (d.role && d.role !== "USER") this.userRole = d.role; }
   }
   async loadP2p() {
-    const r = await fetch("/api/p2p");
-    if (r.ok) { const d = await r.json(); this.p2pList = d.listings || []; }
+    const r = await fetch("/api/p2p", this.piToken ? { headers: this.authHeaders() } : undefined);
+    if (r.ok) { const d = await r.json(); this.p2pList = d.listings || []; this.depositNote = d.deposit_note || ""; this.feeWaived = Boolean(d.fee_waived); }
   }
   async loadStaff() {
     if (!this.pioneer) return;
@@ -337,16 +342,18 @@ class ComexStore {
       let subRef = "SUB_SRV_" + plan.serviceId;
       const targetStore = this.verifiedVendors.find((v) => v.slug === this.selectedAutoSaveVendor);
       const storeTag = targetStore ? ` • Store: ${targetStore.shop_name}` : "";
+      let paymentId = "";
       if ((window.Pi as any)?.createSubscription) {
         const subRes = await (window.Pi as any).createSubscription({ serviceId: plan.serviceId, autoRenew: true });
         subRef = subRes?.subscriptionId || subRes?.txid || subRef;
       } else {
-        subRef = await this.requestPiPayment(
+        const paid = await this.requestPiPayment(
           plan.piMonthly * (this.piUsdRate || 1),
           `COMEX Auto-Save #${plan.serviceId} (${plan.gramsMonthly}g/mo)${storeTag}`,
-          { type: "SUBSCRIPTION", serviceId: plan.serviceId, cmx: plan.cmxMonthly, vendor_slug: targetStore?.slug || "COMEX_VAULT" },
-          plan.cmxMonthly
+          { type: "SUBSCRIPTION", serviceId: plan.serviceId, cmx: plan.cmxMonthly, vendor_slug: targetStore?.slug || "COMEX_VAULT" }
         );
+        subRef = paid.ref;
+        paymentId = paid.paymentId;
       }
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -357,15 +364,17 @@ class ComexStore {
           cmxgold_amount: plan.cmxMonthly,
           item_label: `Auto-Save Plan #${plan.serviceId} (${plan.piMonthly} Pi/mo -> ${plan.gramsMonthly}g)${storeTag}`,
           fulfillment_mode: "AUTO_SAVE_VAULT",
-          tx_hash: subRef
+          tx_hash: subRef,
+          payment_id: paymentId
         })
       });
       const data = await res.json();
       this.activeSubServiceId = plan.serviceId;
       await Promise.all([this.loadOrders(), this.loadMyProfile()]);
-      this.notify(data.order_code ? `Auto-Save #${plan.serviceId} active! First ${plan.gramsMonthly}g credited (${data.order_code})` : "Auto-Save activated!");
+      if (data.status === "held") return this.notify(`Order ${data.order_code} received. We're checking your payment.`);
+      this.notify(data.order_code ? `Auto-Save active! First ${plan.gramsMonthly}g saved (${data.order_code})` : data.error || "Something went wrong. Please try again.");
     } catch (e: unknown) {
-      this.notify((e as Error)?.message || "Subscription cancelled.");
+      this.notify((e as Error)?.message || "Auto-Save cancelled.");
     }
   }
   async handleBuy() {
@@ -373,18 +382,24 @@ class ComexStore {
     if (!this.pioneer) return;
     const w = this.wallet.trim();
     if (w && (!w.startsWith("G") || w.length !== 56)) return this.notify("Wallet address must be 56 chars starting with G.");
-    let txRef = this.p2pDepositTx.trim() || "BUYBACK_PENDING";
+    let txRef = this.p2pDepositTx.trim();
+    let paymentId = "";
+    if (this.tradeSide === "SELL") {
+      if (!this.wallet.trim()) return this.notify("Please add your wallet address first.");
+      if (!txRef) return this.notify("Send your gold to the COMEX vault first, then add the transfer reference.");
+    }
     if (this.tradeSide === "BUY") {
       try {
         const usdTotal = this.buyQty * this.unitUsd;
-        txRef = await this.requestPiPayment(
+        const paid = await this.requestPiPayment(
           usdTotal,
           `COMEX ${(this.buyQty * 0.01).toFixed(2)}g 999 Gold (${this.buyQty} CMX)`,
-          { type: "BUY_GOLD", cmx: this.buyQty, pioneer: this.pioneer },
-          this.buyQty
+          { type: "BUY_GOLD", cmx: this.buyQty, pioneer: this.pioneer }
         );
+        txRef = paid.ref;
+        paymentId = paid.paymentId;
       } catch (e) {
-        return this.notify((e as Error).message || "Pi payment not completed.");
+        return this.notify((e as Error).message || "Payment not completed.");
       }
     }
     const res = await fetch("/api/orders", {
@@ -397,39 +412,50 @@ class ComexStore {
         cmxgold_amount: this.buyQty,
         item_label: (this.tradeSide === "BUY" ? `${(this.buyQty * 0.01).toFixed(3)}g Bullion Buy` : `${(this.buyQty * 0.01).toFixed(3)}g Buyback (${this.payoutNote || "Pi Wallet"})`) + (this.selectedAutoSaveVendor ? ` • Store: ${this.verifiedVendors.find((v) => v.slug === this.selectedAutoSaveVendor)?.shop_name || this.selectedAutoSaveVendor}` : ""),
         fulfillment_mode: this.tradeSide === "BUY" ? "WALLET_MINT" : "BUYBACK_PAYOUT",
-        tx_hash: txRef
+        tx_hash: txRef,
+        payment_id: paymentId
       })
     });
     const data = await res.json();
     this.useLoyaltyDiscount = false;
     await this.loadOrders();
     const reb = Number(data.loyalty_earned) > 0 ? ` (+${Number(data.loyalty_earned).toFixed(4)} CMX loyalty)` : "";
-    this.notify(data.order_code ? `Order ${data.order_code} confirmed!${reb}` : `Order Error: ${data.error || "Check logs"}`);
+    if (data.order_code) this.p2pDepositTx = "";
+    if (data.status === "held") {
+      return this.notify(this.tradeSide === "SELL"
+        ? `Request ${data.order_code} received. We'll check your transfer before paying you.`
+        : `Order ${data.order_code} received. We're checking your payment.`);
+    }
+    this.notify(data.order_code ? `Order ${data.order_code} confirmed!${reb}` : data.error || "Something went wrong. Please try again.");
   }
   async handleShopCheckout() {
     if (!this.pioneer) await this.handleLogin();
     if (!this.pioneer) return;
     if (this.fulfillMode === "DELIVERY" && (!this.custName || !this.custPhone || !this.custAddr)) return this.notify("Enter Name, Phone, and Delivery Address.");
     const totalCmx = this.selectedPiece.cmx * this.pieceQty;
-    const totalFeeUsd = this.selectedPiece.fee * this.pieceQty;
-    const rawChargeUsd = this.shopPayMode === "REDEEM_CMX" ? totalFeeUsd : totalCmx * this.unitUsd + totalFeeUsd;
-    const availLoyaltyCmx = Number(this.profile?.loyalty_cmx || 0);
-    const maxDiscountUsd = Math.max(0, rawChargeUsd - 0.5);
-    const redeemCmx = this.useLoyaltyDiscount && availLoyaltyCmx > 0
-      ? Number(Math.min(availLoyaltyCmx, maxDiscountUsd / (this.unitUsd || 1)).toFixed(4))
-      : 0;
-    const discountUsd = redeemCmx * this.unitUsd;
-    const chargeUsd = Math.max(0.5, Number((rawChargeUsd - discountUsd).toFixed(2)));
-    let txRef = "SHOP_PAID";
+    const redeeming = this.shopPayMode === "REDEEM_CMX";
+    const sentRef = this.redeemRef.trim();
+    if (redeeming && (!this.wallet.trim() || !sentRef)) return this.notify("Send your gold to the COMEX vault first, then add the transfer reference.");
+    const { chargeUsd, redeemCmx } = shopCharge({
+      mode: this.shopPayMode,
+      cmx: this.selectedPiece.cmx,
+      fee: this.selectedPiece.fee,
+      qty: this.pieceQty,
+      unit: this.unitUsd,
+      loyaltyCmx: this.useLoyaltyDiscount ? Number(this.profile?.loyalty_cmx || 0) : 0
+    });
+    let txRef = "";
+    let paymentId = "";
     try {
-      txRef = await this.requestPiPayment(
+      const paid = await this.requestPiPayment(
         chargeUsd,
         `COMEX ${this.pieceQty}x ${this.selectedPiece.name} (${this.shopPayMode === "REDEEM_CMX" ? "Upah" : "Direct"})`,
-        { type: this.shopPayMode, item: this.selectedPiece.id, qty: this.pieceQty, pioneer: this.pioneer },
-        0
+        { type: this.shopPayMode, item: this.selectedPiece.id, qty: this.pieceQty, redeem_cmx: redeemCmx, pioneer: this.pioneer, ...(redeeming ? { deposit: sentRef, wallet: this.wallet.trim() } : {}) }
       );
+      txRef = paid.ref;
+      paymentId = paid.paymentId;
     } catch (e) {
-      return this.notify((e as Error).message || "Pi payment not completed.");
+      return this.notify((e as Error).message || "Payment not completed.");
     }
     const res = await fetch("/api/orders", {
       method: "POST",
@@ -445,22 +471,22 @@ class ComexStore {
         recipient_phone: this.custPhone,
         delivery_address: this.custAddr,
         tx_hash: txRef,
-        redeem_loyalty_cmx: redeemCmx
+        payment_id: paymentId,
+        deposit_tx_hash: redeeming ? sentRef : undefined
       })
     });
     const data = await res.json();
+    if (data.order_code) this.redeemRef = "";
     let pinText = "";
     const selVendorId = (this.selectedPiece as any)?.vendor_id;
-    if (selVendorId) {
-      const piPaid = Math.max(0.01, Number((chargeUsd / (this.piUsdRate || 1)).toFixed(4)));
+    if (selVendorId && data.status === "created") {
       const er = await fetch("/api/vendors", {
         method: "POST",
         headers: this.authHeaders(),
         body: JSON.stringify({
           action: "create_escrow_order",
           item_id: this.selectedPiece.id,
-          gross_pi: piPaid,
-          payment_txid: txRef,
+          payment_id: paymentId,
           fulfillment_mode: this.fulfillMode
         })
       });
@@ -475,16 +501,20 @@ class ComexStore {
           } catch {}
         }
         await this.loadCatalog();
+      } else {
+        pinText = " • Pickup PIN not issued. Please contact the store.";
       }
     }
     await this.loadOrders();
     const reb = Number(data.loyalty_earned) > 0 ? ` (+${Number(data.loyalty_earned).toFixed(4)} CMX loyalty)` : "";
-    this.notify(data.order_code ? `Order ${data.order_code} confirmed!${pinText}${reb}` : `Order Error: ${data.error || "Check Neon env"}`);
+    if (data.status === "held") return this.notify(`Order ${data.order_code} received. We're checking your payment.`);
+    this.notify(data.order_code ? `Order ${data.order_code} confirmed!${pinText}${reb}` : data.error || "Something went wrong. Please try again.");
   }
   async handlePostP2p() {
     if (!this.pioneer) await this.handleLogin();
     if (!this.pioneer) return;
     if (!this.p2pPayDetails.trim()) return this.notify("Enter your DuitNow / Bank / Pi payout details.");
+    if (!this.p2pDepositRef.trim()) return this.notify("Send your gold to the COMEX vault first, then add the transfer reference.");
     const res = await fetch("/api/p2p", {
       method: "POST",
       headers: this.authHeaders(),
@@ -496,13 +526,15 @@ class ComexStore {
         currency: this.localCcy,
         payment_method: this.p2pPayMethod,
         payment_details: this.p2pPayDetails,
-        deposit_tx_hash: this.p2pDepositTx.trim() || "INSTANT_ESCROW"
+        deposit_tx_hash: this.p2pDepositRef.trim()
       })
     });
     const d = await res.json();
+    if (!d.listing_code) return this.notify(d.error || "Something went wrong. Please try again.");
+    this.p2pDepositRef = "";
     await this.loadP2p();
     this.p2pSubTab = "browse";
-    this.notify(d.listing_code ? `Offer ${d.listing_code} posted to P2P Market!` : `Error: ${d.error}`);
+    this.notify(`Offer ${d.listing_code} posted.`);
   }
   async handleP2pAction(id: number, action: string) {
     if (!this.pioneer) await this.handleLogin();
@@ -513,7 +545,7 @@ class ComexStore {
       body: JSON.stringify({ id, action, actor: this.pioneer, buyer_wallet: this.wallet.trim() || "PI_VERIFIED_WALLET", payment_ref: this.payRefInput || "PAID_CONFIRMED" })
     });
     const d = await res.json();
-    if (!res.ok) return this.notify(d.error || "Action failed");
+    if (!res.ok) this.notify(d.error || "Something went wrong. Please try again.");
     await this.loadP2p();
   }
   async checkTrustline() {
@@ -527,7 +559,8 @@ class ComexStore {
     const d = await r.json();
     await Promise.all([this.loadOrders(), this.loadVault()]);
     if (Number(d.vaultDeductedGrams) > 0) this.notify(`Fulfilled! Deducted ${d.vaultDeductedGrams}g from Vault reserve.`);
-    else if (r.ok) this.notify(`Order marked ${status}!`);
+    else if (r.ok) this.notify("Order updated.");
+    else this.notify(d.error || "Something went wrong. Please try again.");
   }
   async handleAddBar() {
     const r = await fetch("/api/vault", {

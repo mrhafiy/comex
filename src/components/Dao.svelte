@@ -20,7 +20,7 @@
 
   async function loadDao() {
     try {
-      const r = await fetch("/api/dao", { headers: comex.pioneer ? { "x-pi-user": comex.pioneer } : {} });
+      const r = await fetch("/api/dao", { headers: comex.piToken ? comex.authHeaders() : {} });
       if (!r.ok) return;
       const d = await r.json();
       proposals = d.proposals || [];
@@ -35,8 +35,8 @@
     try {
       const r = await fetch("/api/dao", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-pi-user": comex.pioneer, "x-pi-token": (comex as any).piAccessToken || "" },
-        body: JSON.stringify({ action: "vote", proposalId, optionIdx, weightCmx: userWeight })
+        headers: comex.authHeaders(),
+        body: JSON.stringify({ action: "vote", proposalId, optionIdx })
       });
       const d = await r.json();
       if (!r.ok) { msg = d.error || "Vote failed"; return; }
@@ -52,7 +52,7 @@
     try {
       const r = await fetch("/api/dao", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-pi-user": comex.pioneer || "", "x-pi-token": (comex as any).piAccessToken || "" },
+        headers: comex.authHeaders(),
         body: JSON.stringify({ action: "create", title: title.trim(), category, options })
       });
       const d = await r.json();
@@ -67,7 +67,7 @@
     try {
       await fetch("/api/dao", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-pi-user": comex.pioneer || "", "x-pi-token": (comex as any).piAccessToken || "" },
+        headers: comex.authHeaders(),
         body: JSON.stringify({ action: "close", proposalId })
       });
       await loadDao();

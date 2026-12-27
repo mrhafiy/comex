@@ -1,0 +1,12 @@
+{
+  "autoSave": [
+    { "serviceId": 663, "label": "Micro Auto-Save", "piMonthly": 1.2, "cmxMonthly": 1, "gramsMonthly": 0.01, "monthsTo1g": 100 },
+    { "serviceId": 664, "label": "Starter Auto-Save", "piMonthly": 6, "cmxMonthly": 5, "gramsMonthly": 0.05, "monthsTo1g": 20 },
+    { "serviceId": 665, "label": "Saver Auto-Save", "piMonthly": 12, "cmxMonthly": 10, "gramsMonthly": 0.1, "monthsTo1g": 10 }
+  ],
+  "store": [
+    { "id": 663, "name": "Starter", "pi": 1.2, "bps": 450, "feePct": "4.5%", "desc": "Standard store" },
+    { "id": 664, "name": "Pro", "pi": 6, "bps": 300, "feePct": "3.0%", "desc": "Priority + QR" },
+    { "id": 665, "name": "Guild NFT", "pi": 12, "bps": 150, "feePct": "1.5%", "desc": "Vault NFT mint" }
+  ]
+}

@@ -1,5 +1,10 @@
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiUser, cleanText, encryptPII, decryptPII } = require("./_auth");
+const { verifyPiSession, cleanText, encryptPII, decryptPII } = require("./_auth");
+const pi = require("./_pi");
+const { quote } = require("./_checkout");
+const { claimPayment, releasePayment } = require("./_ledger");
+const { claimDeposit, releaseDeposit } = require("./_deposit");
+const { rules, round, rebateCmx } = require("./_money");
 
 function computeTier(grams) {
   if (grams >= 20) return "SOVEREIGN";
@@ -15,8 +20,9 @@ module.exports = async (req, res) => {
   const OWNER = (process.env.ADMIN_PI_USERNAME || "").toLowerCase();
 
   try {
-    const verifiedUser = await verifyPiUser(req);
-    if (!verifiedUser) return res.status(401).json({ error: "Valid Pi session required" });
+    const session = await verifyPiSession(req);
+    if (!session) return res.status(401).json({ error: "Please sign in again." });
+    const verifiedUser = session.username;
     const uname = verifiedUser.toLowerCase();
 
     const checkPrivileged = async () => {
@@ -50,8 +56,12 @@ module.exports = async (req, res) => {
       const code = cleanText(req.body?.order_code, 64);
       const note = cleanText(req.body?.fulfillment_note, 240);
       if (!code) return res.status(400).json({ error: "order_code required" });
-      const rows = await sql`UPDATE orders SET status = 'COMPLETED', fulfillment_note = ${note} WHERE order_code = ${code} RETURNING order_code`;
-      if (!rows.length) return res.status(404).json({ error: "Order not found" });
+      const rows = await sql`UPDATE orders SET status = 'COMPLETED', fulfillment_note = ${note} WHERE order_code = ${code} AND status IN ('PENDING', 'SHIPPED') RETURNING order_code`;
+      if (!rows.length) {
+        const found = await sql`SELECT 1 AS ok FROM orders WHERE order_code = ${code}`;
+        if (!found.length) return res.status(404).json({ error: "Order not found" });
+        return res.status(409).json({ error: "This order isn't ready for pickup." });
+      }
       return res.status(200).json({ ok: true, order_code: code });
     }
     if (req.method === "GET") {
@@ -75,62 +85,109 @@ module.exports = async (req, res) => {
       const {
         wallet_address, order_type, cmxgold_amount, item_label,
         fulfillment_mode, recipient_name, recipient_phone, delivery_address,
-        tx_hash, redeem_loyalty_cmx
+        tx_hash, payment_id
       } = req.body;
-      const amt = Number(cmxgold_amount);
-      if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000) return res.status(400).json({ error: "Invalid gold quantity" });
-      const allowedTypes = ["BUY_GOLD", "SELL_GOLD", "PHYSICAL_CLAIM"];
-      const safeType = allowedTypes.includes(order_type) ? order_type : "BUY_GOLD";
+      const isSale = order_type === "SELL_GOLD";
+      let safeType = ["BUY_GOLD", "SELL_GOLD", "PHYSICAL_CLAIM"].includes(order_type) ? order_type : "BUY_GOLD";
+      let amt = Number(cmxgold_amount);
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000) return res.status(400).json({ error: "Please check the gold amount." });
       const order_code = "CMX-" + Math.floor(100000 + Math.random() * 900000);
 
       const existing = await getOrCreateProfile();
       const currentLoyalty = Number(existing.loyalty_cmx || 0);
-      const reqRedeem = Math.max(0, Number(redeem_loyalty_cmx) || 0);
-      const actualRedeemed = Number(Math.min(currentLoyalty, reqRedeem).toFixed(4));
+
+      // Anything that costs money needs a finished Pi payment that covers it, and a sell-back needs
+      // the gold in the vault. Without that the order is still recorded but waits for a staff check.
+      let verified = false;
+      let deposit = null;
+      if (isSale) {
+        deposit = await claimDeposit(sql, { txHash: tx_hash, amount: amt, wallet: cleanText(wallet_address, 64), username: verifiedUser });
+        verified = deposit.ok;
+      }
+      let price = null;
+      let claimed = false;
+      if (!isSale && pi.validId(payment_id)) {
+        const found = await pi.getPayment(payment_id);
+        if (found.ok && found.data.user_uid === session.uid) {
+          if (pi.isSettled(found.data, session.uid)) {
+            price = await quote(sql, found.data.metadata, verifiedUser);
+            verified = Boolean(price?.orderType) && pi.covers(found.data.amount, price.pi, rules.settleTolerance);
+          }
+          claimed = await claimPayment(sql, payment_id, "ORDER", verifiedUser, verified);
+          if (!claimed) return res.status(409).json({ error: "This payment already has an order." });
+        }
+      }
+      if (verified && price) {
+        safeType = price.orderType;
+        amt = price.cmx;
+      }
+
+      // A redemption needs the gold itself in the vault, not only the workmanship fee.
+      let missingGold = false;
+      if (verified && safeType === "PHYSICAL_CLAIM") {
+        deposit = await claimDeposit(sql, { txHash: req.body.deposit_tx_hash, amount: amt, wallet: cleanText(wallet_address, 64), username: verifiedUser });
+        missingGold = !deposit.ok;
+        // Without the gold, the fee alone must not unlock a pickup PIN at a partner store.
+        if (missingGold) await sql`UPDATE used_payments SET verified = FALSE WHERE payment_id = ${payment_id} AND purpose = ${"ORDER"}`;
+      }
+      const ready = verified && !missingGold;
+
+      const actualRedeemed = verified && price ? round(Math.min(currentLoyalty, price.redeemCmx || 0), 4) : 0;
       const baseLabel = cleanText(item_label, 120);
       const finalLabel = actualRedeemed > 0
         ? cleanText(`${baseLabel} [-${actualRedeemed.toFixed(4)} CMX Loyalty]`, 120)
         : baseLabel;
+      const status = ready ? "PENDING" : "AWAITING_PAYMENT_CHECK";
 
-      await sql`
-        INSERT INTO orders (order_code, pi_username, wallet_address, order_type, cmxgold_amount, item_label, fulfillment_mode, recipient_name, recipient_phone, delivery_address, tx_hash)
-        VALUES (
-          ${order_code},
-          ${verifiedUser},
-          ${cleanText(wallet_address, 64) || "PI_VERIFIED_WALLET"},
-          ${safeType},
-          ${amt},
-          ${finalLabel},
-          ${cleanText(fulfillment_mode, 40)},
-          ${encryptPII(recipient_name)},
-          ${encryptPII(recipient_phone)},
-          ${encryptPII(delivery_address)},
-          ${cleanText(tx_hash, 80) || "PENDING"}
-        )
-      `;
+      try {
+        await sql`
+          INSERT INTO orders (order_code, pi_username, wallet_address, order_type, cmxgold_amount, item_label, fulfillment_mode, recipient_name, recipient_phone, delivery_address, tx_hash, status)
+          VALUES (
+            ${order_code},
+            ${verifiedUser},
+            ${cleanText(wallet_address, 64) || "PI_VERIFIED_WALLET"},
+            ${safeType},
+            ${amt},
+            ${missingGold ? "[Gold not received] " + finalLabel : finalLabel},
+            ${cleanText(fulfillment_mode, 40)},
+            ${encryptPII(recipient_name)},
+            ${encryptPII(recipient_phone)},
+            ${encryptPII(delivery_address)},
+            ${cleanText(tx_hash, 80) || "PENDING"},
+            ${status}
+          )
+        `;
+      } catch (err) {
+        if (claimed) await releasePayment(sql, payment_id, "ORDER");
+        if (deposit?.ok) await releaseDeposit(sql, deposit.hash);
+        throw err;
+      }
 
-      const earnedRebate = safeType === "BUY_GOLD" ? Math.max(0.0005, Number((amt * 0.0025).toFixed(4))) : 0;
-      const addedGrams = safeType === "BUY_GOLD" ? Number((amt * 0.01).toFixed(3)) : 0;
-      const nextGrams = Number((Number(existing.total_grams || 0) + addedGrams).toFixed(3));
-      const nextLoyalty = Number(Math.max(0, currentLoyalty - actualRedeemed + earnedRebate).toFixed(4));
+      const bought = verified && safeType === "BUY_GOLD";
+      const earnedRebate = bought ? rebateCmx(amt) : 0;
+      const addedGrams = bought ? round(amt * rules.gramsPerCmx, 3) : 0;
+      const nextGrams = round(Number(existing.total_grams || 0) + addedGrams, 3);
+      const nextLoyalty = round(Math.max(0, currentLoyalty - actualRedeemed + earnedRebate), 4);
       const nextTier = computeTier(nextGrams);
 
-      await sql`
-        UPDATE pioneer_profiles
-        SET loyalty_cmx = ${nextLoyalty},
-            total_orders = total_orders + 1,
-            total_grams = ${nextGrams},
-            tier = ${nextTier},
-            updated_at = NOW()
-        WHERE pi_username = ${verifiedUser}
-      `;
+      if (verified) {
+        await sql`
+          UPDATE pioneer_profiles
+          SET loyalty_cmx = ${nextLoyalty},
+              total_orders = total_orders + 1,
+              total_grams = ${nextGrams},
+              tier = ${nextTier},
+              updated_at = NOW()
+          WHERE pi_username = ${verifiedUser}
+        `;
+      }
 
       return res.status(200).json({
-        status: "created",
+        status: ready ? "created" : "held",
         order_code,
         loyalty_redeemed: actualRedeemed,
         loyalty_earned: earnedRebate,
-        loyalty_total: nextLoyalty,
+        loyalty_total: verified ? nextLoyalty : currentLoyalty,
         tier: nextTier
       });
     }
@@ -179,6 +236,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ status: "updated", vaultDeductedGrams });
     }
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error("orders", err);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };

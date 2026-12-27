@@ -8,7 +8,9 @@
   import P2PAdminPanel from "./P2PAdminPanel.svelte";
   onMount(() => { if (comex.pioneer) { comex.loadCustomers(); comex.loadP2p(); comex.loadStaff(); } });
   let deskSection = $state<"ORDERS" | "P2P" | "CATALOG" | "CUSTOMERS" | "VAULT">("ORDERS");
-  let orderFilter = $state<"ALL" | "PENDING" | "COMPLETED" | "SHIPPED">("ALL");
+  type OrderFilter = "ALL" | "PENDING" | "COMPLETED" | "SHIPPED" | "AWAITING_PAYMENT_CHECK";
+  let orderFilter = $state<OrderFilter>("ALL");
+  const statusLabel = (status: string) => (status === "AWAITING_PAYMENT_CHECK" ? "TO CHECK" : status);
   let activeOrderId = $state<number | null>(null);
   let trackDraft = $state("");
   let serialDraft = $state("");
@@ -18,7 +20,7 @@
   let activeCrmUser = $state("");
   let crmNoteDraft = $state("");
   let crmTagDraft = $state("");
-  const totalGmvGrams = $derived((comex.orders || []).reduce((acc, o) => acc + Number(o.cmxgold_amount || 0) * 0.01, 0));
+  const totalGmvGrams = $derived((comex.orders || []).filter((o) => o.status !== "AWAITING_PAYMENT_CHECK" && o.status !== "CANCELLED").reduce((acc, o) => acc + Number(o.cmxgold_amount || 0) * 0.01, 0));
   const pendingOrdersCount = $derived((comex.orders || []).filter((o) => o.status === "PENDING").length);
   let editId = $state("");
   let editorEl = $state<HTMLElement | null>(null);
@@ -121,8 +123,8 @@
       <button class="act-btn" onclick={() => comex.loadOrders()}>Refresh</button>
     </div>
     <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
-      {#each ["ALL", "PENDING", "COMPLETED", "SHIPPED"] as st}
-        <button type="button" onclick={() => (orderFilter = st as "ALL" | "PENDING" | "COMPLETED" | "SHIPPED")} style="padding: 4px 10px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; cursor: pointer; border: 1px solid {orderFilter === st ? '#065f46' : '#d6cbb5'}; background: {orderFilter === st ? '#064e3b' : '#faf6ee'}; color: {orderFilter === st ? '#fef3c7' : '#57534e'};">{st}</button>
+      {#each ["ALL", "AWAITING_PAYMENT_CHECK", "PENDING", "COMPLETED", "SHIPPED"] as st}
+        <button type="button" onclick={() => (orderFilter = st as OrderFilter)} style="padding: 4px 10px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; cursor: pointer; border: 1px solid {orderFilter === st ? '#065f46' : '#d6cbb5'}; background: {orderFilter === st ? '#064e3b' : '#faf6ee'}; color: {orderFilter === st ? '#fef3c7' : '#57534e'};">{statusLabel(st)}</button>
       {/each}
     </div>
     {#if getFilteredOrders().length === 0}
@@ -132,7 +134,7 @@
       <div class="list-card">
         <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
           <strong style="color: #064e3b; font-size: 0.84rem;">{o.order_code} (@{o.pi_username})</strong>
-          <span class="tag-verified">{o.status}</span>
+          <span class="tag-verified">{statusLabel(o.status)}</span>
         </div>
         <div style="font-size: 0.76rem; color: #44403c;">{o.item_label || o.order_type} • <strong>{o.cmxgold_amount} CMX</strong> ({(Number(o.cmxgold_amount) * 0.01).toFixed(2)}g)</div>
         {#if o.recipient_name || o.delivery_address}
@@ -145,7 +147,13 @@
             {#if o.fulfillment_note}<div><strong>Note:</strong> {o.fulfillment_note}</div>{/if}
           </div>
         {/if}
-        {#if activeOrderId !== o.id}
+        {#if o.status === "AWAITING_PAYMENT_CHECK"}
+          <div style="font-size: 0.72rem; color: #b45309; margin-top: 6px;">Payment not confirmed. Check it before handing over gold.</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;">
+            <button type="button" class="act-btn" style="padding: 7px 8px;" onclick={() => comex.updateOrderStatus(o.id, "PENDING")}>Payment OK</button>
+            <button type="button" class="act-btn" style="background: #e7dec8; color: #44403c; padding: 7px 8px;" onclick={() => comex.updateOrderStatus(o.id, "CANCELLED")}>Cancel Order</button>
+          </div>
+        {:else if activeOrderId !== o.id}
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;">
             <button type="button" class="act-btn" style="background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 7px 8px;" onclick={() => {
               activeOrderId = o.id; trackDraft = o.tracking_number || ""; serialDraft = o.bar_serial || ""; noteDraft = o.fulfillment_note || "";

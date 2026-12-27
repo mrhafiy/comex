@@ -3,7 +3,9 @@ const {
   Contract, Keypair, TransactionBuilder, Address,
   nativeToScVal, scValToNative, rpc
 } = require("@stellar/stellar-sdk");
-const { verifyPiUser, cleanText } = require("./_auth");
+const { verifyPiSession, cleanText } = require("./_auth");
+const pi = require("./_pi");
+const { claimPayment } = require("./_ledger");
 
 const MAX_SUPPLY_314K = 3140;
 const NET_PASS = process.env.PI_NETWORK_PASSPHRASE || "Pi Testnet";
@@ -90,15 +92,18 @@ module.exports = async function handler(req, res) {
   const contractId = process.env.GENESIS_314K_CONTRACT_ID;
   if (!dbUrl || !contractId) return res.status(503).json({ error: "PERKS_BACKEND_NOT_CONFIGURED" });
 
-  const auth = await verifyPiUser(req);
-  if (!auth?.uid) return res.status(401).json({ error: "PI_AUTH_REQUIRED" });
+  const auth = await verifyPiSession(req);
+  if (!auth?.uid) return res.status(401).json({ error: "Please sign in again." });
 
   const action = cleanText(req.body?.action || "claim", 24);
   const piHeaders = { Authorization: `Key ${process.env.PI_API_KEY}`, "Content-Type": "application/json" };
 
   if (action === "approve") {
     const paymentId = cleanText(req.body?.paymentId, 128);
-    if (!paymentId) return res.status(400).json({ error: "MISSING_PAYMENT_ID" });
+    const found = await pi.getPayment(paymentId);
+    if (!found.ok || found.data.metadata?.type !== "GENESIS_314K_MINT" || Number(found.data.amount) < MINT_PRICE_PI - 0.001) {
+      return res.status(400).json({ error: "We couldn't confirm your payment. Please contact us." });
+    }
     const r = await fetch(`${PI_API_BASE}/${paymentId}/approve`, { method: "POST", headers: piHeaders });
     return res.status(r.status).json(await r.json());
   }
@@ -114,13 +119,17 @@ module.exports = async function handler(req, res) {
       method: "POST", headers: piHeaders, body: JSON.stringify({ txid })
     });
     const piData = await r.json();
-    if (!r.ok || Math.abs(Number(piData.amount) - MINT_PRICE_PI) > 0.001) {
+    if (!r.ok || piData.user_uid !== auth.uid || Math.abs(Number(piData.amount) - MINT_PRICE_PI) > 0.001) {
       return res.status(400).json({ error: "INVALID_PAYMENT_AMOUNT", expected: MINT_PRICE_PI, got: piData.amount });
     }
     const sql = neon(dbUrl);
     const existing = await sql`SELECT token_id, tx_hash FROM genesis_mints WHERE payment_id = ${paymentId}`;
     if (existing.length) return res.status(200).json({ ok: true, tokenId: existing[0].token_id, txHash: existing[0].tx_hash });
 
+    // Claimed before minting, so two requests for one payment cannot both mint.
+    if (!(await claimPayment(sql, paymentId, "PASS", auth.username))) {
+      return res.status(409).json({ error: "This pass is already being issued." });
+    }
     const minted = await mintWaferOnChain(contractId, userWallet);
     await sql`
       INSERT INTO genesis_mints (payment_id, token_id, pi_uid, wallet_pubkey, tx_hash)
@@ -161,6 +170,7 @@ module.exports = async function handler(req, res) {
   if (!inserted.length) return res.status(409).json({ error: "TOKEN_ALREADY_CLAIMED_FOR_EVENT", eventId, tokenId });
   return res.status(200).json({ ok: true, claimId: inserted[0].id, claimedAt: inserted[0].claimed_at, perk: perks[0] });
   } catch (err) {
-    return res.status(500).json({ error: err?.message || "PERKS_SERVER_ERROR" });
+    console.error("perks", err);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };

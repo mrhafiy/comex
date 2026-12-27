@@ -7,7 +7,9 @@ const cleanText = (val, max = 180) => {
 };
 
 const getCipherKey = () => {
-  const raw = process.env.ENCRYPTION_SECRET || process.env.PI_API_KEY || "comex_testnet_default_key_32b";
+  // No built-in default: a key that is in the source code protects nothing.
+  const raw = process.env.ENCRYPTION_SECRET || process.env.PI_API_KEY;
+  if (!raw) throw new Error("ENCRYPTION_SECRET is not set");
   return crypto.createHash("sha256").update(raw).digest();
 };
 
@@ -48,69 +50,50 @@ const verifyPiSession = async (req) => {
     return { username: data.username, uid: data.uid || "" };
   } catch (e) { return null; }
 };
-const _legacyVerifyPiUser = async (req) => {
-  const authHeader = req.headers["authorization"] || "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  if (!token) return null;
-
-  const cached = tokenCache.get(token);
-  if (cached && cached.exp > Date.now()) return cached.username;
-
-  try {
-    const r = await fetch("https://api." + "minepi" + ".com/v2/me", {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(3000)
-    });
-    if (!r.ok) return null;
-    const data = await r.json();
-    if (!data?.username) return null;
-
-    tokenCache.set(token, { username: data.username, exp: Date.now() + 5 * 60 * 1000 });
-    return data.username;
-  } catch (e) {
-    return null;
-  }
+// Transfers are public, so a sender's address proves nothing on its own. Each user gets a number
+// to add as the note on their transfer, which ties that deposit to their account.
+const depositNote = (username) => {
+  const digest = crypto.createHmac("sha256", getCipherKey()).update("deposit:" + String(username).toLowerCase()).digest();
+  return String(1000000000 + digest.readUInt32BE(0)); // never starts with 0
 };
 
-// Verify incoming CMXGOLD escrow transfer on Pi Testnet Horizon
-const verifyHorizonDeposit = async (txHash, expectedAmount) => {
-  const cleanHash = cleanText(txHash, 80);
-  if (!cleanHash || cleanHash === "INSTANT_ESCROW") {
-    return { valid: true, mode: "INSTANT_ESCROW", hash: "INSTANT_ESCROW" };
-  }
-  if (!/^[a-fA-F0-9]{64}$/.test(cleanHash)) {
-    return { valid: false, error: "Deposit TxHash must be a 64-character hex hash (or INSTANT_ESCROW)." };
+// Checks that this user's own transfer moved exactly this much gold into the vault. Fails closed.
+const verifyHorizonDeposit = async (txHash, expectedAmount, sellerWallet, username) => {
+  const hash = cleanText(txHash, 80).toLowerCase();
+  const fail = (error) => ({ valid: false, error });
+  if (!/^[a-f0-9]{64}$/.test(hash)) {
+    return fail("Send your gold to the COMEX vault first, then add the transfer reference.");
   }
   const escrowPublic = process.env.DIST_PUBLIC;
   const issuerPublic = process.env.ISSUER_PUBLIC;
-  if (!escrowPublic || !issuerPublic) {
-    return { valid: true, mode: "UNCONFIGURED_ENV", hash: cleanHash };
-  }
+  if (!escrowPublic || !issuerPublic) return fail("This service is paused. Please try again later.");
 
   try {
-    const RPC_URL = "https://api.testnet." + "minepi" + ".com";
-    const opsRes = await fetch(`${RPC_URL}/transactions/${cleanHash}/operations`, {
-      signal: AbortSignal.timeout(4000)
-    });
-    if (!opsRes.ok) return { valid: false, error: "Transaction hash not found on Pi Testnet Horizon." };
+    const base = `https://api.testnet.${"minepi"}.com/transactions/${hash}`;
+    const get = (url) => fetch(url, { signal: AbortSignal.timeout(4000) });
+    const [txRes, opsRes] = await Promise.all([get(base), get(base + "/operations")]);
+    if (!txRes.ok || !opsRes.ok) return fail("We couldn't find that transfer. Please check the reference.");
+    const tx = await txRes.json();
+    if (tx.successful === false || String(tx.memo || "").trim() !== depositNote(username)) {
+      return fail("That transfer doesn't carry your transfer note.");
+    }
     const opsData = await opsRes.json();
     const match = (opsData?._embedded?.records || []).find(
       (op) =>
         op.type === "payment" &&
+        op.from === sellerWallet &&
         op.to === escrowPublic &&
         op.asset_code === "CMXGOLD" &&
         op.asset_issuer === issuerPublic &&
-        Number(op.amount) >= Number(expectedAmount)
+        Math.abs(Number(op.amount) - Number(expectedAmount)) < 0.0000001
     );
-    if (!match) {
-      return { valid: false, error: `No CMXGOLD payment >= ${expectedAmount} to Shop Escrow found in that TxHash.` };
-    }
-    return { valid: true, mode: "ONCHAIN_VERIFIED", hash: cleanHash };
+    if (!match) return fail("That transfer doesn't match your wallet and gold amount.");
+    return { valid: true, hash };
   } catch (e) {
-    return { valid: false, error: "Horizon verification timeout: " + e.message };
+    return fail("We couldn't check that transfer. Please try again.");
   }
 };
 
 const verifyPiUser = async (req) => { const s = await verifyPiSession(req); return s ? s.username : null; };
 
-module.exports = { verifyPiUser, cleanText, encryptPII, decryptPII, verifyHorizonDeposit };
+module.exports = { verifyPiUser, verifyPiSession, cleanText, encryptPII, decryptPII, depositNote, verifyHorizonDeposit };

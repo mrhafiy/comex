@@ -95,6 +95,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ status: "deleted" });
     }
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error("catalog", err);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };

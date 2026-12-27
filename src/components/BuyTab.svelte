@@ -160,19 +160,23 @@
       {#if comex.tradeSide === "SELL"}
         <label for="payout-note">Payout Destination (DuitNow / Bank / Pi Wallet)</label>
         <input id="payout-note" bind:value={comex.payoutNote} placeholder="e.g. DuitNow +6012... or Maybank 162..." />
+        <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 8px; word-break: break-all;">
+          First send {comex.buyQty} CMXGOLD to <strong>{comex.escrowAddr}</strong>
+          {#if comex.depositNote} with the note <strong>{comex.depositNote}</strong>{/if}
+        </div>
+        <label for="sell-ref">Transfer reference</label>
+        <input id="sell-ref" bind:value={comex.p2pDepositTx} placeholder="Paste reference" />
       {/if}
 
       <div style="margin-bottom: 12px;">
         <button type="button" onclick={() => (showAdv = !showAdv)} style="background: none; border: none; color: #065f46; font-size: 0.72rem; font-weight: 600; cursor: pointer; padding: 0;">
-          {showAdv ? "▾ Hide Wallet & TxHash Options" : "▸ Custom Pi Wallet & TxHash (Optional)"}
+          {showAdv ? "▾ Hide wallet" : "▸ Change wallet"}
         </button>
       </div>
 
       {#if showAdv}
         <label for="adv-wallet">Pi Wallet Address (G...)</label>
         <input id="adv-wallet" bind:value={comex.wallet} placeholder="Auto-linked to your Pi Wallet" />
-        <label for="adv-tx">Transfer Reference (Optional Horizon TxHash)</label>
-        <input id="adv-tx" bind:value={comex.p2pDepositTx} placeholder="64-char Horizon TxHash" />
       {/if}
 
       <div class="quote-strip">

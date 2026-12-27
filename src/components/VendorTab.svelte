@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { comex } from "../stores/comex.svelte";
+  import { comex, STORE_PLANS } from "../stores/comex.svelte";
   import ShowroomMap from "./ShowroomMap.svelte";
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
 
@@ -23,11 +23,7 @@
   let shopName = $state("");
   let vendorType = $state("GOLDSMITH_916");
   let sellerPlanId = $state<number>(664);
-  const SELLER_PLANS = [
-    { id: 663, name: "Starter", pi: 1.2, feePct: "4.5%", desc: "Standard store" },
-    { id: 664, name: "Pro", pi: 6, feePct: "3.0%", desc: "Priority + QR" },
-    { id: 665, name: "Guild NFT", pi: 12, feePct: "1.5%", desc: "Vault NFT mint" }
-  ];
+  const SELLER_PLANS = STORE_PLANS;
   let payoutWallet = $state(comex.wallet || "");
   let ssmReg = $state("");
   let whatsapp = $state("");
@@ -352,19 +348,18 @@
               if (!comex.pioneer) await comex.handleLogin();
               if (!comex.pioneer) return;
               try {
-                let txRef = "SUB_VENDOR_" + chosen.id;
+                let paymentId = "";
                 if ((window.Pi as any)?.createSubscription) {
                   const sr = await (window.Pi as any).createSubscription({ serviceId: chosen.id, autoRenew: true });
-                  txRef = sr?.subscriptionId || sr?.txid || txRef;
+                  paymentId = sr?.paymentId || "";
                 } else {
-                  txRef = await comex.requestPiPayment(
+                  ({ paymentId } = await comex.requestPiPayment(
                     chosen.pi * (comex.piUsdRate || 1),
                     `COMEX Store Plan #${chosen.id} (${chosen.name})`,
-                    { type: "VENDOR_PLAN", serviceId: chosen.id, vendor_id: activeVendorId },
-                    0
-                  );
+                    { type: "VENDOR_PLAN", serviceId: chosen.id, vendor_id: activeVendorId }
+                  ));
                 }
-                await postVendor({ action: "upgrade_plan", vendor_id: activeVendorId, plan_service_id: chosen.id, tx_ref: txRef }, `Plan upgraded to ${chosen.name} (${chosen.feePct} fee)!`);
+                await postVendor({ action: "upgrade_plan", vendor_id: activeVendorId, plan_service_id: chosen.id, payment_id: paymentId }, `Plan upgraded to ${chosen.name} (${chosen.feePct} fee)!`);
               } catch (e: any) {
                 comex.notify(e?.message || "Plan payment cancelled.");
               }

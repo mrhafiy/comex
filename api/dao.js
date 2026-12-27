@@ -20,7 +20,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === "GET") {
-      const user = String(req.headers["x-pi-user"] || "").trim().toLowerCase();
+      const user = ((await verifyPiUser(req)) || "").toLowerCase();
       const proposals = await sql`SELECT * FROM dao_proposals ORDER BY status DESC, id DESC LIMIT 10`;
       const votes = await sql`SELECT proposal_id, option_idx, SUM(weight_cmx)::float AS total_cmx, COUNT(*)::int AS voters FROM dao_votes GROUP BY proposal_id, option_idx`;
       const myRows = user ? await sql`SELECT proposal_id, option_idx, weight_cmx::float AS weight_cmx FROM dao_votes WHERE LOWER(pi_username) = ${user}` : [];
@@ -29,9 +29,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === "POST") {
-      const auth = await verifyPiUser(req);
-      if (!auth.ok) return res.status(401).json({ error: auth.error || "Sign in required" });
-      const user = auth.username.toLowerCase();
+      const user = ((await verifyPiUser(req)) || "").toLowerCase();
+      if (!user) return res.status(401).json({ error: "Please sign in again." });
       const action = String(req.body?.action || "vote");
 
       if (action === "create" || action === "close") {
@@ -51,17 +50,17 @@ module.exports = async function handler(req, res) {
 
       const proposalId = Number(req.body?.proposalId);
       const optionIdx = Number(req.body?.optionIdx);
-      const clientWeight = Math.max(0, Number(req.body?.weightCmx || 0));
       const pRows = await sql`SELECT status, options FROM dao_proposals WHERE id = ${proposalId}`;
       if (!pRows.length || pRows[0].status !== "OPEN") return res.status(400).json({ error: "Proposal closed" });
       if (!Number.isInteger(optionIdx) || optionIdx < 0 || optionIdx >= pRows[0].options.length) return res.status(400).json({ error: "Invalid option" });
 
-      let dbWeight = 0;
-      try {
-        const oRows = await sql`SELECT COALESCE(SUM(cmxgold_amount), 0)::float AS s FROM orders WHERE LOWER(pi_username) = ${user} AND status IN ('PAID', 'COMPLETED', 'MINTED')`;
-        dbWeight = Number(oRows[0]?.s || 0);
-      } catch {}
-      const weight = Math.max(dbWeight, clientWeight);
+      // Weight is gold this person still holds from confirmed orders. The app cannot set it.
+      const held = await sql`
+        SELECT COALESCE(SUM(CASE WHEN order_type = 'SELL_GOLD' THEN -cmxgold_amount ELSE cmxgold_amount END), 0) AS cmx
+        FROM orders
+        WHERE LOWER(pi_username) = ${user} AND order_type IN ('BUY_GOLD', 'SELL_GOLD') AND status IN ('PENDING', 'COMPLETED', 'SHIPPED')
+      `;
+      const weight = Math.max(0, Number(held[0]?.cmx || 0));
       if (weight <= 0) return res.status(400).json({ error: "Hold CMXGOLD to vote (1 CMX = 1 Vote)" });
 
       await sql`INSERT INTO dao_votes (proposal_id, pi_username, option_idx, weight_cmx, updated_at) VALUES (${proposalId}, ${user}, ${optionIdx}, ${weight}, NOW()) ON CONFLICT (proposal_id, pi_username) DO UPDATE SET option_idx = EXCLUDED.option_idx, weight_cmx = EXCLUDED.weight_cmx, updated_at = NOW()`;
@@ -69,6 +68,7 @@ module.exports = async function handler(req, res) {
     }
     return res.status(405).end();
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error("dao", err);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import * as THREE from "three";
 
-  let container: HTMLDivElement;
+  let container!: HTMLDivElement;
 
   onMount(() => {
     const width = container.clientWidth || 320;

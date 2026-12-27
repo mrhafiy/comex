@@ -59,14 +59,14 @@
         onReadyForServerApproval: async (paymentId: string) => {
           await fetch("/api/perks", {
             method: "POST",
-            headers: { "Content-Type": "application/json", ...comex.authHeaders() },
+            headers: comex.authHeaders(),
             body: JSON.stringify({ action: "approve", paymentId })
           });
         },
         onReadyForServerCompletion: async (paymentId: string, txid: string) => {
           const res = await fetch("/api/perks", {
             method: "POST",
-            headers: { "Content-Type": "application/json", ...comex.authHeaders() },
+            headers: comex.authHeaders(),
             body: JSON.stringify({ action: "complete", paymentId, txid, userWallet: wallet })
           });
           const data = await res.json().catch(() => ({ error: "Server HTTP " + res.status }));
@@ -94,7 +94,7 @@
     try {
       const res = await fetch("/api/perks", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...comex.authHeaders() },
+        headers: comex.authHeaders(),
         body: JSON.stringify({ action: "claim", eventId: "GENESIS-314K-LAUNCH", tokenId: id, walletPublicKey: wallet })
       });
       const data = await res.json().catch(() => ({ error: "Server HTTP " + res.status }));

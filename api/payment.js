@@ -1,9 +1,19 @@
 const oracleHandler = require("./oracle.js");
-const { rateLimit, posNum, safeId } = require("./_guard");
+const { neon } = require("@neondatabase/serverless");
+const { verifyPiSession } = require("./_auth");
+const pi = require("./_pi");
+const { quote } = require("./_checkout");
+const { claimPayment } = require("./_ledger");
+const { rules } = require("./_money");
+const { checkDeposit } = require("./_deposit");
+const { rateLimit } = require("./_guard");
 
 const MAX_1H_DROP_BPS = 1000;   // 10.00% 1h crash circuit breaker
 const MAX_TWAP_DEV_BPS = 300;   // 3.00% Spot vs 15m-TWAP divergence cap
-const SINGLE_TX_CMX_CAP = 100;  // 1.00g (100 CMXGOLD) max per tx
+const GOLD_TYPES = ["BUY_GOLD", "SUBSCRIPTION"];
+const PENDING = "PI_PAID_PENDING_WALLET";
+
+const UNCONFIRMED = "We couldn't confirm your payment. Please contact us.";
 
 async function checkOracleCircuitBreaker() {
   let oracleData = null;
@@ -38,116 +48,130 @@ async function checkOracleCircuitBreaker() {
   return { safe: true, oracleData };
 }
 
+// Refuses a payment before the customer is charged if it cannot be honoured.
+async function approve(req, res, sql) {
+  const session = await verifyPiSession(req);
+  if (!session) return res.status(401).json({ error: "Please sign in again." });
+
+  const found = await pi.getPayment(req.body.paymentId);
+  if (!found.ok) return res.status(400).json({ error: UNCONFIRMED });
+
+  const meta = found.data.metadata;
+  if (meta?.type === "BUY_GOLD" && Number(meta.cmx) > rules.singleTxCmxCap) {
+    return res.status(400).json({ error: "You can buy up to 1g at a time." });
+  }
+  const price = await quote(sql, meta, session.username);
+  if (!price) return res.status(400).json({ error: "This item isn't available right now." });
+  if (!pi.covers(found.data.amount, price.pi, rules.approveTolerance)) {
+    return res.status(409).json({ error: "The price has changed. Please try again." });
+  }
+
+  // Redeeming hands over metal for gold the customer has sent in, so check it arrived before taking the fee.
+  if (meta.type === "REDEEM_CMX") {
+    const sentIn = sql && (await checkDeposit(sql, { txHash: meta.deposit, amount: price.cmx, wallet: String(meta.wallet || ""), username: session.username }));
+    if (!sentIn?.ok) return res.status(400).json({ error: "We couldn't find your gold in the vault. Please check the transfer reference." });
+  }
+
+  const guard = await checkOracleCircuitBreaker();
+  if (!guard.safe) {
+    console.warn("approve paused:", guard.reason);
+    return res.status(503).json({ error: "Buying is paused while prices settle. Please try again shortly." });
+  }
+
+  const r = await pi.approvePayment(req.body.paymentId);
+  if (!r.ok) return res.status(400).json({ error: UNCONFIRMED });
+  return res.status(200).json(r.data);
+}
+
+// Sends gold only to the signed-in payer, only for what was paid, and only once.
+async function deliverGold(req, sql, payment) {
+  const meta = payment?.metadata;
+  const wallet = typeof req.body.userWallet === "string" ? req.body.userWallet.trim() : "";
+  if (
+    !GOLD_TYPES.includes(meta?.type) ||
+    !/^G[A-Z2-7]{55}$/.test(wallet) ||
+    !process.env.ISSUER_PUBLIC ||
+    !process.env.DIST_SECRET
+  ) return { ref: PENDING };
+
+  const session = await verifyPiSession(req);
+  if (!session || !pi.isSettled(payment, session.uid)) return { ref: PENDING };
+
+  // Without a database we cannot prove a payment is unused, so nothing is sent.
+  if (!sql) return { ref: "HELD_FOR_REVIEW" };
+
+  const price = await quote(sql, meta, session.username);
+  if (!price || !pi.covers(payment.amount, price.pi, rules.settleTolerance)) return { ref: "HELD_FOR_REVIEW" };
+
+  const guard = await checkOracleCircuitBreaker();
+  const audit = guard.oracleData
+    ? { timestamp: guard.oracleData.payload.timestamp, sig: guard.oracleData.oracle_sig_hex }
+    : null;
+  if (!guard.safe) return { ref: `HELD_BY_CIRCUIT_BREAKER:${guard.reason}`, audit };
+
+  if (!(await claimPayment(sql, payment.identifier, "GOLD", session.username))) {
+    return { ref: "ALREADY_DELIVERED", audit };
+  }
+
+  // From here the claim is never released: if sending fails part-way, a person must check it.
+  try {
+    const StellarSdk = require("@stellar/stellar-sdk");
+    const server = new StellarSdk.Horizon.Server("https://api.testnet." + "minepi" + ".com");
+    const distKeypair = StellarSdk.Keypair.fromSecret(process.env.DIST_SECRET);
+    const cmxGold = new StellarSdk.Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
+
+    let hasTrust = false;
+    try {
+      const destAccount = await server.loadAccount(wallet);
+      hasTrust = (destAccount.balances || []).some(
+        (b) => b.asset_code === "CMXGOLD" && b.asset_issuer === process.env.ISSUER_PUBLIC
+      );
+    } catch {}
+    if (!hasTrust) return { ref: "VAULT_LEDGER_CREDITED", audit };
+
+    const distAccount = await server.loadAccount(distKeypair.publicKey());
+    const tx = new StellarSdk.TransactionBuilder(distAccount, { fee: "100000", networkPassphrase: "Pi Testnet" })
+      .addOperation(StellarSdk.Operation.payment({ destination: wallet, asset: cmxGold, amount: String(price.cmx) }))
+      .setTimeout(30)
+      .build();
+    tx.sign(distKeypair);
+    return { ref: (await server.submitTransaction(tx)).hash, audit };
+  } catch (err) {
+    console.error("gold delivery failed", payment.identifier, err);
+    return { ref: "HELD_FOR_REVIEW", audit };
+  }
+}
+
+async function complete(req, res, sql) {
+  const { paymentId, txid } = req.body;
+  const r = await pi.completePayment(paymentId, txid);
+  let payment = r.data;
+  if (!r.ok) {
+    // A retry of an already-finished payment is fine; anything else is not.
+    const found = await pi.getPayment(paymentId);
+    if (!found.ok || !found.data.status?.developer_completed) return res.status(400).json({ error: UNCONFIRMED });
+    payment = found.data;
+  }
+  const delivery = await deliverGold(req, sql, payment);
+  return res.status(200).json({ status: "completed", mintTxHash: delivery.ref, oracleAudit: delivery.audit || null });
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
-  if (!rateLimit(req, res, { key: "payment", max: 20, windowMs: 60000 })) return;
-  const cleanAction = safeId(req.body?.action, 24);
-  const cleanPayId = safeId(req.body?.paymentId, 80);
-  if (!["approve", "complete"].includes(cleanAction) || !cleanPayId) {
-    return res.status(400).json({ error: "Invalid payment action or paymentId" });
-  }
-  if (req.body?.mintAmount !== undefined && posNum(req.body.mintAmount, { min: 0.01, max: SINGLE_TX_CMX_CAP }) === null) {
-    return res.status(400).json({ error: "Invalid mintAmount" });
-  }
-
-  const { action, paymentId, txid, userWallet, mintAmount } = req.body;
-  const PI_API_BASE = "https://api." + "minepi" + ".com/v2/payments";
-  const headers = {
-    Authorization: `Key ${process.env.PI_API_KEY}`,
-    "Content-Type": "application/json",
-  };
 
   try {
-    if (action === "approve") {
-      if (Number(mintAmount) > SINGLE_TX_CMX_CAP) {
-        return res.status(400).json({ error: `Exceeds single-tx cap (${SINGLE_TX_CMX_CAP} CMXGOLD)` });
-      }
-      const guard = await checkOracleCircuitBreaker();
-      if (!guard.safe) {
-        return res.status(503).json({
-          error: "Minting paused by COMEX Volatility Circuit Breaker",
-          reason: guard.reason,
-        });
-      }
+    const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+    const sql = dbUrl ? neon(dbUrl) : null;
+    const action = req.body?.action;
+    // "complete" gets more room: the customer has already paid by then.
+    const limit = action === "complete" ? 60 : 20;
+    if (!rateLimit(req, res, { key: "payment_" + (action === "complete" ? "done" : "start"), max: limit, windowMs: 60000 })) return;
 
-      const r = await fetch(`${PI_API_BASE}/${paymentId}/approve`, { method: "POST", headers });
-      return res.status(r.status).json(await r.json());
-    }
-
-    if (action === "complete") {
-      const r = await fetch(`${PI_API_BASE}/${paymentId}/complete`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ txid }),
-      });
-      const piData = await r.json();
-
-      let mintTxHash = "PI_PAID_PENDING_WALLET";
-      let oracleAudit = null;
-      const validGWallet =
-        typeof userWallet === "string" && /^G[A-Z2-7]{55}$/.test(userWallet.trim());
-
-      if (
-        process.env.ISSUER_PUBLIC &&
-        process.env.DIST_SECRET &&
-        validGWallet &&
-        Number(mintAmount) > 0
-      ) {
-        const guard = await checkOracleCircuitBreaker();
-        oracleAudit = guard.oracleData
-          ? {
-              timestamp: guard.oracleData.payload.timestamp,
-              sig: guard.oracleData.oracle_sig_hex,
-            }
-          : null;
-
-        if (!guard.safe || Number(mintAmount) > SINGLE_TX_CMX_CAP) {
-          mintTxHash = `HELD_BY_CIRCUIT_BREAKER:${guard.reason || "SINGLE_TX_CAP"}`;
-        } else {
-          const StellarSdk = await import("@stellar/stellar-sdk");
-          const RPC_URL = "https://api.testnet." + "minepi" + ".com";
-          const server = new StellarSdk.Horizon.Server(RPC_URL);
-          const distKeypair = StellarSdk.Keypair.fromSecret(process.env.DIST_SECRET);
-          const cmxGold = new StellarSdk.Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
-
-          let hasTrust = false;
-          try {
-            const destAccount = await server.loadAccount(userWallet.trim());
-            hasTrust = (destAccount.balances || []).some(
-              (b) => b.asset_code === "CMXGOLD" && b.asset_issuer === process.env.ISSUER_PUBLIC
-            );
-          } catch {}
-
-          if (!hasTrust) {
-            mintTxHash = "VAULT_LEDGER_CREDITED";
-          } else {
-            const distAccount = await server.loadAccount(distKeypair.publicKey());
-            const tx = new StellarSdk.TransactionBuilder(distAccount, {
-              fee: "100000",
-              networkPassphrase: "Pi Testnet",
-            })
-              .addOperation(
-                StellarSdk.Operation.payment({
-                  destination: userWallet.trim(),
-                  asset: cmxGold,
-                  amount: String(mintAmount),
-                })
-              )
-              .setTimeout(30)
-              .build();
-
-            tx.sign(distKeypair);
-            const txResult = await server.submitTransaction(tx);
-            mintTxHash = txResult.hash;
-          }
-        }
-      }
-
-      return res.status(200).json({ status: "completed", mintTxHash, oracleAudit, piData });
-    }
-
-    return res.status(400).json({ error: "Unknown payment action" });
+    if (action === "approve") return await approve(req, res, sql);
+    if (action === "complete") return await complete(req, res, sql);
+    return res.status(400).json({ error: "Something went wrong. Please try again." });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error("payment", err);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };

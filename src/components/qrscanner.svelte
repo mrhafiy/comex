@@ -25,7 +25,7 @@ async function startCam() {
     scanning = true;
     await new Promise((r) => setTimeout(r, 60));
     if (videoEl) { videoEl.srcObject = stream; await videoEl.play(); rafId = requestAnimationFrame(tick); }
-  } catch { comex.toast = "Camera blocked — paste QR text below."; }
+  } catch { comex.notify("Camera blocked — paste QR text below."); }
 }
 
 function stopCam() {
@@ -61,21 +61,21 @@ async function awardStamps() {
   if (!scannedUser) return;
   busy = true;
   const bonus = Number((stampQty * 0.25).toFixed(4));
-  const res = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json", ...comex.authHeaders() }, body: JSON.stringify({ action: "award_stamps", pi_username: scannedUser, stamps: stampQty, bonus_cmx: bonus }) });
+  const res = await fetch("/api/orders", { method: "POST", headers: comex.authHeaders(), body: JSON.stringify({ action: "award_stamps", pi_username: scannedUser, stamps: stampQty, bonus_cmx: bonus }) });
   const d = await res.json().catch(() => ({}));
   busy = false;
   if (res.ok && d.ok) { doneMsg = "@" + scannedUser + " +" + stampQty + " stamp(s) (+" + bonus + " CMX)"; await comex.refreshAll(); }
-  else { comex.toast = d.error || "Award failed"; }
+  else { comex.notify(d.error || "Award failed"); }
 }
 
 async function confirmPickup() {
   if (!scannedOrder) return;
   busy = true;
-  const res = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json", ...comex.authHeaders() }, body: JSON.stringify({ action: "fulfill_order", order_code: scannedOrder, fulfillment_note: "Counter QR Pickup by @" + (comex.pioneer || "staff") }) });
+  const res = await fetch("/api/orders", { method: "POST", headers: comex.authHeaders(), body: JSON.stringify({ action: "fulfill_order", order_code: scannedOrder, fulfillment_note: "Counter QR Pickup by @" + (comex.pioneer || "staff") }) });
   const d = await res.json().catch(() => ({}));
   busy = false;
   if (res.ok && d.ok) { doneMsg = "Pickup confirmed: " + scannedOrder; await comex.refreshAll(); }
-  else { comex.toast = d.error || "Pickup failed"; }
+  else { comex.notify(d.error || "Pickup failed"); }
 }
 
 function reset() { stopCam(); step = "IDLE"; scanInput = ""; doneMsg = ""; }

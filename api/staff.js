@@ -70,6 +70,11 @@ module.exports = async (req, res) => {
       const requestedRole = ["STAFF", "MANAGER", "ACCOUNTANT"].includes(req.body?.role) ? req.body.role : "STAFF";
       if (callerRole === "MANAGER" && requestedRole !== "STAFF") return res.status(403).json({ error: "Only Owner can appoint Managers or Accountants" });
 
+      if (callerRole === "MANAGER") {
+        const current = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${target.toLowerCase()}`;
+        if (current.length && current[0].role !== "STAFF") return res.status(403).json({ error: "Only the Owner can change this person's role." });
+      }
+
       const isAccFlag = requestedRole === "ACCOUNTANT" || Boolean(req.body?.is_accountant && callerRole === "OWNER");
       const sharePct = callerRole === "OWNER" ? Math.min(50, Math.max(0, Number(req.body?.profit_share_pct) || 0)) : 0;
       const salaryPi = (callerRole === "OWNER" || isAccountant) ? Math.max(0, Number(req.body?.salary_pi) || 0) : 0;
@@ -89,6 +94,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ status: "removed" });
     }
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error("staff", err);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };

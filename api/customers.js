@@ -23,18 +23,20 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "PUT") {
-      const fullName = cleanText(req.body?.full_name, 80);
-      const phone = cleanText(req.body?.phone, 32);
-      const shippingAddress = cleanText(req.body?.shipping_address, 260);
+      // A field that is not sent keeps its saved value (sign-in only sends the wallet).
+      const sent = (v, max) => (v === undefined || v === null ? null : cleanText(v, max));
+      const fullName = sent(req.body?.full_name, 80);
+      const phone = sent(req.body?.phone, 32);
+      const shippingAddress = sent(req.body?.shipping_address, 260);
       const rawWallet = cleanText(req.body?.wallet_pubkey, 64).toUpperCase();
       const walletPubkey = /^G[A-Z2-7]{55}$/.test(rawWallet) ? rawWallet : "";
       await sql`
         INSERT INTO pioneer_profiles (pi_username, full_name, phone, shipping_address, wallet_pubkey, updated_at)
-        VALUES (${verifiedUser}, ${fullName}, ${phone}, ${shippingAddress}, ${walletPubkey}, NOW())
+        VALUES (${verifiedUser}, COALESCE(${fullName}, ''), COALESCE(${phone}, ''), COALESCE(${shippingAddress}, ''), ${walletPubkey}, NOW())
         ON CONFLICT (pi_username) DO UPDATE SET
-          full_name = EXCLUDED.full_name,
-          phone = EXCLUDED.phone,
-          shipping_address = EXCLUDED.shipping_address,
+          full_name = COALESCE(${fullName}, pioneer_profiles.full_name),
+          phone = COALESCE(${phone}, pioneer_profiles.phone),
+          shipping_address = COALESCE(${shippingAddress}, pioneer_profiles.shipping_address),
           wallet_pubkey = CASE WHEN EXCLUDED.wallet_pubkey <> '' THEN EXCLUDED.wallet_pubkey ELSE pioneer_profiles.wallet_pubkey END,
           updated_at = NOW()
       `;
@@ -98,6 +100,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ status: "updated" });
     }
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error("customers", err);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };

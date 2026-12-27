@@ -1,10 +1,13 @@
 const crypto = require("node:crypto");
 const { rateLimit } = require("./_guard");
 
-const SEED_HEX = process.env.ORACLE_ED25519_SEED_HEX || "07".repeat(32);
+// The built-in test seed is public, so it is never used on mainnet.
+const SEED_HEX = process.env.ORACLE_ED25519_SEED_HEX ||
+  (process.env.PI_NETWORK_PASSPHRASE === "Pi Network" ? "" : "07".repeat(32));
 const PRICE_HISTORY = [];
 
 function getOracleKeyPair() {
+  if (!SEED_HEX) throw new Error("ORACLE_ED25519_SEED_HEX is not set");
   const seed = Buffer.from(SEED_HEX, "hex");
   const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
   const privateKey = crypto.createPrivateKey({ key: Buffer.concat([pkcs8Prefix, seed]), format: "der", type: "pkcs8" });
@@ -83,5 +86,8 @@ module.exports = async function handler(req, res) {
       payload: { spot_pi_per_cmx: Number(spotScaled), twap_15m_pi_per_cmx: Number(twapScaled), volatility_1h_bps: vol1hBps, drop_1h_bps: drop1hBps, timestamp: nowSec },
       oracle_sig_hex: sigHex
     });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    console.error("oracle", err);
+    res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
 };

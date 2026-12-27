@@ -1,5 +1,7 @@
 <script lang="ts">
   import { comex } from "../stores/comex.svelte";
+  import { RULES } from "../lib/money";
+  const keep = $derived(comex.feeWaived ? 1 : 1 - RULES.p2pFeeRate);
 </script>
 
 <div class="panel">
@@ -75,11 +77,16 @@
     <label for="p2p-details">Payment Account / Pi Address</label>
     <input id="p2p-details" bind:value={comex.p2pPayDetails} placeholder="Account / Pi Address" />
 
-    {@const isGen = Boolean((comex.profile as any)?.genesis_pass || comex.orders.some((o: any) => String(o.item_id || o.item_name || "").toLowerCase().includes("genesis")))}
-    {@const netMult = isGen ? 1.0 : 0.99}
+    <label for="p2p-ref">Transfer reference</label>
+    <input id="p2p-ref" bind:value={comex.p2pDepositRef} placeholder="Paste reference" />
+    <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 10px; word-break: break-all;">
+      First send {comex.p2pQty} CMXGOLD to <strong>{comex.escrowAddr}</strong>
+      {#if comex.depositNote} with the note <strong>{comex.depositNote}</strong>{/if}
+    </div>
+
     <div class="quote-strip">
-      <span>{isGen ? "Net Payout (0% Genesis Perk):" : "Net Payout (-1% COMEX Fee):"}</span>
-      <strong>${(comex.p2pQty * comex.p2pAskUsd * netMult).toFixed(2)} {comex.fmtLocal(comex.p2pQty * comex.p2pAskUsd * netMult)}</strong>
+      <span>{comex.feeWaived ? "Net Payout (0% Genesis Perk):" : "Net Payout (-1% COMEX Fee):"}</span>
+      <strong>${(comex.p2pQty * comex.p2pAskUsd * keep).toFixed(2)} {comex.fmtLocal(comex.p2pQty * comex.p2pAskUsd * keep)}</strong>
     </div>
     <div style="font-size:0.68rem;color:#78716c;margin:-4px 0 8px;">0% COMEX fee for Genesis holders • Standard 0.01 PI Pi Wallet transfer fee applies directly between buyer &amp; seller.</div>
     <button class="cta-gold" onclick={() => comex.handlePostP2p()}>Post Offer</button>

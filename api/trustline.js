@@ -59,6 +59,7 @@ module.exports = async (req, res) => {
         message: "Account not yet activated on Pi Testnet (needs at least 1 Test-Pi)."
       });
     }
-    return res.status(500).json({ error: err.message });
+    console.error("trustline", err);
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 };
