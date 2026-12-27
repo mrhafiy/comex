@@ -13,3 +13,7 @@ contracts/test_snapshots/
 scratchpad.md
 .env*
 target/
+
+# Local audit snapshots
+comex-*-secured/
+*.zip
