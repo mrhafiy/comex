@@ -4,6 +4,7 @@
   import User from "./User.svelte";
   import GoldChart from "./GoldChart.svelte";
   import GenesisWaferCard from "./GenesisWaferCard.svelte";
+  import Dao from "./Dao.svelte";
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
 
   let openOrderQr = $state("");
@@ -25,6 +26,8 @@
 <PopUpDropEvent mode="owner" />
 
 <GenesisWaferCard />
+
+<Dao />
 
 <GoldChart spotGram={comex.spotGram} fmtLocal={comex.fmtLocal} />
 
