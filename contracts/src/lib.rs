@@ -33,6 +33,10 @@ pub enum ComexError {
     TimelockNotFound = 16,
     DuplicateBarSerial = 17,
     SubscriptionNotFound = 18,
+    TicketNotFound = 19,
+    TicketAlreadySettled = 20,
+    InvalidHandoverPin = 21,
+    EscrowOrderNotFound = 22,
 }
 
 #[contracttype]
@@ -132,6 +136,21 @@ pub enum DataKey {
     Tickets(u64),
     PropCounter,
     Proposals(u64),
+    VendorOrderCounter,
+    VendorOrders(u64),
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VendorEscrowOrder {
+    pub id: u64,
+    pub buyer: Address,
+    pub vendor: Address,
+    pub treasury: Address,
+    pub gross_pi: i128,
+    pub fee_bps: i128,
+    pub pin_sha256: BytesN<32>,
+    pub settled: bool,
 }
 
 #[contract]
@@ -539,6 +558,187 @@ impl ComexHardenedVault {
         env.storage().instance().set(&DataKey::TicketCounter, &ticket_id);
         env.storage().persistent().set(&DataKey::Tickets(ticket_id), &ticket);
         Ok(ticket_id)
+    }
+
+    pub fn top_up_pi_pool(env: Env, funder: Address, pi_amount: i128) -> Result<(), ComexError> {
+        funder.require_auth();
+        if pi_amount <= 0 {
+            return Err(ComexError::InvalidAmount);
+        }
+        let pi_addr: Address = env.storage().instance().get(&DataKey::PiToken).ok_or(ComexError::NotInitialized)?;
+        token::Client::new(&env, &pi_addr).transfer(&funder, &env.current_contract_address(), &pi_amount);
+        let cur_pool: i128 = env.storage().instance().get(&DataKey::InstantPiPool).unwrap_or(0);
+        env.storage().instance().set(&DataKey::InstantPiPool, &(cur_pool + pi_amount));
+        Ok(())
+    }
+
+    pub fn settle_redemption_ticket(
+        env: Env,
+        ticket_id: u64,
+        oracle: OraclePayload,
+        oracle_sig: BytesN<64>,
+    ) -> Result<i128, ComexError> {
+        Self::require_not_paused(&env)?;
+        let mut ticket: RedemptionTicket = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Tickets(ticket_id))
+            .ok_or(ComexError::TicketNotFound)?;
+        if ticket.settled {
+            return Err(ComexError::TicketAlreadySettled);
+        }
+        if env.ledger().timestamp() < ticket.settle_after {
+            return Err(ComexError::TimelockNotReady);
+        }
+        let cfg: RiskConfig = env.storage().instance().get(&DataKey::Config).unwrap();
+        Self::verify_oracle(&env, &oracle, &oracle_sig, &cfg)?;
+
+        let conservative = if oracle.spot_pi_per_cmx < oracle.twap_15m_pi_per_cmx {
+            oracle.spot_pi_per_cmx
+        } else {
+            oracle.twap_15m_pi_per_cmx
+        };
+        let eff_price = (conservative * (BPS_SCALE - cfg.base_spread_bps)) / BPS_SCALE;
+        let pi_payout = (ticket.cmx_amount * eff_price) / PRICE_SCALE;
+
+        let cur_pool: i128 = env.storage().instance().get(&DataKey::InstantPiPool).unwrap_or(0);
+        if cur_pool < pi_payout {
+            return Err(ComexError::InsufficientEscrow);
+        }
+        env.storage().instance().set(&DataKey::InstantPiPool, &(cur_pool - pi_payout));
+        ticket.settled = true;
+        env.storage().persistent().set(&DataKey::Tickets(ticket_id), &ticket);
+
+        let pi_addr: Address = env.storage().instance().get(&DataKey::PiToken).unwrap();
+        token::Client::new(&env, &pi_addr).transfer(&env.current_contract_address(), &ticket.user, &pi_payout);
+        Ok(pi_payout)
+    }
+
+    pub fn cancel_subscription(env: Env, subscriber: Address, sub_id: u64) -> Result<(), ComexError> {
+        subscriber.require_auth();
+        let mut sub: GoldSubscription = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Subs(sub_id))
+            .ok_or(ComexError::SubscriptionNotFound)?;
+        if sub.subscriber != subscriber {
+            return Err(ComexError::Unauthorized);
+        }
+        sub.active = false;
+        env.storage().persistent().set(&DataKey::Subs(sub_id), &sub);
+        Ok(())
+    }
+
+    pub fn withdraw_escrow(env: Env, user: Address, cmx_amount: i128) -> Result<(), ComexError> {
+        user.require_auth();
+        Self::require_not_paused(&env)?;
+        if cmx_amount <= 0 {
+            return Err(ComexError::InvalidAmount);
+        }
+        let esc_key = DataKey::EscrowCmx(user.clone());
+        let cur_esc: i128 = env.storage().persistent().get(&esc_key).unwrap_or(0);
+        if cur_esc < cmx_amount {
+            return Err(ComexError::InsufficientEscrow);
+        }
+        env.storage().persistent().set(&esc_key, &(cur_esc - cmx_amount));
+        let bal_key = DataKey::Balances(user);
+        let cur_bal: i128 = env.storage().persistent().get(&bal_key).unwrap_or(0);
+        env.storage().persistent().set(&bal_key, &(cur_bal + cmx_amount));
+        Ok(())
+    }
+
+    pub fn create_vendor_escrow(
+        env: Env,
+        buyer: Address,
+        vendor: Address,
+        gross_pi: i128,
+        fee_bps: i128,
+        pin_sha256: BytesN<32>,
+    ) -> Result<u64, ComexError> {
+        buyer.require_auth();
+        Self::require_not_paused(&env)?;
+        if gross_pi <= 0 || fee_bps < 0 || fee_bps > 2000 {
+            return Err(ComexError::InvalidAmount);
+        }
+        let pi_addr: Address = env.storage().instance().get(&DataKey::PiToken).ok_or(ComexError::NotInitialized)?;
+        let treasury: Address = env.storage().instance().get(&DataKey::TreasurySweep).ok_or(ComexError::NotInitialized)?;
+        token::Client::new(&env, &pi_addr).transfer(&buyer, &env.current_contract_address(), &gross_pi);
+
+        let oid: u64 = env.storage().instance().get(&DataKey::VendorOrderCounter).unwrap_or(0) + 1;
+        let ord = VendorEscrowOrder {
+            id: oid,
+            buyer,
+            vendor,
+            treasury,
+            gross_pi,
+            fee_bps,
+            pin_sha256,
+            settled: false,
+        };
+        env.storage().instance().set(&DataKey::VendorOrderCounter, &oid);
+        env.storage().persistent().set(&DataKey::VendorOrders(oid), &ord);
+        Ok(oid)
+    }
+
+    pub fn confirm_handover_pin(env: Env, order_id: u64, pin_preimage: Bytes) -> Result<(), ComexError> {
+        Self::require_not_paused(&env)?;
+        let mut ord: VendorEscrowOrder = env
+            .storage()
+            .persistent()
+            .get(&DataKey::VendorOrders(order_id))
+            .ok_or(ComexError::EscrowOrderNotFound)?;
+        if ord.settled {
+            return Err(ComexError::TicketAlreadySettled);
+        }
+        let digest: BytesN<32> = env.crypto().sha256(&pin_preimage).into();
+        if digest != ord.pin_sha256 {
+            return Err(ComexError::InvalidHandoverPin);
+        }
+        ord.settled = true;
+        env.storage().persistent().set(&DataKey::VendorOrders(order_id), &ord);
+
+        let fee_pi = (ord.gross_pi * ord.fee_bps) / BPS_SCALE;
+        let vendor_net = ord.gross_pi - fee_pi;
+        let pi_addr: Address = env.storage().instance().get(&DataKey::PiToken).unwrap();
+        let sac = token::Client::new(&env, &pi_addr);
+        if fee_pi > 0 {
+            sac.transfer(&env.current_contract_address(), &ord.treasury, &fee_pi);
+        }
+        if vendor_net > 0 {
+            sac.transfer(&env.current_contract_address(), &ord.vendor, &vendor_net);
+        }
+        Ok(())
+    }
+
+    pub fn resolve_vendor_dispute(env: Env, admin: Address, order_id: u64, refund_buyer: bool) -> Result<(), ComexError> {
+        admin.require_auth();
+        Self::require_admin(&env, &admin)?;
+        let mut ord: VendorEscrowOrder = env
+            .storage()
+            .persistent()
+            .get(&DataKey::VendorOrders(order_id))
+            .ok_or(ComexError::EscrowOrderNotFound)?;
+        if ord.settled {
+            return Err(ComexError::TicketAlreadySettled);
+        }
+        ord.settled = true;
+        env.storage().persistent().set(&DataKey::VendorOrders(order_id), &ord);
+
+        let pi_addr: Address = env.storage().instance().get(&DataKey::PiToken).unwrap();
+        let sac = token::Client::new(&env, &pi_addr);
+        if refund_buyer {
+            sac.transfer(&env.current_contract_address(), &ord.buyer, &ord.gross_pi);
+        } else {
+            let fee_pi = (ord.gross_pi * ord.fee_bps) / BPS_SCALE;
+            let vendor_net = ord.gross_pi - fee_pi;
+            if fee_pi > 0 {
+                sac.transfer(&env.current_contract_address(), &ord.treasury, &fee_pi);
+            }
+            if vendor_net > 0 {
+                sac.transfer(&env.current_contract_address(), &ord.vendor, &vendor_net);
+            }
+        }
+        Ok(())
     }
 
     pub fn balance_of(env: Env, user: Address) -> i128 {
