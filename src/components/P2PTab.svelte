@@ -2,6 +2,9 @@
   import { comex } from "../stores/comex.svelte";
   import { RULES } from "../lib/money";
   const keep = $derived(comex.feeWaived ? 1 : 1 - RULES.p2pFeeRate);
+  const totalUsdOf = (item: any) => Number(item.cmxgold_amount) * Number(item.price_per_cmx_usd);
+  const isSellerOf = (item: any) => comex.pioneer.toLowerCase() === item.seller_username.toLowerCase();
+  const isBuyerOf = (item: any) => comex.pioneer.toLowerCase() === (item.buyer_username || "").toLowerCase();
 </script>
 
 <div class="panel">
@@ -21,9 +24,6 @@
     {/if}
 
     {#each comex.p2pList as item (item.id)}
-      {@const totalUsd = Number(item.cmxgold_amount) * Number(item.price_per_cmx_usd)}
-      {@const isSeller = comex.pioneer.toLowerCase() === item.seller_username.toLowerCase()}
-      {@const isBuyer = comex.pioneer.toLowerCase() === (item.buyer_username || "").toLowerCase()}
 
       <div class="list-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
@@ -35,24 +35,24 @@
 
         <div style="font-size: 0.78rem; color: #44403c; line-height: 1.5; margin-bottom: 8px;">
           <div><strong>{item.cmxgold_amount} CMXGOLD</strong> @ ${Number(item.price_per_cmx_usd).toFixed(2)}/CMX</div>
-          <div>Total: <strong style="color: #b45309;">${totalUsd.toFixed(2)} {comex.fmtLocal(totalUsd)}</strong> • {item.payment_method}</div>
-          {#if item.status !== "OPEN" && (isSeller || isBuyer || comex.isAdmin)}
+          <div>Total: <strong style="color: #b45309;">${totalUsdOf(item).toFixed(2)} {comex.fmtLocal(totalUsdOf(item))}</strong> • {item.payment_method}</div>
+          {#if item.status !== "OPEN" && (isSellerOf(item) || isBuyerOf(item) || comex.isAdmin)}
             <div>Pay To: <strong>{item.payment_details}</strong> {item.payment_ref ? `• Ref: ${item.payment_ref}` : ""}</div>
           {/if}
         </div>
 
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          {#if item.status === "OPEN" && !isSeller}
+          {#if item.status === "OPEN" && !isSellerOf(item)}
             <button class="act-btn" onclick={() => comex.handleP2pAction(item.id, "LOCK_BUY")}>Buy</button>
           {/if}
-          {#if item.status === "ESCROW_LOCKED" && isBuyer}
+          {#if item.status === "ESCROW_LOCKED" && isBuyerOf(item)}
             <input bind:value={comex.payRefInput} placeholder="Payment Ref / TxID" style="margin-bottom: 6px; padding: 8px 10px; font-size: 0.8rem;" />
             <button class="act-btn" onclick={() => comex.handleP2pAction(item.id, "MARK_PAID")}>Mark Paid</button>
           {/if}
-          {#if (item.status === "PAID_PENDING_RELEASE" || item.status === "ESCROW_LOCKED") && (isSeller || comex.isAdmin)}
+          {#if (item.status === "PAID_PENDING_RELEASE" || item.status === "ESCROW_LOCKED") && (isSellerOf(item) || comex.isAdmin)}
             <button class="act-btn" onclick={() => comex.handleP2pAction(item.id, "RELEASE")}>Release</button>
           {/if}
-          {#if item.status === "OPEN" && (isSeller || comex.isAdmin)}
+          {#if item.status === "OPEN" && (isSellerOf(item) || comex.isAdmin)}
             <button class="act-btn" style="background: #78716c;" onclick={() => comex.handleP2pAction(item.id, "CANCEL")}>Cancel</button>
           {/if}
         </div>
