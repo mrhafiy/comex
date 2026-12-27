@@ -1,4 +1,5 @@
 const oracleHandler = require("./oracle.js");
+const { rateLimit, posNum, safeId } = require("./_guard");
 
 const MAX_1H_DROP_BPS = 1000;   // 10.00% 1h crash circuit breaker
 const MAX_TWAP_DEV_BPS = 300;   // 3.00% Spot vs 15m-TWAP divergence cap
@@ -39,6 +40,15 @@ async function checkOracleCircuitBreaker() {
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
+  if (!rateLimit(req, res, { key: "payment", max: 20, windowMs: 60000 })) return;
+  const cleanAction = safeId(req.body?.action, 24);
+  const cleanPayId = safeId(req.body?.paymentId, 80);
+  if (!["approve", "complete"].includes(cleanAction) || !cleanPayId) {
+    return res.status(400).json({ error: "Invalid payment action or paymentId" });
+  }
+  if (req.body?.mintAmount !== undefined && posNum(req.body.mintAmount, { min: 0.01, max: SINGLE_TX_CMX_CAP }) === null) {
+    return res.status(400).json({ error: "Invalid mintAmount" });
+  }
 
   const { action, paymentId, txid, userWallet, mintAmount } = req.body;
   const PI_API_BASE = "https://api." + "minepi" + ".com/v2/payments";

@@ -1,3 +1,4 @@
+const { rateLimit } = require("./_guard");
 const { neon } = require("@neondatabase/serverless");
 
 const COUNTRY_TO_CCY = {
@@ -8,6 +9,7 @@ const COUNTRY_TO_CCY = {
 };
 
 module.exports = async (req, res) => {
+  if (!rateLimit(req, res, { key: req.method === "GET" ? "vault_read" : "vault_write", max: req.method === "GET" ? 60 : 25, windowMs: 60000 })) return;
   const country = (req.headers["x-vercel-ip-country"] || "MY").toUpperCase();
   const localCcy = COUNTRY_TO_CCY[country] || "USD";
 

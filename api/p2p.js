@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiUser, cleanText, verifyHorizonDeposit } = require("./_auth");
+const { rateLimit } = require("./_guard");
 
 module.exports = async (req, res) => {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -7,6 +8,7 @@ module.exports = async (req, res) => {
   const sql = neon(dbUrl);
   const ADMIN_USER = (process.env.ADMIN_PI_USERNAME).toLowerCase();
 
+  if (!rateLimit(req, res, { key: req.method === "GET" ? "p2p_read" : "p2p_write", max: req.method === "GET" ? 60 : 20, windowMs: 60000 })) return;
   try {
     if (req.method === "GET") {
       const listings = await sql`
