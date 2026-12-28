@@ -21,7 +21,7 @@
 <div class="shell">
   <div class="topbar">
     <div class="brand">
-      <div class="crest">Au</div>
+      <div class="crest"><img src="/icon-192.png" alt="COMEX" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;" /></div>
       <div>
         <div class="brand-name">COMEX Jewellers</div>
         <div class="brand-tag">999 Gold • 916 Fine Jewellery • v{__APP_VERSION__}</div>
