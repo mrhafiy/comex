@@ -40,8 +40,9 @@ module.exports = async (req, res) => {
   };
 
   const fallbackBars = [
-    { bar_code: "BAR001", serial_number: "LBMA-9999-MY01", refinery: "PAMP Suisse 999.9", grams: 100, tokens_issued: 10000, vault_location: "Kuala Lumpur Depository" },
-    { bar_code: "BAR002", serial_number: "LBMA-9999-MY02", refinery: "Perth Mint 999.9", grams: 10, tokens_issued: 1000, vault_location: "Kuala Lumpur Depository" }
+    { bar_code: "BAR001", serial_number: "LBMA-9999-MY01", refinery: "PAMP Suisse 999.9", grams: 50, tokens_issued: 5000, vault_location: "COMEX Insured Vault" },
+    { bar_code: "BAR002", serial_number: "LBMA-9999-MY02", refinery: "Perth Mint 999.9", grams: 25, tokens_issued: 2500, vault_location: "COMEX Insured Vault" },
+    { bar_code: "BAR003", serial_number: "LBMA-9999-MY03", refinery: "PAMP Suisse 999.9", grams: 5, tokens_issued: 500, vault_location: "COMEX Insured Vault" }
   ];
 
   res.setHeader("Vary", "x-vercel-ip-country");
@@ -77,7 +78,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ status: "added" });
     }
 
-    const bars = await sql`SELECT * FROM vault_bars ORDER BY id ASC`;
+    const bars = await sql`SELECT * FROM vault_bars ORDER BY id DESC`;
     return res.status(200).json({ ...quote, bars: bars.length ? bars : fallbackBars });
   } catch (err) {
     console.error("vault", err);
