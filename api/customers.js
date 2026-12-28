@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiUser, cleanText } = require("./_auth");
+const { recordAction } = require("./_audit");
 
 module.exports = async (req, res) => {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -97,6 +98,7 @@ module.exports = async (req, res) => {
             updated_at = NOW()
         WHERE LOWER(pi_username) = LOWER(${targetUser})
       `;
+      await recordAction(sql, { actor: uname, role: uname === OWNER ? "OWNER" : "STAFF", action: "CUSTOMER_UPDATED", target: targetUser, detail: { bonusCmx, newTier } });
       return res.status(200).json({ status: "updated" });
     }
   } catch (err) {

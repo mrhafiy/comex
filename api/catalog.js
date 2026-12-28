@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiUser, cleanText } = require("./_auth");
+const { recordAction } = require("./_audit");
 
 module.exports = async (req, res) => {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -81,6 +82,7 @@ module.exports = async (req, res) => {
           is_active = ${isActive},
           updated_at = NOW()
       `;
+      await recordAction(sql, { actor: uname, role: callerRole, action: "ITEM_SAVED", target: id, detail: { cmx, fee, isActive } });
       return res.status(200).json({ status: "saved", id });
     }
 
@@ -92,6 +94,7 @@ module.exports = async (req, res) => {
       const id = cleanText(req.body?.id, 32).replace(/[^a-z0-9_-]/gi, "");
       if (!id) return res.status(400).json({ error: "Invalid ID" });
       await sql`DELETE FROM catalog_items WHERE id = ${id}`;
+      await recordAction(sql, { actor: uname, role: callerRole, action: "ITEM_DELETED", target: id });
       return res.status(200).json({ status: "deleted" });
     }
   } catch (err) {

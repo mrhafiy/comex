@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiSession, cleanText, encryptPII } = require("./_auth");
+const { recordAction } = require("./_audit");
 const pi = require("./_pi");
 const { claimPayment, releasePayment } = require("./_ledger");
 const { rules } = require("./_money");
@@ -414,6 +415,7 @@ module.exports = async (req, res) => {
         const nextEscrow = verdict === "REFUND_BUYER" ? "REFUNDED" : "RELEASED";
         await sql`UPDATE order_disputes SET resolution = ${verdict}, arbiter_username = ${session.username}, resolved_at = NOW() WHERE id = ${disputeId}`;
         await sql`UPDATE vendor_escrow_orders SET escrow_status = ${nextEscrow}, released_at = NOW() WHERE id = ${disp.order_id}`;
+        await recordAction(sql, { actor: session.username, role: "PLATFORM_ADMIN", action: "DISPUTE_RESOLVED", target: String(disputeId), detail: { verdict } });
         return res.status(200).json({ ok: true, dispute_id: disputeId, resolution: verdict });
       }
 

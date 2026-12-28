@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiSession, cleanText } = require("./_auth");
+const { recordAction } = require("./_audit");
 
 module.exports = async (req, res) => {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -45,23 +46,13 @@ module.exports = async (req, res) => {
         const targetRows = await sql`SELECT * FROM shop_staff WHERE id = ${staffId} LIMIT 1`;
         if (!targetRows.length) return res.status(404).json({ error: "Team member not found" });
         const member = targetRows[0];
-        if (!member.pi_uid) return res.status(400).json({ error: `@${member.pi_username} has not logged in yet to link their Pi Wallet UID.` });
-
-        let txHash = "LEDGER_RECORDED";
-        const PI_API_BASE = "https://api." + "minepi" + ".com/v2/payments";
-        if (process.env.PI_API_KEY) {
-          const createRes = await fetch(PI_API_BASE, {
-            method: "POST",
-            headers: { Authorization: `Key ${process.env.PI_API_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ payment: { amount: Number(amountPi.toFixed(4)), memo: `COMEX ${payoutType}: @${member.pi_username}`, metadata: { type: payoutType, staff_id: staffId, approved_by: verifiedUser }, uid: member.pi_uid } })
-          });
-          const created = await createRes.json();
-          if (!createRes.ok || !created?.identifier) return res.status(502).json({ error: created?.message || "Pi A2U payment failed" });
-          txHash = created.identifier;
-        }
+        // Nothing here can send Pi (that needs a transfer signed by the app wallet), so this
+        // only records a payment the Owner or Accountant makes from their own wallet.
+        const txHash = "SENT_BY_HAND";
         await sql`UPDATE shop_staff SET total_paid_pi = COALESCE(total_paid_pi, 0) + ${amountPi}, last_paid_at = NOW() WHERE id = ${staffId}`;
         await sql`INSERT INTO staff_payouts (staff_id, pi_username, payout_type, amount_pi, tx_hash, paid_by, note) VALUES (${staffId}, ${member.pi_username}, ${payoutType}, ${amountPi}, ${txHash}, ${verifiedUser}, ${note})`;
-        return res.status(200).json({ status: "paid", txHash, amountPi });
+        await recordAction(sql, { actor: verifiedUser, role: callerRole, action: "TEAM_PAYMENT_RECORDED", target: member.pi_username, detail: { amountPi, payoutType, note } });
+        return res.status(200).json({ status: "recorded", amountPi, username: member.pi_username });
       }
 
       if (callerRole !== "OWNER" && callerRole !== "MANAGER") return res.status(403).json({ error: "Owner or Manager access required" });
@@ -80,6 +71,7 @@ module.exports = async (req, res) => {
       const salaryPi = (callerRole === "OWNER" || isAccountant) ? Math.max(0, Number(req.body?.salary_pi) || 0) : 0;
 
       await sql`INSERT INTO shop_staff (pi_username, role, is_accountant, profit_share_pct, salary_pi, added_by) VALUES (${target}, ${requestedRole}, ${isAccFlag}, ${sharePct}, ${salaryPi}, ${verifiedUser}) ON CONFLICT (pi_username) DO UPDATE SET role = ${requestedRole}, is_accountant = ${isAccFlag}, profit_share_pct = ${sharePct}, salary_pi = ${salaryPi}, added_by = ${verifiedUser}`;
+      await recordAction(sql, { actor: verifiedUser, role: callerRole, action: "TEAM_SAVED", target, detail: { role: requestedRole, isAccountant: isAccFlag, salaryPi, sharePct } });
       return res.status(200).json({ status: "saved", role: requestedRole, isAccountant: isAccFlag });
     }
 
@@ -90,7 +82,8 @@ module.exports = async (req, res) => {
         const targetRow = await sql`SELECT role FROM shop_staff WHERE id = ${id}`;
         if (!targetRow.length || targetRow[0].role !== "STAFF") return res.status(403).json({ error: "Managers can only remove Staff accounts" });
       }
-      await sql`DELETE FROM shop_staff WHERE id = ${id}`;
+      const gone = await sql`DELETE FROM shop_staff WHERE id = ${id} RETURNING pi_username, role`;
+      if (gone.length) await recordAction(sql, { actor: verifiedUser, role: callerRole, action: "TEAM_REMOVED", target: gone[0].pi_username, detail: { role: gone[0].role } });
       return res.status(200).json({ status: "removed" });
     }
   } catch (err) {

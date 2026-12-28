@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiSession, cleanText, encryptPII, decryptPII } = require("./_auth");
+const { recordAction } = require("./_audit");
 const pi = require("./_pi");
 const { quote } = require("./_checkout");
 const { claimPayment, releasePayment } = require("./_ledger");
@@ -48,6 +49,7 @@ module.exports = async (req, res) => {
       const bonusCmx = Math.max(0, Number(req.body?.bonus_cmx || 0.25));
       if (!targetUser) return res.status(400).json({ error: "pi_username required" });
       await sql`INSERT INTO pioneer_profiles (pi_username, loyalty_cmx, updated_at) VALUES (${targetUser}, ${bonusCmx}, NOW()) ON CONFLICT (pi_username) DO UPDATE SET loyalty_cmx = pioneer_profiles.loyalty_cmx + ${bonusCmx}, updated_at = NOW()`;
+      await recordAction(sql, { actor: verifiedUser, role, action: "LOYALTY_BONUS", target: targetUser, detail: { bonusCmx } });
       return res.status(200).json({ ok: true, pi_username: targetUser, bonus_cmx: bonusCmx });
     }
     if (req.method === "POST" && req.body?.action === "fulfill_order") {
@@ -62,6 +64,7 @@ module.exports = async (req, res) => {
         if (!found.length) return res.status(404).json({ error: "Order not found" });
         return res.status(409).json({ error: "This order isn't ready for pickup." });
       }
+      await recordAction(sql, { actor: verifiedUser, role, action: "ORDER_HANDED_OVER", target: code, detail: { note } });
       return res.status(200).json({ ok: true, order_code: code });
     }
     if (req.method === "GET") {
@@ -200,7 +203,7 @@ module.exports = async (req, res) => {
       const safeStatus = allowedStatuses.includes(req.body?.status) ? req.body.status : null;
       if (!Number.isInteger(id) || !safeStatus) return res.status(400).json({ error: "Invalid status update" });
 
-      const existingRows = await sql`SELECT order_type, cmxgold_amount, status FROM orders WHERE id = ${id}`;
+      const existingRows = await sql`SELECT order_code, order_type, cmxgold_amount, status FROM orders WHERE id = ${id}`;
       if (!existingRows.length) return res.status(404).json({ error: "Order not found" });
       const prevOrder = existingRows[0];
 
@@ -215,6 +218,7 @@ module.exports = async (req, res) => {
             fulfillment_note = CASE WHEN ${fulfillmentNote} <> '' THEN ${fulfillmentNote} ELSE COALESCE(fulfillment_note, '') END
         WHERE id = ${id}
       `;
+      await recordAction(sql, { actor: verifiedUser, role, action: "ORDER_STATUS", target: prevOrder.order_code, detail: { from: prevOrder.status, to: safeStatus, trackingNumber, barSerial } });
 
       let vaultDeductedGrams = 0;
       if (prevOrder.order_type === "PHYSICAL_CLAIM" && prevOrder.status !== "COMPLETED" && safeStatus === "COMPLETED") {

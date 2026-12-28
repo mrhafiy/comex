@@ -14,7 +14,9 @@
     "inspect:security": "node --env-file=.env scripts/inspect.js security",
     "ship:minor": "npm version minor -m 'release: v%s' && git push origin main --follow-tags && npx vercel --prod",
     "check": "tsc --noEmit",
-    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:quick": "node --test tests/app.test.mjs tests/audit.test.mjs tests/goldMath.test.mjs tests/labels.test.mjs tests/parity.test.mjs",
+    "preship": "npm run test:quick && npm run check && npm run build"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",

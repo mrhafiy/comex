@@ -1,5 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiUser, cleanText, depositNote } = require("./_auth");
+const { recordAction } = require("./_audit");
 const { claimDeposit, releaseDeposit, holdsGold } = require("./_deposit");
 const { rules } = require("./_money");
 const { rateLimit } = require("./_guard");
@@ -178,6 +179,7 @@ module.exports = async (req, res) => {
     if (action === "RELEASE") {
       if (!isSeller && !(await isAdmin(user))) return res.status(403).json({ error: "Only the seller can do this." });
       if (!["ESCROW_LOCKED", "PAID_PENDING_RELEASE"].includes(item.status)) return res.status(409).json({ error: MOVED_ON });
+      if (!isSeller) await recordAction(sql, { actor: user, role: "ADMIN", action: "OFFER_RELEASED", target: item.listing_code, detail: { from: item.status } });
       return payOut(sql, res, item, {
         from: item.status,
         dest: (item.buyer_wallet || "").trim(),
@@ -192,6 +194,7 @@ module.exports = async (req, res) => {
       // Once a buyer is in, only an admin can cancel.
       const allowed = admin ? ["OPEN", "ESCROW_LOCKED", "PAID_PENDING_RELEASE"] : ["OPEN"];
       if (!allowed.includes(item.status)) return res.status(409).json({ error: MOVED_ON });
+      if (!isSeller) await recordAction(sql, { actor: user, role: "ADMIN", action: "OFFER_CANCELLED", target: item.listing_code, detail: { from: item.status } });
       if (await holdsGold(sql, item)) {
         return payOut(sql, res, item, {
           from: item.status,

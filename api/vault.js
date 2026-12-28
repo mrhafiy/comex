@@ -1,6 +1,7 @@
 const { rateLimit } = require("./_guard");
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiUser, cleanText } = require("./_auth");
+const { recordAction } = require("./_audit");
 const { getGoldUsdPerGram } = require("./_price");
 const { unitUsd, piUsdRate } = require("./_money");
 
@@ -61,6 +62,7 @@ module.exports = async (req, res) => {
       if (req.body?.action === "set_bars") {
         await sql`UPDATE vault_bars SET grams = 100, tokens_issued = 10000 WHERE bar_code = ${"BAR001"}`;
         await sql`UPDATE vault_bars SET grams = 10, tokens_issued = 1000 WHERE bar_code = ${"BAR002"}`;
+        await recordAction(sql, { actor: caller, role: "OWNER", action: "BARS_RESET", target: "BAR001,BAR002" });
         return res.status(200).json({ status: "bars_updated_100g_10g" });
       }
       const barCode = cleanText(req.body?.bar_code, 40);
@@ -75,6 +77,7 @@ module.exports = async (req, res) => {
         INSERT INTO vault_bars (bar_code, serial_number, refinery, grams, tokens_issued, vault_location)
         VALUES (${barCode}, ${serial}, ${refinery}, ${grams}, ${grams * 100}, ${location})
       `;
+      await recordAction(sql, { actor: caller, role: "OWNER", action: "BAR_ADDED", target: barCode, detail: { serial, refinery, grams } });
       return res.status(200).json({ status: "added" });
     }
 

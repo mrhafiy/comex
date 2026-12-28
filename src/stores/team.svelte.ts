@@ -71,9 +71,9 @@ class TeamStore {
       note
     });
     const d = await r.json();
-    if (!r.ok) return ui.notify(d.error || "Pi payout failed");
+    if (!r.ok) return ui.notify(d.error || "Something went wrong. Please try again.");
     await this.loadStaff();
-    ui.notify(`Paid ${amount_pi} π (${payout_type}) via Pi Wallet!`);
+    ui.notify(`Recorded ${amount_pi} π to @${d.username}. Make sure you sent it from your Pi Wallet.`);
   }
   async handleRemoveStaff(id: number) {
     await api.del("/api/staff", { id });

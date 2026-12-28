@@ -51,11 +51,12 @@
         {/if}
       </div>
       {#if canPay}
+        <div style="font-size:0.66rem;color:#78716c;margin-top:7px;">Send the Pi from your wallet first, then record it here.</div>
         <div style="display:grid;grid-template-columns:0.9fr 1fr 1.1fr auto;gap:4px;margin-top:7px;">
           <input type="number" min="0.01" step="0.1" placeholder="π Amt" value={payAmt[m.id] ?? ""} oninput={(e) => (payAmt[m.id] = Number((e.currentTarget as HTMLInputElement).value))} style="font-size:0.72rem;padding:5px;" />
-          <SelectSheet title="Payout Type" value={payType[m.id] || "SALARY"} style="padding:5px 7px;font-size:0.7rem;" options={[{ value: "SALARY", label: "SALARY" }, { value: "PROFIT_SHARE", label: "SHARE" }]} onchange={(v) => (payType[m.id] = v)} />
+          <SelectSheet title="Payout Type" value={payType[m.id] || "SALARY"} style="padding:5px 7px;font-size:0.7rem;" options={[{ value: "SALARY", label: "Salary" }, { value: "PROFIT_SHARE", label: "Profit share" }]} onchange={(v) => (payType[m.id] = v)} />
           <input placeholder="Note" value={payNote[m.id] ?? ""} oninput={(e) => (payNote[m.id] = (e.currentTarget as HTMLInputElement).value)} style="font-size:0.72rem;padding:5px;" />
-          <button type="button" onclick={() => team.payStaffPi(m.id, payAmt[m.id] || 0, payType[m.id] || "SALARY", payNote[m.id] || "")} style="background:#065f46;color:#fef3c7;border:none;border-radius:6px;padding:5px 8px;font-size:0.68rem;font-weight:700;cursor:pointer;">Pay π</button>
+          <button type="button" onclick={() => team.payStaffPi(m.id, payAmt[m.id] || 0, payType[m.id] || "SALARY", payNote[m.id] || "")} style="background:#065f46;color:#fef3c7;border:none;border-radius:6px;padding:5px 8px;font-size:0.68rem;font-weight:700;cursor:pointer;">Record</button>
         </div>
       {/if}
     </div>
