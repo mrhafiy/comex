@@ -1,44 +1,38 @@
+// Asking Pi to take a payment, with the server's approval and completion steps.
 import { piFromUsd } from "../lib/money";
 import { session, api } from "./session.svelte";
 import { market } from "./market.svelte";
 
-export const PAID_NOT_SAVED =
-  "Your payment went through, but we couldn't save your order. Please contact us.";
+export const PAID_NOT_SAVED = "Your payment went through, but we couldn't save your order. Please contact us.";
 
-export function requestPiPayment(
-  usdAmount: number,
-  memo: string,
-  metadata: Record<string, unknown>
-): Promise<{ ref: string; paymentId: string }> {
+export function requestPiPayment(usdAmount: number, memo: string, metadata: Record<string, unknown>): Promise<{ ref: string; paymentId: string }> {
   return new Promise((resolve, reject) => {
     if (!window.Pi) return reject(new Error("Open inside Pi Browser to pay."));
-    const post = (b: Record<string, unknown>) => api.post("/api/payment", b);
+    const post = (body: Record<string, unknown>) => api.post("/api/payment", body);
     window.Pi.createPayment(
       { amount: piFromUsd(usdAmount, market.piUsdRate), memo, metadata },
       {
         onReadyForServerApproval: async (paymentId) => {
-          const r = await post({ action: "approve", paymentId });
-          if (!r.ok) {
-            const d = await r.json().catch(() => ({}));
-            reject(new Error(d.error || "Approval failed."));
+          try {
+            const r = await post({ action: "approve", paymentId });
+            if (!r.ok) reject(new Error((await r.json()).error || "Something went wrong. Please try again."));
+          } catch {
+            reject(new Error("Something went wrong. Please try again."));
           }
         },
         onReadyForServerCompletion: async (paymentId, txid) => {
+          // The customer has paid by now, so always carry on and record the order.
+          // The server checks the payment again before giving any credit.
           let ref = txid;
-          const r = await post({
-            action: "complete",
-            paymentId,
-            txid,
-            userWallet: session.wallet.trim()
-          });
-          const d = await r.json().catch(() => ({}));
-          if (d.mintTxHash && d.mintTxHash !== "PI_PAID_PENDING_WALLET") {
-            ref = d.mintTxHash;
-          }
+          try {
+            const r = await post({ action: "complete", paymentId, txid, userWallet: session.wallet.trim() });
+            const d = await r.json();
+            if (d.mintTxHash && d.mintTxHash !== "PI_PAID_PENDING_WALLET") ref = d.mintTxHash;
+          } catch {}
           resolve({ ref, paymentId });
         },
         onCancel: () => reject(new Error("Payment cancelled.")),
-        onError: () => reject(new Error("Payment failed."))
+        onError: () => reject(new Error("Something went wrong. Please try again."))
       }
     );
   });

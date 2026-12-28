@@ -150,7 +150,7 @@
 
       <div style="margin-bottom: 10px;">
         <label for="buy-store">Store / Shop</label>
-        <SelectSheet title="Auto-Save Fulfilling Store" bind:value={shop.selectedAutoSaveVendor} options={[{ value: "COMEX_VAULT", label: "COMEX Vault (Direct Reserve)" }, ...shop.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
+        <SelectSheet title="Auto-Save Fulfilling Store" bind:value={shop.selectedAutoSaveVendor} options={[{ value: shop.selectedAutoSaveVendor === "COMEX_VAULT" ? "COMEX_VAULT" : "", label: "COMEX Vault (Direct Reserve)" }, ...shop.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
       </div>
 
       <label for="buy-qty">Custom Quantity (1 CMXGOLD = 0.01g)</label>
@@ -202,7 +202,11 @@
         <label for="autosave-store" style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">
           Store / Shop
         </label>
-        <SelectSheet title="Display Currency" bind:value={market.localCcy} options={["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].map((c) => ({ value: c, label: c }))} onchange={(c) => market.loadVault(c)} />
+        <SelectSheet title="Auto-Save Fulfilling Store" bind:value={shop.selectedAutoSaveVendor} options={[{ value: shop.selectedAutoSaveVendor === "COMEX_VAULT" ? "COMEX_VAULT" : "", label: "COMEX Vault (Direct Reserve)" }, ...shop.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
+      </div>
+      <div style="margin-bottom: 10px;">
+        <span style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">Show prices in</span>
+        <SelectSheet title="Show prices in" value={market.localCcy} options={["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].map((c) => ({ value: c, label: c }))} onchange={(c) => market.loadVault(c)} />
       </div>
       <div class="quote-strip" style="margin-bottom: 14px;">
         <span>Plan <strong>#{activePlan.serviceId}</strong> (+{activePlan.gramsMonthly}g/mo)</span>

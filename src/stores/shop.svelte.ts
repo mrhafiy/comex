@@ -1,3 +1,4 @@
+// Catalogue, partner stores and boutique checkout.
 import type { FulfillMode, CatalogItem } from "../types/comex";
 import { shopCharge } from "../lib/money";
 import { CATALOG } from "../lib/comexCatalog";
@@ -19,21 +20,28 @@ class ShopStore {
   selectedAutoSaveVendor = $state<string>("");
   fulfillMode = $state<FulfillMode>("COUNTER_PICKUP");
   redeemRef = $state("");
-
   get mergedCatalog(): CatalogItem[] {
     return mergeCatalog(CATALOG, this.dbCatalog as any[], this.piecePhotos);
   }
   async loadCatalog() {
-    const r = await api.get("/api/catalog");
-    if (r.ok) { const d = await r.json(); this.dbCatalog = d.items || []; }
+    try {
+      const r = await api.get("/api/catalog");
+      if (r.ok) { const d = await r.json(); this.dbCatalog = d.items || []; }
+    } catch {}
   }
   async loadVendors() {
-    const r = await api.get("/api/vendors?mode=directory");
-    if (r.ok) { const d = await r.json(); this.verifiedVendors = d.vendors || []; }
+    try {
+      const r = await api.get("/api/vendors?mode=directory");
+      if (r.ok) { const d = await r.json(); this.verifiedVendors = d.vendors || []; }
+    } catch {}
   }
   async saveCatalogItem(payload: Record<string, unknown>) {
     const r = await api.post("/api/catalog", payload);
-    if (r.ok) { await this.loadCatalog(); ui.notify("Catalogue item saved!"); return true; }
+    if (r.ok) {
+      await this.loadCatalog();
+      ui.notify("Catalogue item saved!");
+      return true;
+    }
     const d = await r.json();
     ui.notify(d.error || "Failed to save item");
     return false;
@@ -45,56 +53,80 @@ class ShopStore {
   async handleShopCheckout() {
     if (!session.pioneer) await session.handleLogin();
     if (!session.pioneer) return;
-    if (this.fulfillMode === "DELIVERY" && (!session.custName || !session.custPhone || !session.custAddr)) {
-      return ui.notify("Enter Name, Phone, and Delivery Address.");
-    }
+    if (this.fulfillMode === "DELIVERY" && (!session.custName || !session.custPhone || !session.custAddr)) return ui.notify("Enter Name, Phone, and Delivery Address.");
     const totalCmx = this.selectedPiece.cmx * this.pieceQty;
     const redeeming = this.shopPayMode === "REDEEM_CMX";
     const sentRef = this.redeemRef.trim();
-    if (redeeming && (!session.wallet.trim() || !sentRef)) {
-      return ui.notify("Send your gold to the COMEX vault first.");
-    }
+    if (redeeming && (!session.wallet.trim() || !sentRef)) return ui.notify("Send your gold to the COMEX vault first, then add the transfer reference.");
     const { chargeUsd, redeemCmx } = shopCharge({
-      mode: this.shopPayMode, cmx: this.selectedPiece.cmx, fee: this.selectedPiece.fee,
-      qty: this.pieceQty, unit: market.unitUsd,
+      mode: this.shopPayMode,
+      cmx: this.selectedPiece.cmx,
+      fee: this.selectedPiece.fee,
+      qty: this.pieceQty,
+      unit: market.unitUsd,
       loyaltyCmx: this.useLoyaltyDiscount ? Number(session.profile?.loyalty_cmx || 0) : 0
     });
-    let txRef = "", paymentId = "";
+    let txRef = "";
+    let paymentId = "";
     try {
       const paid = await requestPiPayment(
         chargeUsd,
-        `COMEX ${this.pieceQty}x ${this.selectedPiece.name}`,
-        { type: this.shopPayMode, item: this.selectedPiece.id, qty: this.pieceQty, redeem_cmx: redeemCmx }
+        `COMEX ${this.pieceQty}x ${this.selectedPiece.name} (${this.shopPayMode === "REDEEM_CMX" ? "Upah" : "Direct"})`,
+        { type: this.shopPayMode, item: this.selectedPiece.id, qty: this.pieceQty, redeem_cmx: redeemCmx, pioneer: session.pioneer, ...(redeeming ? { deposit: sentRef, wallet: session.wallet.trim() } : {}) }
       );
-      txRef = paid.ref; paymentId = paid.paymentId;
-    } catch (e) { return ui.notify((e as Error).message || "Payment failed."); }
+      txRef = paid.ref;
+      paymentId = paid.paymentId;
+    } catch (e) {
+      return ui.notify((e as Error).message || "Payment not completed.");
+    }
     const res = await api.post("/api/orders", {
-      pi_username: session.pioneer, wallet_address: session.wallet.trim() || "PI_VERIFIED_WALLET",
-      order_type: redeeming ? "PHYSICAL_CLAIM" : "BUY_GOLD", cmxgold_amount: totalCmx,
-      item_label: `${this.pieceQty} x ${this.selectedPiece.name}`, fulfillment_mode: this.fulfillMode,
-      recipient_name: session.custName, recipient_phone: session.custPhone,
-      delivery_address: session.custAddr, tx_hash: txRef, payment_id: paymentId,
-      deposit_tx_hash: redeeming ? sentRef : undefined
-    });
+        pi_username: session.pioneer,
+        wallet_address: session.wallet.trim() || "PI_VERIFIED_WALLET",
+        order_type: this.shopPayMode === "REDEEM_CMX" ? "PHYSICAL_CLAIM" : "BUY_GOLD",
+        cmxgold_amount: totalCmx,
+        item_label: `${this.pieceQty} x ${this.selectedPiece.name} (${this.shopPayMode === "REDEEM_CMX" ? "Redeem" : "Shop"})`,
+        fulfillment_mode: this.fulfillMode,
+        recipient_name: session.custName,
+        recipient_phone: session.custPhone,
+        delivery_address: session.custAddr,
+        tx_hash: txRef,
+        payment_id: paymentId,
+        deposit_tx_hash: redeeming ? sentRef : undefined
+      });
     const data = await res.json();
     if (paymentId && !data.order_code && (res.status === 0 || res.status >= 500)) {
-      await orderStore.loadOrders(); return ui.notify(PAID_NOT_SAVED);
+      await orderStore.loadOrders();
+      return ui.notify(PAID_NOT_SAVED);
     }
     if (data.order_code) this.redeemRef = "";
     let pinText = "";
-    if ((this.selectedPiece as any)?.vendor_id && data.status === "created") {
+    const selVendorId = (this.selectedPiece as any)?.vendor_id;
+    if (selVendorId && data.status === "created") {
       const er = await api.post("/api/vendors", {
-        action: "create_escrow_order", item_id: this.selectedPiece.id,
-        payment_id: paymentId, fulfillment_mode: this.fulfillMode
-      });
+          action: "create_escrow_order",
+          item_id: this.selectedPiece.id,
+          payment_id: paymentId,
+          fulfillment_mode: this.fulfillMode
+        });
       if (er.ok) {
         const ed = await er.json();
-        if (ed.handover_pin) pinText = ` • Handover PIN: ${ed.handover_pin}`;
+        if (ed.handover_pin) {
+          pinText = ` • Handover PIN: ${ed.handover_pin} (${ed.order_code})`;
+          try {
+            const prev = JSON.parse(localStorage.getItem("cmx_escrow_pins") || "[]");
+            prev.unshift({ order_code: ed.order_code, handover_pin: ed.handover_pin, item_name: this.selectedPiece.name });
+            localStorage.setItem("cmx_escrow_pins", JSON.stringify(prev.slice(0, 20)));
+          } catch {}
+        }
         await this.loadCatalog();
+      } else {
+        pinText = " • Pickup PIN not issued. Please contact the store.";
       }
     }
     await orderStore.loadOrders();
-    ui.notify(data.order_code ? `Order ${data.order_code} confirmed!${pinText}` : data.error || "Order failed.");
+    const reb = Number(data.loyalty_earned) > 0 ? ` (+${Number(data.loyalty_earned).toFixed(4)} CMX loyalty)` : "";
+    if (data.status === "held") return ui.notify(`Order ${data.order_code} received. We're checking your payment.`);
+    ui.notify(data.order_code ? `Order ${data.order_code} confirmed!${pinText}${reb}` : data.error || "Something went wrong. Please try again.");
   }
 }
 export const shop = new ShopStore();

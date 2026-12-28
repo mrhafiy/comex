@@ -426,7 +426,7 @@
       </div>
       <div style="display:grid; gap:8px;">
         <input class="input" placeholder="Store Name" bind:value={shopName} />
-        <SelectSheet title="Business Type" bind:value={vendorType} options={[{ value: "GOLDSMITH", label: "Goldsmith / Jeweller" }, { value: "BULLION_DEALER", label: "Bullion Dealer" }, { value: "POPUP_PARTNER", label: "Pop-Up Event Vendor" }]} />
+        <SelectSheet title="Business Type" bind:value={vendorType} options={[{ value: "GOLDSMITH_916", label: "Goldsmith / Jeweller" }, { value: "BULLION_999", label: "Bullion Dealer" }, { value: "POPUP_PARTNER", label: "Pop-Up Event Vendor" }]} />
         <input class="input" placeholder="Pi Payout Wallet (G...)" bind:value={payoutWallet} />
         <input class="input" placeholder="Business Reg / Tax ID (Global)" bind:value={ssmReg} />
         <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
