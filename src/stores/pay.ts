@@ -4,6 +4,7 @@ import { session, api } from "./session.svelte";
 import { market } from "./market.svelte";
 
 export const PAID_NOT_SAVED = "Your payment went through, but we couldn't save your order. Please contact us.";
+export const PRICE_MOVED = "The gold price just went up, so nothing was charged. Please check the new total.";
 
 export function requestPiPayment(usdAmount: number, memo: string, metadata: Record<string, unknown>): Promise<{ ref: string; paymentId: string }> {
   return new Promise((resolve, reject) => {

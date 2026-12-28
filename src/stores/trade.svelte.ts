@@ -5,7 +5,7 @@ import { session, api } from "./session.svelte";
 import { market } from "./market.svelte";
 import { orderStore } from "./orders.svelte";
 import { shop } from "./shop.svelte";
-import { requestPiPayment, PAID_NOT_SAVED } from "./pay";
+import { requestPiPayment, PAID_NOT_SAVED, PRICE_MOVED } from "./pay";
 
 class TradeStore {
   buyQty = $state(10);
@@ -68,6 +68,8 @@ class TradeStore {
       if (!txRef) return ui.notify("Send your gold to the COMEX vault first, then add the transfer reference.");
     }
     if (this.tradeSide === "BUY") {
+      if (market.checkingPrice) return;
+      if (!(await market.priceStillHolds())) return ui.notify(PRICE_MOVED);
       try {
         const usdTotal = this.buyQty * market.unitUsd;
         const paid = await requestPiPayment(

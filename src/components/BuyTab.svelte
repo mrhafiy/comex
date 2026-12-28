@@ -33,6 +33,9 @@
     <div class="price-sub">
       {market.fmtLocal(market.unitUsd)} {market.localCcy !== "USD" ? "•" : ""} Spot ${market.spotGram.toFixed(2)}/g
     </div>
+    {#if !market.liveFeed}
+      <div class="price-sub">Live price is unavailable. Showing our reference price.</div>
+    {/if}
   </div>
   <div class="metrics">
     <div class="metric-box"><span>999 Gold (24K)</span><strong>${market.spotGram.toFixed(2)}/g</strong></div>

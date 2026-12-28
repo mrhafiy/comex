@@ -47,7 +47,7 @@ module.exports = async (req, res) => {
   ];
 
   res.setHeader("Vary", "x-vercel-ip-country");
-  res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate");
+  res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=60");
 
   try {
     const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;

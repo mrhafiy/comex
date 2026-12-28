@@ -7,7 +7,7 @@ import { ui } from "./ui.svelte";
 import { session, api } from "./session.svelte";
 import { market } from "./market.svelte";
 import { orderStore } from "./orders.svelte";
-import { requestPiPayment, PAID_NOT_SAVED } from "./pay";
+import { requestPiPayment, PAID_NOT_SAVED, PRICE_MOVED } from "./pay";
 
 class ShopStore {
   selectedPiece = $state<CatalogItem>(CATALOG[0]);
@@ -58,6 +58,10 @@ class ShopStore {
     const redeeming = this.shopPayMode === "REDEEM_CMX";
     const sentRef = this.redeemRef.trim();
     if (redeeming && (!session.wallet.trim() || !sentRef)) return ui.notify("Send your gold to the COMEX vault first, then add the transfer reference.");
+    if (market.checkingPrice) return;
+    // A redemption fee on its own doesn't follow the gold price.
+    const priced = !redeeming || this.useLoyaltyDiscount;
+    if (priced && !(await market.priceStillHolds())) return ui.notify(PRICE_MOVED);
     const { chargeUsd, redeemCmx } = shopCharge({
       mode: this.shopPayMode,
       cmx: this.selectedPiece.cmx,

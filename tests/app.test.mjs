@@ -72,6 +72,7 @@ beforeEach(() => {
   session.wallet = WALLET;
   trade.tradeSide = "BUY";
   trade.buyQty = 10;
+  market.unitUsd = 1.17;
 });
 
 test("every screen uses only things that exist and are imported", () => {
@@ -92,7 +93,9 @@ test("every screen uses only things that exist and are imported", () => {
 
 test("buying gold takes the payment, saves the order and refreshes the list", async () => {
   await trade.handleBuy();
-  assert.deepEqual(calls, ["POST /api/payment", "POST /api/payment", "POST /api/orders", "GET /api/orders"]);
+  // The price is read again, past any stored copy, before money moves.
+  assert.match(calls[0], /^GET \/api\/vault\?now=\d+$/);
+  assert.deepEqual(calls.slice(1), ["POST /api/payment", "POST /api/payment", "POST /api/orders", "GET /api/orders"]);
   assert.match(said.at(-1), /CMX-1 confirmed/);
 });
 
@@ -104,6 +107,20 @@ test("a paid order that could not be saved tells the customer to contact us", as
   shop.shopPayMode = "DIRECT_ORDER";
   await shop.handleShopCheckout();
   assert.match(said.at(-1), /payment went through/);
+});
+
+test("nothing is charged if the gold price moved since it was shown", async () => {
+  server = (method, path) => [200, path.startsWith("/api/vault") ? { usdPerToken: 1.3, goldUsdPerGram: 130 } : {}];
+  await trade.handleBuy();
+  assert.equal(paid, null);
+  assert.match(said.at(-1), /nothing was charged/);
+  assert.equal(market.unitUsd, 1.3);
+
+  market.unitUsd = 1.17;
+  shop.shopPayMode = "DIRECT_ORDER";
+  await shop.handleShopCheckout();
+  assert.equal(paid, null);
+  assert.match(said.at(-1), /nothing was charged/);
 });
 
 test("a dropped connection gives a plain message and changes nothing", async () => {

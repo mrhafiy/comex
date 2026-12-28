@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { rateLimit } = require("./_guard");
+const { getGoldUsdPerGram } = require("./_price");
 
 // The built-in test seed is public, so it is never used on mainnet.
 const SEED_HEX = process.env.ORACLE_ED25519_SEED_HEX ||
@@ -43,15 +44,8 @@ async function fetchPiMedian() {
 }
 
 async function fetchLiveRates() {
-  let goldUsdPerGram = 117.05;
-  const [goldRes, piAgg] = await Promise.allSettled([
-    fetchJson("https://data-asg.goldprice.org/dbXRates/USD"),
-    fetchPiMedian()
-  ]);
-  if (goldRes.status === "fulfilled") {
-    const oz = goldRes.value?.items?.[0]?.xauPrice;
-    if (oz > 0) goldUsdPerGram = oz / 31.1034768;
-  }
+  const [goldRes, piAgg] = await Promise.allSettled([getGoldUsdPerGram(), fetchPiMedian()]);
+  const goldUsdPerGram = goldRes.value.goldUsdPerGram;
   const { piUsd, sources } = piAgg.status === "fulfilled" ? piAgg.value : { piUsd: 0.85, sources: [] };
   const piPerCmx = (goldUsdPerGram * 0.01) / piUsd;
   return { goldUsdPerGram, piUsd, piPerCmx, sources };

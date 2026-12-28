@@ -9,6 +9,7 @@ class MarketStore {
   spotGram = $state(117.05);
   piUsdRate = $state(1.0);
   unitUsd = $state(1.17);
+  liveFeed = $state(true);
   fxRate = $state(1);
   localCcy = $state("USD");
   escrowAddr = $state("GAKTT32OLPS5Y6OG6UEJN6624PMS4J4SP75LLDQS5ASABEER5PQZPLK3");
@@ -30,20 +31,37 @@ class MarketStore {
     );
   };
   chosenCcy = "";
-  async loadVault(ccy?: string) {
+  async loadVault(ccy?: string, fresh = false) {
     if (ccy) this.chosenCcy = ccy;
-    const q = this.chosenCcy ? "?ccy=" + encodeURIComponent(this.chosenCcy) : "";
-    const r = await api.get("/api/vault" + q);
+    const q = new URLSearchParams();
+    if (this.chosenCcy) q.set("ccy", this.chosenCcy);
+    // A new address each time skips the stored copy.
+    if (fresh) q.set("now", String(Date.now()));
+    const query = q.toString();
+    const r = await api.get("/api/vault" + (query ? "?" + query : ""));
     if (!r.ok) return;
     const d = await r.json();
     this.spotGram = Number(d.goldUsdPerGram) || 117.05;
     if (d.piUsdRate) this.piUsdRate = Number(d.piUsdRate);
     this.unitUsd = Number(d.usdPerToken) || 1.17;
+    this.liveFeed = d.liveFeed !== false;
     if (d.fxRate) this.fxRate = Number(d.fxRate);
     if (d.localCcy) this.localCcy = d.localCcy;
     if (d.distributorPublic) this.escrowAddr = d.distributorPublic;
     this.bars = d.bars || [];
     for (const update of this.afterLoad) update();
+  }
+  checkingPrice = false;
+  // Called right before a payment: false means gold got dearer, so show the new total first.
+  async priceStillHolds() {
+    const shown = this.unitUsd;
+    this.checkingPrice = true;
+    try {
+      await this.loadVault(undefined, true);
+    } finally {
+      this.checkingPrice = false;
+    }
+    return this.unitUsd <= shown;
   }
   async handleAddBar() {
     const r = await api.post("/api/vault", {
