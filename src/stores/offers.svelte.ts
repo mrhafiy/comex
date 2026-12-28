@@ -19,8 +19,13 @@ class OffersStore {
   depositNote = $state("");
   feeWaived = $state(false);
   payRefInput = $state("");
+  loading = $state(false);
+  failed = $state(false);
   async loadP2p() {
+    this.loading = true;
     const r = await api.get("/api/p2p");
+    this.loading = false;
+    this.failed = !r.ok;
     if (r.ok) { const d = await r.json(); this.p2pList = d.listings || []; this.depositNote = d.deposit_note || ""; this.feeWaived = Boolean(d.fee_waived); }
   }
   async handlePostP2p() {

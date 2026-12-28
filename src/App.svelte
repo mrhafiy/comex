@@ -9,7 +9,6 @@
   import ShopTab from "./components/ShopTab.svelte";
   import P2PTab from "./components/P2PTab.svelte";
   import VaultTab from "./components/VaultTab.svelte";
-  import AdminTab from "./components/AdminTab.svelte";
   import VaultProofStrip from "./components/VaultProofStrip.svelte";
 
   onMount(() => {
@@ -46,7 +45,14 @@
   {:else if ui.tab === "vault"}
     <VaultTab />
   {:else if ui.tab === "desk" && session.isAdmin}
-    <AdminTab />
+    <!-- Loaded only for the team, so customers don't download the admin desk. -->
+    {#await import("./components/AdminTab.svelte")}
+      <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Loading...</div>
+    {:then { default: AdminTab }}
+      <AdminTab />
+    {:catch}
+      <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Something went wrong. Please try again.</div>
+    {/await}
   {/if}
 
   {#if ui.notice}

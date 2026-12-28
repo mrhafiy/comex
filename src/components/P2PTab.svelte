@@ -2,6 +2,7 @@
   import { session } from "../stores/session.svelte";
   import { market } from "../stores/market.svelte";
   import { offers } from "../stores/offers.svelte";
+  import { offerLabel } from "../lib/labels";
   import { RULES } from "../lib/money";
   const keep = $derived(offers.feeWaived ? 1 : 1 - RULES.p2pFeeRate);
   const totalUsdOf = (item: any) => Number(item.cmxgold_amount) * Number(item.price_per_cmx_usd);
@@ -22,7 +23,15 @@
 
   {#if offers.p2pSubTab === "browse"}
     {#if offers.p2pList.length === 0}
-      <div style="font-size: 0.82rem; color: #78716c; padding: 12px 0;">No open offers yet.</div>
+      <div style="font-size: 0.82rem; color: #78716c; padding: 12px 0;">
+        {#if offers.loading}
+          Loading...
+        {:else if offers.failed}
+          Something went wrong. <button type="button" class="link-btn" onclick={() => offers.loadP2p()}>Try again</button>
+        {:else}
+          No open offers yet.
+        {/if}
+      </div>
     {/if}
 
     {#each offers.p2pList as item (item.id)}
@@ -32,7 +41,7 @@
           <strong style="color: #064e3b; font-size: 0.9rem;">
             @{item.seller_username} • {(Number(item.cmxgold_amount) * 0.01).toFixed(2)}g
           </strong>
-          <span class="tag-verified">{item.status}</span>
+          <span class="tag-verified">{offerLabel(item.status)}</span>
         </div>
 
         <div style="font-size: 0.78rem; color: #44403c; line-height: 1.5; margin-bottom: 8px;">

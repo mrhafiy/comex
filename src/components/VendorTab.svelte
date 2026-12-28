@@ -7,6 +7,7 @@
   import { shop } from "../stores/shop.svelte";
   import { requestPiPayment } from "../stores/pay";
   import { STORE_PLANS } from "../lib/comexCatalog";
+  import { pickupLabel } from "../lib/labels";
   import ShowroomMap from "./ShowroomMap.svelte";
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
 
@@ -215,7 +216,7 @@
           <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:6px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div style="font-weight:700;">{o.item_name}</div>
-              <span style="font-size:0.68rem; padding:2px 8px; border-radius:99px; background:rgba(217,119,6,0.2); color:#fde68a;">{o.escrow_status}</span>
+              <span style="font-size:0.68rem; padding:2px 8px; border-radius:99px; background:rgba(217,119,6,0.2); color:#fde68a;">{pickupLabel(o.escrow_status)}</span>
             </div>
             <div style="font-size:0.75rem; opacity:0.8;">{o.order_code} • {o.vendor_name} • {Number(o.gross_pi).toFixed(4)} π</div>
             {#if savedPins[o.order_code] && o.escrow_status === "PAID_ESCROW"}

@@ -184,3 +184,15 @@ test("the business types on screen are the ones the server prices", () => {
   const server = readFileSync(new URL("../api/vendors.js", import.meta.url), "utf8");
   for (const [, type] of server.matchAll(/vendorType === "(\w+)"/g)) assert.match(screen("VendorTab.svelte"), new RegExp(`value: "${type}"`));
 });
+
+test("a list that could not load says so instead of looking empty", async () => {
+  const { orderStore, offers } = app;
+  server = () => [0];
+  await orderStore.loadOrders();
+  await offers.loadP2p();
+  assert.deepEqual([orderStore.failed, offers.failed, orderStore.loading, offers.loading], [true, true, false, false]);
+  server = () => [200, { orders: [], listings: [] }];
+  await orderStore.loadOrders();
+  await offers.loadP2p();
+  assert.deepEqual([orderStore.failed, offers.failed], [false, false]);
+});
