@@ -56,9 +56,9 @@ module.exports = async function handler(req, res) {
 
       // Weight is gold this person still holds from confirmed orders. The app cannot set it.
       const held = await sql`
-        SELECT COALESCE(SUM(CASE WHEN order_type = 'SELL_GOLD' THEN -cmxgold_amount ELSE cmxgold_amount END), 0) AS cmx
+        SELECT COALESCE(SUM(CASE WHEN order_type = 'BUY_GOLD' THEN cmxgold_amount ELSE -cmxgold_amount END), 0) AS cmx
         FROM orders
-        WHERE LOWER(pi_username) = ${user} AND order_type IN ('BUY_GOLD', 'SELL_GOLD') AND status IN ('PENDING', 'COMPLETED', 'SHIPPED')
+        WHERE LOWER(pi_username) = ${user} AND order_type IN ('BUY_GOLD', 'SELL_GOLD', 'PHYSICAL_CLAIM') AND status IN ('PENDING', 'COMPLETED', 'SHIPPED')
       `;
       const weight = Math.max(0, Number(held[0]?.cmx || 0));
       if (weight <= 0) return res.status(400).json({ error: "Hold CMXGOLD to vote (1 CMX = 1 Vote)" });

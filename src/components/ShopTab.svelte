@@ -13,6 +13,7 @@
   let shopView = $state<"boutique" | "vendors">(typeof window !== "undefined" && window.location.hash === "#/stores" ? "vendors" : "boutique");
   const filteredItems = $derived(
     comex.mergedCatalog.filter((i) => {
+      if (comex.selectedAutoSaveVendor === "COMEX_VAULT" && (i as any).vendor_id) return false;
       if (comex.selectedAutoSaveVendor) {
         const vMatch = comex.verifiedVendors.find((v) => v.slug === comex.selectedAutoSaveVendor);
         if (vMatch && Number((i as any).vendor_id) !== Number(vMatch.id)) return false;
@@ -55,7 +56,7 @@
   </div>
   <PopUpDropEvent mode="banner" />
   <div style="margin-bottom: 10px;">
-    <SelectSheet title="Filter Boutique Store" bind:value={comex.selectedStoreFilter} options={[{ value: "ALL", label: "All Stores & COMEX Vault" }, { value: "COMEX_VAULT", label: "COMEX Vault Direct" }, ...comex.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
+    <SelectSheet title="Filter Boutique Store" bind:value={comex.selectedAutoSaveVendor} options={[{ value: "", label: "All Stores & COMEX Vault" }, { value: "COMEX_VAULT", label: "COMEX Vault Direct" }, ...comex.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
   </div>
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px;">
     <button type="button" class="seg-btn {category === 'ALL' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "ALL"; styleFilter = "ALL"; }}>

@@ -195,7 +195,7 @@
         <label for="autosave-store" style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">
           Store / Shop
         </label>
-        <SelectSheet title="Display Currency" bind:value={comex.localCcy} options={["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].map((c) => ({ value: c, label: c }))} onchange={() => comex.loadVault()} />
+        <SelectSheet title="Display Currency" bind:value={comex.localCcy} options={["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].map((c) => ({ value: c, label: c }))} onchange={(c) => comex.loadVault(c)} />
       </div>
       <div class="quote-strip" style="margin-bottom: 14px;">
         <span>Plan <strong>#{activePlan.serviceId}</strong> (+{activePlan.gramsMonthly}g/mo)</span>

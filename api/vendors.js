@@ -334,7 +334,7 @@ module.exports = async (req, res) => {
         const id = "v" + vendorId + "_" + Date.now().toString(36);
         const name = cleanText(body.name, 80);
         if (!name) return res.status(400).json({ error: "Product name required" });
-        const purity = body.purity === "999 (24K)" ? "999 (24K)" : "916 (22K)";
+        const purity = ["999 (24K)", "750 (18K)"].includes(body.purity) ? body.purity : "916 (22K)";
         const category = body.category === "BULLION" ? "BULLION" : "JEWELLERY";
         const allowedStyles = ["WAFER", "INGOT", "CHARM", "RING", "BRACELET"];
         const style = allowedStyles.includes(body.style) ? body.style : "RING";

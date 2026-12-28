@@ -306,8 +306,10 @@ class ComexStore {
       this.notify(`Updated @${pi_username} loyalty profile!`);
     }
   }
-  async loadVault() {
-    const r = await fetch("/api/vault");
+  chosenCcy = "";
+  async loadVault(ccy?: string) {
+    if (ccy) this.chosenCcy = ccy;
+    const r = await fetch("/api/vault" + (this.chosenCcy ? "?ccy=" + encodeURIComponent(this.chosenCcy) : ""));
     if (!r.ok) return;
     const d = await r.json();
     this.spotGram = Number(d.goldUsdPerGram) || 117.05;

@@ -17,7 +17,7 @@
   let opt3 = $state("");
 
   const isAdmin = $derived(Boolean((comex as any).isAdmin || (comex as any).isStaff));
-  const userWeight = $derived(Number((comex as any).cmxBalance || comex.orders.reduce((s, o) => s + Number(o.cmxgold_amount || 0), 0)));
+  const userWeight = $derived(Math.max(0, comex.orders.filter((o) => ["BUY_GOLD", "SELL_GOLD", "PHYSICAL_CLAIM"].includes(o.order_type) && ["PENDING", "COMPLETED", "SHIPPED"].includes(o.status)).reduce((s, o) => s + (o.order_type === "BUY_GOLD" ? 1 : -1) * Number(o.cmxgold_amount || 0), 0)));
 
   async function loadDao() {
     try {

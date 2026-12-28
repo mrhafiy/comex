@@ -255,7 +255,7 @@
       </div>
     {:else}
       <div style="display:grid; gap:12px;">
-        <SelectSheet title="Active Store" bind:value={activeVendorId} options={myVendors.map((v: any) => ({ value: v.id, label: v.shop_name, sub: v.status }))} />
+        <SelectSheet title="Active Store" bind:value={activeVendorId} options={myStores.map((v: any) => ({ value: v.id, label: v.shop_name, sub: v.status }))} />
 
         <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
           <div style="font-weight:700; font-size:0.86rem;">Add Product</div>

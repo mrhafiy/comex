@@ -14,7 +14,8 @@ const COUNTRY_TO_CCY = {
 module.exports = async (req, res) => {
   if (!rateLimit(req, res, { key: req.method === "GET" ? "vault_read" : "vault_write", max: req.method === "GET" ? 60 : 25, windowMs: 60000 })) return;
   const country = (req.headers["x-vercel-ip-country"] || "MY").toUpperCase();
-  const localCcy = COUNTRY_TO_CCY[country] || "USD";
+  const asked = String(req.query?.ccy || "").toUpperCase();
+  let localCcy = ["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].includes(asked) ? asked : COUNTRY_TO_CCY[country] || "USD";
 
   let fxRate = localCcy === "MYR" ? 4.45 : 1;
 
@@ -29,6 +30,7 @@ module.exports = async (req, res) => {
     }
   } catch (e) {}
 
+  if (fxRate === 1) localCcy = "USD";
   const usdPerToken = unitUsd(goldUsdPerGram);
   const ADMIN_USER = (process.env.ADMIN_PI_USERNAME || "").toLowerCase();
   const quote = {
