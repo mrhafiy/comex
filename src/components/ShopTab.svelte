@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { comex, CATALOG } from "../stores/comex.svelte";
+  import { session } from "../stores/session.svelte";
+  import { market } from "../stores/market.svelte";
+  import { offers } from "../stores/offers.svelte";
+  import { shop } from "../stores/shop.svelte";
+  import { CATALOG } from "../lib/comexCatalog";
   import type { CatalogItem } from "../types/comex";
   import PieceThumb from "./PieceThumb.svelte";
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
@@ -12,10 +16,10 @@
   let checkoutOpen = $state(false);
   let shopView = $state<"boutique" | "vendors">(typeof window !== "undefined" && window.location.hash === "#/stores" ? "vendors" : "boutique");
   const filteredItems = $derived(
-    comex.mergedCatalog.filter((i) => {
-      if (comex.selectedAutoSaveVendor === "COMEX_VAULT" && (i as any).vendor_id) return false;
-      if (comex.selectedAutoSaveVendor) {
-        const vMatch = comex.verifiedVendors.find((v) => v.slug === comex.selectedAutoSaveVendor);
+    shop.mergedCatalog.filter((i) => {
+      if (shop.selectedAutoSaveVendor === "COMEX_VAULT" && (i as any).vendor_id) return false;
+      if (shop.selectedAutoSaveVendor) {
+        const vMatch = shop.verifiedVendors.find((v) => v.slug === shop.selectedAutoSaveVendor);
         if (vMatch && Number((i as any).vendor_id) !== Number(vMatch.id)) return false;
       }
       if (category !== "ALL" && i.category !== category) return false;
@@ -24,26 +28,26 @@
       return true;
     })
   );
-  const totalCmx = $derived(comex.selectedPiece.cmx * comex.pieceQty);
-  const totalGrams = $derived((comex.selectedPiece.grams * comex.pieceQty).toFixed(2));
-  const totalFeeUsd = $derived(comex.selectedPiece.fee * comex.pieceQty);
-  const availLoyaltyCmx = $derived(Number(comex.profile?.loyalty_cmx || 0));
+  const totalCmx = $derived(shop.selectedPiece.cmx * shop.pieceQty);
+  const totalGrams = $derived((shop.selectedPiece.grams * shop.pieceQty).toFixed(2));
+  const totalFeeUsd = $derived(shop.selectedPiece.fee * shop.pieceQty);
+  const availLoyaltyCmx = $derived(Number(session.profile?.loyalty_cmx || 0));
   const price = (loyaltyCmx: number) =>
-    shopCharge({ mode: comex.shopPayMode, cmx: comex.selectedPiece.cmx, fee: comex.selectedPiece.fee, qty: comex.pieceQty, unit: comex.unitUsd, loyaltyCmx });
+    shopCharge({ mode: shop.shopPayMode, cmx: shop.selectedPiece.cmx, fee: shop.selectedPiece.fee, qty: shop.pieceQty, unit: market.unitUsd, loyaltyCmx });
   const usableLoyaltyCmx = $derived(price(availLoyaltyCmx).redeemCmx);
-  const loyaltyDiscountUsd = $derived(comex.useLoyaltyDiscount ? usableLoyaltyCmx * comex.unitUsd : 0);
-  const finalPayableUsd = $derived(price(comex.useLoyaltyDiscount ? availLoyaltyCmx : 0).chargeUsd);
+  const loyaltyDiscountUsd = $derived(shop.useLoyaltyDiscount ? usableLoyaltyCmx * market.unitUsd : 0);
+  const finalPayableUsd = $derived(price(shop.useLoyaltyDiscount ? availLoyaltyCmx : 0).chargeUsd);
   function openCheckout(item: CatalogItem) {
-    comex.selectedPiece = item;
-    comex.pieceQty = 1;
-    comex.useLoyaltyDiscount = false;
+    shop.selectedPiece = item;
+    shop.pieceQty = 1;
+    shop.useLoyaltyDiscount = false;
     checkoutOpen = true;
   }
 </script>
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;background:#efe7d6;padding:4px;border-radius:10px;">
   <button type="button" class="seg-btn {shopView === 'boutique' ? 'active' : ''}" style="padding:7px;font-size:0.76rem;" onclick={() => (shopView = "boutique")}>Boutique</button>
-  <button type="button" class="seg-btn {shopView === 'vendors' ? 'active' : ''}" style="padding:7px;font-size:0.76rem;" onclick={() => (shopView = "vendors")}>Vendors ({comex.verifiedVendors.length})</button>
+  <button type="button" class="seg-btn {shopView === 'vendors' ? 'active' : ''}" style="padding:7px;font-size:0.76rem;" onclick={() => (shopView = "vendors")}>Vendors ({shop.verifiedVendors.length})</button>
 </div>
 
 {#if shopView === "vendors"}
@@ -56,11 +60,11 @@
   </div>
   <PopUpDropEvent mode="banner" />
   <div style="margin-bottom: 10px;">
-    <SelectSheet title="Filter Boutique Store" bind:value={comex.selectedAutoSaveVendor} options={[{ value: "", label: "All Stores & COMEX Vault" }, { value: "COMEX_VAULT", label: "COMEX Vault Direct" }, ...comex.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
+    <SelectSheet title="Filter Boutique Store" bind:value={shop.selectedAutoSaveVendor} options={[{ value: "", label: "All Stores & COMEX Vault" }, { value: "COMEX_VAULT", label: "COMEX Vault Direct" }, ...shop.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
   </div>
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px;">
     <button type="button" class="seg-btn {category === 'ALL' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "ALL"; styleFilter = "ALL"; }}>
-      All ({comex.mergedCatalog.length})
+      All ({shop.mergedCatalog.length})
     </button>
     <button type="button" class="seg-btn {category === 'BULLION' ? 'active' : ''}" style="padding: 9px 6px;" onclick={() => { category = "BULLION"; styleFilter = "ALL"; }}>
       999 Wafers
@@ -119,7 +123,7 @@
           <div style="font-size: 0.75rem; color: #44403c; line-height: 1.45;">
             <div>{item.purity} • <strong>{item.grams.toFixed(2)}g</strong> ({item.cmx} CMX)</div>
             <div>
-              <span style="color: #b45309; font-weight: 700;">Est. ${(item.cmx * comex.unitUsd + item.fee).toFixed(2)} {comex.fmtLocal(item.cmx * comex.unitUsd + item.fee)}</span>
+              <span style="color: #b45309; font-weight: 700;">Est. ${(item.cmx * market.unitUsd + item.fee).toFixed(2)} {market.fmtLocal(item.cmx * market.unitUsd + item.fee)}</span>
               <span style="color: #78716c;"> (incl. ${item.fee} upah)</span>
             </div>
           </div>
@@ -135,79 +139,79 @@
     <div class="modal-sheet">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
         <div>
-          <div class="panel-head" style="margin-bottom: 2px;">{comex.selectedPiece.name}</div>
+          <div class="panel-head" style="margin-bottom: 2px;">{shop.selectedPiece.name}</div>
           <div style="font-size: 0.72rem; font-weight: 600; color: #065f46;">
-            Sold by: {(comex.selectedPiece as any).vendor_name ? `${(comex.selectedPiece as any).vendor_name} • 6-Digit PIN Escrow` : "COMEX Official Vault"}
+            Sold by: {(shop.selectedPiece as any).vendor_name ? `${(shop.selectedPiece as any).vendor_name} • 6-Digit PIN Escrow` : "COMEX Official Vault"}
           </div>
         </div>
         <button class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (checkoutOpen = false)}>Close</button>
       </div>
       <div class="seg-grid" style="grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
-        <button type="button" class="seg-btn {comex.shopPayMode === 'REDEEM_CMX' ? 'active' : ''}" onclick={() => (comex.shopPayMode = "REDEEM_CMX")}>
+        <button type="button" class="seg-btn {shop.shopPayMode === 'REDEEM_CMX' ? 'active' : ''}" onclick={() => (shop.shopPayMode = "REDEEM_CMX")}>
           Redeem CMXGOLD
         </button>
-        <button type="button" class="seg-btn {comex.shopPayMode === 'DIRECT_ORDER' ? 'active' : ''}" onclick={() => (comex.shopPayMode = "DIRECT_ORDER")}>
+        <button type="button" class="seg-btn {shop.shopPayMode === 'DIRECT_ORDER' ? 'active' : ''}" onclick={() => (shop.shopPayMode = "DIRECT_ORDER")}>
           Direct Purchase
         </button>
       </div>
       <div class="seg-grid" style="grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;">
-        <button type="button" class="seg-btn {comex.fulfillMode === 'COUNTER_PICKUP' ? 'active' : ''}" onclick={() => (comex.fulfillMode = "COUNTER_PICKUP")}>
+        <button type="button" class="seg-btn {shop.fulfillMode === 'COUNTER_PICKUP' ? 'active' : ''}" onclick={() => (shop.fulfillMode = "COUNTER_PICKUP")}>
           Shop Pickup
         </button>
-        <button type="button" class="seg-btn {comex.fulfillMode === 'DELIVERY' ? 'active' : ''}" onclick={() => (comex.fulfillMode = "DELIVERY")}>
+        <button type="button" class="seg-btn {shop.fulfillMode === 'DELIVERY' ? 'active' : ''}" onclick={() => (shop.fulfillMode = "DELIVERY")}>
           Insured Courier
         </button>
       </div>
-      {#if comex.fulfillMode === "DELIVERY"}
+      {#if shop.fulfillMode === "DELIVERY"}
         <label for="shop-name">Recipient Full Name</label>
-        <input id="shop-name" bind:value={comex.custName} placeholder="Full name on ID" />
+        <input id="shop-name" bind:value={session.custName} placeholder="Full name on ID" />
         <label for="shop-phone">Contact Number</label>
-        <input id="shop-phone" bind:value={comex.custPhone} placeholder="+60..." />
+        <input id="shop-phone" bind:value={session.custPhone} placeholder="+60..." />
         <label for="shop-addr">Shipping Address</label>
-        <input id="shop-addr" bind:value={comex.custAddr} placeholder="Street, Postcode, City, State" />
+        <input id="shop-addr" bind:value={session.custAddr} placeholder="Street, Postcode, City, State" />
       {/if}
       <label for="shop-qty">Piece Quantity</label>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><button type="button" class="act-btn" style="padding:6px 12px;background:#e7dec8;color:#1c1917;" onclick={() => (comex.pieceQty = Math.max(1, comex.pieceQty - 1))}>-</button><strong style="min-width:24px;text-align:center;">{comex.pieceQty}</strong><button type="button" class="act-btn" style="padding:6px 12px;" onclick={() => (comex.pieceQty = (comex.selectedPiece as any).vendor_id ? 1 : comex.pieceQty + 1)}>+</button></div>
-      {#if comex.pioneer && usableLoyaltyCmx > 0}
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><button type="button" class="act-btn" style="padding:6px 12px;background:#e7dec8;color:#1c1917;" onclick={() => (shop.pieceQty = Math.max(1, shop.pieceQty - 1))}>-</button><strong style="min-width:24px;text-align:center;">{shop.pieceQty}</strong><button type="button" class="act-btn" style="padding:6px 12px;" onclick={() => (shop.pieceQty = (shop.selectedPiece as any).vendor_id ? 1 : shop.pieceQty + 1)}>+</button></div>
+      {#if session.pioneer && usableLoyaltyCmx > 0}
         <button
           type="button"
-          onclick={() => (comex.useLoyaltyDiscount = !comex.useLoyaltyDiscount)}
-          style="width: 100%; text-align: left; margin-top: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid {comex.useLoyaltyDiscount ? '#065f46' : '#d6cbb5'}; background: {comex.useLoyaltyDiscount ? '#ecfdf5' : '#faf6ee'}; color: #064e3b; display: flex; justify-content: space-between; align-items: center; cursor: pointer;"
+          onclick={() => (shop.useLoyaltyDiscount = !shop.useLoyaltyDiscount)}
+          style="width: 100%; text-align: left; margin-top: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid {shop.useLoyaltyDiscount ? '#065f46' : '#d6cbb5'}; background: {shop.useLoyaltyDiscount ? '#ecfdf5' : '#faf6ee'}; color: #064e3b; display: flex; justify-content: space-between; align-items: center; cursor: pointer;"
         >
           <span style="font-size: 0.75rem; font-weight: 600;">
-            {comex.useLoyaltyDiscount ? "✓ Loyalty Discount Applied" : "Apply Loyalty CMXGOLD Rebate"}
+            {shop.useLoyaltyDiscount ? "✓ Loyalty Discount Applied" : "Apply Loyalty CMXGOLD Rebate"}
             <span style="display: block; font-size: 0.68rem; color: #57534e; font-weight: 400;">
-              Use {usableLoyaltyCmx.toFixed(4)} CMX (-${(usableLoyaltyCmx * comex.unitUsd).toFixed(2)} {comex.fmtLocal(usableLoyaltyCmx * comex.unitUsd)})
+              Use {usableLoyaltyCmx.toFixed(4)} CMX (-${(usableLoyaltyCmx * market.unitUsd).toFixed(2)} {market.fmtLocal(usableLoyaltyCmx * market.unitUsd)})
             </span>
           </span>
-          <span class="tag-verified">{comex.useLoyaltyDiscount ? "APPLIED" : "USE"}</span>
+          <span class="tag-verified">{shop.useLoyaltyDiscount ? "APPLIED" : "USE"}</span>
         </button>
       {/if}
-      {#if comex.shopPayMode === "REDEEM_CMX"}
+      {#if shop.shopPayMode === "REDEEM_CMX"}
         <div style="font-size: 0.72rem; color: #57534e; margin: 10px 0 8px; word-break: break-all;">
-          First send {totalCmx} CMXGOLD to <strong>{comex.escrowAddr}</strong>
-          {#if comex.depositNote} with the note <strong>{comex.depositNote}</strong>{/if}
+          First send {totalCmx} CMXGOLD to <strong>{market.escrowAddr}</strong>
+          {#if offers.depositNote} with the note <strong>{offers.depositNote}</strong>{/if}
         </div>
         <label for="redeem-wallet">Your wallet</label>
-        <input id="redeem-wallet" bind:value={comex.wallet} placeholder="Wallet you sent from" />
+        <input id="redeem-wallet" bind:value={session.wallet} placeholder="Wallet you sent from" />
         <label for="redeem-ref">Transfer reference</label>
-        <input id="redeem-ref" bind:value={comex.redeemRef} placeholder="Paste reference" />
+        <input id="redeem-ref" bind:value={shop.redeemRef} placeholder="Paste reference" />
       {/if}
       <div class="quote-strip" style="margin: 14px 0;">
-        {#if comex.shopPayMode === "REDEEM_CMX"}
+        {#if shop.shopPayMode === "REDEEM_CMX"}
           <span>Redeem: <strong>{totalCmx} CMX ({totalGrams}g)</strong></span>
-          <span>Workmanship: <strong>${finalPayableUsd.toFixed(2)} {comex.fmtLocal(finalPayableUsd)}</strong></span>
+          <span>Workmanship: <strong>${finalPayableUsd.toFixed(2)} {market.fmtLocal(finalPayableUsd)}</strong></span>
         {:else}
-          <span>Weight: <strong>{totalGrams}g ({comex.selectedPiece.purity})</strong></span>
-          <span>Total: <strong>${finalPayableUsd.toFixed(2)} {comex.fmtLocal(finalPayableUsd)}</strong></span>
+          <span>Weight: <strong>{totalGrams}g ({shop.selectedPiece.purity})</strong></span>
+          <span>Total: <strong>${finalPayableUsd.toFixed(2)} {market.fmtLocal(finalPayableUsd)}</strong></span>
         {/if}
       </div>
-      <button class="cta-gold" onclick={() => { checkoutOpen = false; comex.handleShopCheckout(); }}>
-        {!comex.pioneer
+      <button class="cta-gold" onclick={() => { checkoutOpen = false; shop.handleShopCheckout(); }}>
+        {!session.pioneer
           ? "Sign in with Pi to Order"
-          : comex.shopPayMode === "REDEEM_CMX"
-            ? `Redeem ${comex.pieceQty} × ${comex.selectedPiece.name}`
-            : `Order ${comex.pieceQty} × ${comex.selectedPiece.name}`}
+          : shop.shopPayMode === "REDEEM_CMX"
+            ? `Redeem ${shop.pieceQty} × ${shop.selectedPiece.name}`
+            : `Order ${shop.pieceQty} × ${shop.selectedPiece.name}`}
       </button>
     </div>
   </div>

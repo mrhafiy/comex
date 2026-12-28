@@ -1,7 +1,9 @@
 <script lang="ts">
 import { onDestroy } from "svelte";
 import jsQR from "jsqr";
-import { comex } from "../stores/comex.svelte";
+import { ui } from "../stores/ui.svelte";
+import { session, api } from "../stores/session.svelte";
+import { refreshAll } from "../stores/app";
 
 let scanning = $state(false);
 let scanInput = $state("");
@@ -25,7 +27,7 @@ async function startCam() {
     scanning = true;
     await new Promise((r) => setTimeout(r, 60));
     if (videoEl) { videoEl.srcObject = stream; await videoEl.play(); rafId = requestAnimationFrame(tick); }
-  } catch { comex.notify("Camera blocked — paste QR text below."); }
+  } catch { ui.notify("Camera blocked — paste QR text below."); }
 }
 
 function stopCam() {
@@ -61,21 +63,21 @@ async function awardStamps() {
   if (!scannedUser) return;
   busy = true;
   const bonus = Number((stampQty * 0.25).toFixed(4));
-  const res = await fetch("/api/orders", { method: "POST", headers: comex.authHeaders(), body: JSON.stringify({ action: "award_stamps", pi_username: scannedUser, stamps: stampQty, bonus_cmx: bonus }) });
+  const res = await api.post("/api/orders", { action: "award_stamps", pi_username: scannedUser, stamps: stampQty, bonus_cmx: bonus });
   const d = await res.json().catch(() => ({}));
   busy = false;
-  if (res.ok && d.ok) { doneMsg = "@" + scannedUser + " +" + stampQty + " stamp(s) (+" + bonus + " CMX)"; await comex.refreshAll(); }
-  else { comex.notify(d.error || "Award failed"); }
+  if (res.ok && d.ok) { doneMsg = "@" + scannedUser + " +" + stampQty + " stamp(s) (+" + bonus + " CMX)"; await refreshAll(); }
+  else { ui.notify(d.error || "Award failed"); }
 }
 
 async function confirmPickup() {
   if (!scannedOrder) return;
   busy = true;
-  const res = await fetch("/api/orders", { method: "POST", headers: comex.authHeaders(), body: JSON.stringify({ action: "fulfill_order", order_code: scannedOrder, fulfillment_note: "Counter QR Pickup by @" + (comex.pioneer || "staff") }) });
+  const res = await api.post("/api/orders", { action: "fulfill_order", order_code: scannedOrder, fulfillment_note: "Counter QR Pickup by @" + (session.pioneer || "staff") });
   const d = await res.json().catch(() => ({}));
   busy = false;
-  if (res.ok && d.ok) { doneMsg = "Pickup confirmed: " + scannedOrder; await comex.refreshAll(); }
-  else { comex.notify(d.error || "Pickup failed"); }
+  if (res.ok && d.ok) { doneMsg = "Pickup confirmed: " + scannedOrder; await refreshAll(); }
+  else { ui.notify(d.error || "Pickup failed"); }
 }
 
 function reset() { stopCam(); step = "IDLE"; scanInput = ""; doneMsg = ""; }

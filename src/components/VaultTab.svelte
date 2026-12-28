@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { comex } from "../stores/comex.svelte";
+  import { session } from "../stores/session.svelte";
+  import { market } from "../stores/market.svelte";
+  import { orderStore } from "../stores/orders.svelte";
   import QRCode from "qrcode";
   import User from "./User.svelte";
   import GoldChart from "./GoldChart.svelte";
@@ -15,8 +17,8 @@
     orderQrSvg = await QRCode.toString("COMEX_ORDER|" + code + "|@" + user, { type: "svg", margin: 1, width: 140, color: { dark: "#064e3b", light: "#ffffff" } });
   }
   const myOrders = $derived(
-    comex.pioneer
-      ? comex.orders.filter((o) => o.pi_username.toLowerCase() === comex.pioneer.toLowerCase())
+    session.pioneer
+      ? orderStore.orders.filter((o) => o.pi_username.toLowerCase() === session.pioneer.toLowerCase())
       : []
   );
 </script>
@@ -29,9 +31,9 @@
 
 <Dao />
 
-<GoldChart spotGram={comex.spotGram} fmtLocal={comex.fmtLocal} />
+<GoldChart spotGram={market.spotGram} fmtLocal={market.fmtLocal} />
 
-{#if comex.pioneer}
+{#if session.pioneer}
   <div class="panel">
     <div class="panel-head">Orders ({myOrders.length})</div>
     {#if myOrders.length === 0}

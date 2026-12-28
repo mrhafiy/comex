@@ -1,15 +1,22 @@
 <script lang="ts">
   import SelectSheet from "./SelectSheet.svelte";
-  import { comex, AUTOSAVE_PLANS } from "../stores/comex.svelte";
+  import { ui } from "../stores/ui.svelte";
+  import { session } from "../stores/session.svelte";
+  import { market } from "../stores/market.svelte";
+  import { orderStore } from "../stores/orders.svelte";
+  import { offers } from "../stores/offers.svelte";
+  import { shop } from "../stores/shop.svelte";
+  import { trade } from "../stores/trade.svelte";
+  import { AUTOSAVE_PLANS } from "../lib/comexCatalog";
 
   let tradeModal = $state(false);
   let subModal = $state(false);
   let showAdv = $state(false);
 
-  const unitRate = $derived(comex.tradeSide === "BUY" ? comex.unitUsd : comex.buybackUsd);
-  const estTotal = $derived(comex.buyQty * unitRate);
-  const goalPct = $derived(Math.min(100, Math.round((comex.mySavedGrams / comex.goalGrams) * 100)));
-  const activePlan = $derived(AUTOSAVE_PLANS.find((p) => p.serviceId === comex.selectedPlanId) || AUTOSAVE_PLANS[1]);
+  const unitRate = $derived(trade.tradeSide === "BUY" ? market.unitUsd : market.buybackUsd);
+  const estTotal = $derived(trade.buyQty * unitRate);
+  const goalPct = $derived(Math.min(100, Math.round((orderStore.mySavedGrams / trade.goalGrams) * 100)));
+  const activePlan = $derived(AUTOSAVE_PLANS.find((p) => p.serviceId === trade.selectedPlanId) || AUTOSAVE_PLANS[1]);
 </script>
 
 <div class="vault-hero">
@@ -21,15 +28,15 @@
   <div style="text-align: center;">
     <div class="price-eyebrow">999 Gold Savings • 0.01g Unit</div>
     <div class="price-main">
-      ${comex.unitUsd.toFixed(2)} <span style="font-size: 1rem; -webkit-text-fill-color: #cbd5e1;">USD</span>
+      ${market.unitUsd.toFixed(2)} <span style="font-size: 1rem; -webkit-text-fill-color: #cbd5e1;">USD</span>
     </div>
     <div class="price-sub">
-      {comex.fmtLocal(comex.unitUsd)} {comex.localCcy !== "USD" ? "•" : ""} Spot ${comex.spotGram.toFixed(2)}/g
+      {market.fmtLocal(market.unitUsd)} {market.localCcy !== "USD" ? "•" : ""} Spot ${market.spotGram.toFixed(2)}/g
     </div>
   </div>
   <div class="metrics">
-    <div class="metric-box"><span>999 Gold (24K)</span><strong>${comex.spotGram.toFixed(2)}/g</strong></div>
-    <div class="metric-box"><span>916 Jewellery (22K)</span><strong>${(comex.spotGram * 0.935).toFixed(2)}/g</strong></div>
+    <div class="metric-box"><span>999 Gold (24K)</span><strong>${market.spotGram.toFixed(2)}/g</strong></div>
+    <div class="metric-box"><span>916 Jewellery (22K)</span><strong>${(market.spotGram * 0.935).toFixed(2)}/g</strong></div>
   </div>
 </div>
 
@@ -40,8 +47,8 @@
       {#each [1, 5, 10] as g}
         <button
           class="act-btn"
-          style="background: {comex.goalGrams === g ? '#064e3b' : '#e7dec8'}; color: {comex.goalGrams === g ? '#fef3c7' : '#44403c'};"
-          onclick={() => (comex.goalGrams = g)}
+          style="background: {trade.goalGrams === g ? '#064e3b' : '#e7dec8'}; color: {trade.goalGrams === g ? '#fef3c7' : '#44403c'};"
+          onclick={() => (trade.goalGrams = g)}
         >
           {g}g
         </button>
@@ -49,21 +56,21 @@
     </div>
   </div>
   <div style="font-size: 0.78rem; color: #57534e; margin-bottom: 8px;">
-    Accumulated: <strong style="color: #064e3b;">{comex.mySavedGrams.toFixed(3)}g</strong> / <strong>{comex.goalGrams.toFixed(2)}g</strong> ({goalPct}%)
+    Accumulated: <strong style="color: #064e3b;">{orderStore.mySavedGrams.toFixed(3)}g</strong> / <strong>{trade.goalGrams.toFixed(2)}g</strong> ({goalPct}%)
   </div>
   <div style="width: 100%; height: 10px; background: #efe7d6; border-radius: 999px; overflow: hidden;">
     <div style="width: {goalPct}%; height: 100%; background: linear-gradient(90deg, #065f46, #d97706); transition: width 0.3s ease;"></div>
   </div>
 
-  {#if comex.mySavedGrams >= 1}
+  {#if orderStore.mySavedGrams >= 1}
     <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #ede4d3;">
       <div style="font-size: 0.72rem; font-weight: 700; color: #064e3b; margin-bottom: 8px;">
-        🎉 {comex.mySavedGrams.toFixed(2)}g Matured — Choose Exit Path:
+        🎉 {orderStore.mySavedGrams.toFixed(2)}g Matured — Choose Exit Path:
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-        <button type="button" class="act-btn" style="padding: 8px 4px;" onclick={() => (comex.tab = "shop")}>Redeem 1g</button>
-        <button type="button" class="act-btn" style="padding: 8px 4px; background: #fef3c7; color: #92400e;" onclick={() => { comex.tradeSide = "SELL"; tradeModal = true; }}>Sell Back</button>
-        <button type="button" class="act-btn" style="padding: 8px 4px; background: #e7dec8; color: #1c1917;" onclick={() => (comex.tab = "p2p")}>List P2P</button>
+        <button type="button" class="act-btn" style="padding: 8px 4px;" onclick={() => (ui.tab = "shop")}>Redeem 1g</button>
+        <button type="button" class="act-btn" style="padding: 8px 4px; background: #fef3c7; color: #92400e;" onclick={() => { trade.tradeSide = "SELL"; tradeModal = true; }}>Sell Back</button>
+        <button type="button" class="act-btn" style="padding: 8px 4px; background: #e7dec8; color: #1c1917;" onclick={() => (ui.tab = "p2p")}>List P2P</button>
       </div>
     </div>
   {/if}
@@ -81,9 +88,9 @@
     {#each AUTOSAVE_PLANS as plan (plan.serviceId)}
       <button
         type="button"
-        class="seg-btn {comex.selectedPlanId === plan.serviceId ? 'active' : ''}"
+        class="seg-btn {trade.selectedPlanId === plan.serviceId ? 'active' : ''}"
         style="padding: 10px 6px;"
-        onclick={() => (comex.selectedPlanId = plan.serviceId)}
+        onclick={() => (trade.selectedPlanId = plan.serviceId)}
       >
         <div style="font-size: 0.86rem; font-weight: 700;">{plan.piMonthly} π/mo</div>
         <div style="font-size: 0.66rem; color: #b45309; margin-top: 2px;">+{plan.gramsMonthly}g ({plan.cmxMonthly} CMX)</div>
@@ -103,7 +110,7 @@
     style="background: linear-gradient(135deg, #065f46 0%, #022c22 100%); color: #fef3c7; border: 1px solid #d97706;"
     onclick={() => (subModal = true)}
   >
-    {comex.activeSubServiceId === activePlan.serviceId
+    {trade.activeSubServiceId === activePlan.serviceId
       ? `✓ Subscribed to #${activePlan.serviceId} (${activePlan.piMonthly} π/mo)`
       : `Subscribe ${activePlan.piMonthly} π/mo (Service #${activePlan.serviceId})`}
   </button>
@@ -111,22 +118,22 @@
 
 <div class="panel">
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 14px;">
-    <button type="button" class="seg-btn {comex.tradeSide === 'BUY' ? 'active' : ''}" onclick={() => (comex.tradeSide = "BUY")}>Buy Gold</button>
-    <button type="button" class="seg-btn {comex.tradeSide === 'SELL' ? 'active' : ''}" onclick={() => (comex.tradeSide = "SELL")}>Sell Back (-3%)</button>
+    <button type="button" class="seg-btn {trade.tradeSide === 'BUY' ? 'active' : ''}" onclick={() => (trade.tradeSide = "BUY")}>Buy Gold</button>
+    <button type="button" class="seg-btn {trade.tradeSide === 'SELL' ? 'active' : ''}" onclick={() => (trade.tradeSide = "SELL")}>Sell Back (-3%)</button>
   </div>
   <div class="seg-grid">
     {#each [1, 10, 50, 100] as q}
-      <button type="button" class="seg-btn {comex.buyQty === q ? 'active' : ''}" onclick={() => (comex.buyQty = q)}>
+      <button type="button" class="seg-btn {trade.buyQty === q ? 'active' : ''}" onclick={() => (trade.buyQty = q)}>
         {(q * 0.01).toFixed(2)}g<br /><span style="font-size: 0.66rem; color: #94a3b8;">{q} CMX</span>
       </button>
     {/each}
   </div>
   <div class="quote-strip">
-    <span>Allocation: <strong>{(comex.buyQty * 0.01).toFixed(2)}g ({comex.buyQty} CMX)</strong></span>
-    <span>Est. Value: <strong>${estTotal.toFixed(2)} {comex.fmtLocal(estTotal)}</strong></span>
+    <span>Allocation: <strong>{(trade.buyQty * 0.01).toFixed(2)}g ({trade.buyQty} CMX)</strong></span>
+    <span>Est. Value: <strong>${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</strong></span>
   </div>
   <button class="cta-gold" onclick={() => (tradeModal = true)}>
-    {comex.tradeSide === "BUY" ? `Acquire ${(comex.buyQty * 0.01).toFixed(2)}g Gold` : `Sell Back ${(comex.buyQty * 0.01).toFixed(2)}g Gold`}
+    {trade.tradeSide === "BUY" ? `Acquire ${(trade.buyQty * 0.01).toFixed(2)}g Gold` : `Sell Back ${(trade.buyQty * 0.01).toFixed(2)}g Gold`}
   </button>
 </div>
 
@@ -136,28 +143,28 @@
     <div class="modal-sheet">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
         <div class="panel-head" style="margin-bottom: 0;">
-          {comex.tradeSide === "BUY" ? "Private Bullion Acquisition" : "Instant Shop Buyback (-3%)"}
+          {trade.tradeSide === "BUY" ? "Private Bullion Acquisition" : "Instant Shop Buyback (-3%)"}
         </div>
         <button class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (tradeModal = false)}>Close</button>
       </div>
 
       <div style="margin-bottom: 10px;">
         <label for="buy-store">Store / Shop</label>
-        <SelectSheet title="Auto-Save Fulfilling Store" bind:value={comex.selectedAutoSaveVendor} options={[{ value: "COMEX_VAULT", label: "COMEX Vault (Direct Reserve)" }, ...comex.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
+        <SelectSheet title="Auto-Save Fulfilling Store" bind:value={shop.selectedAutoSaveVendor} options={[{ value: "COMEX_VAULT", label: "COMEX Vault (Direct Reserve)" }, ...shop.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
       </div>
 
       <label for="buy-qty">Custom Quantity (1 CMXGOLD = 0.01g)</label>
-      <input id="buy-qty" type="number" bind:value={comex.buyQty} min="1" step="1" />
+      <input id="buy-qty" type="number" bind:value={trade.buyQty} min="1" step="1" />
 
-      {#if comex.tradeSide === "SELL"}
+      {#if trade.tradeSide === "SELL"}
         <label for="payout-note">Payout Destination (DuitNow / Bank / Pi Wallet)</label>
-        <input id="payout-note" bind:value={comex.payoutNote} placeholder="e.g. DuitNow +6012... or Maybank 162..." />
+        <input id="payout-note" bind:value={trade.payoutNote} placeholder="e.g. DuitNow +6012... or Maybank 162..." />
         <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 8px; word-break: break-all;">
-          First send {comex.buyQty} CMXGOLD to <strong>{comex.escrowAddr}</strong>
-          {#if comex.depositNote} with the note <strong>{comex.depositNote}</strong>{/if}
+          First send {trade.buyQty} CMXGOLD to <strong>{market.escrowAddr}</strong>
+          {#if offers.depositNote} with the note <strong>{offers.depositNote}</strong>{/if}
         </div>
         <label for="sell-ref">Transfer reference</label>
-        <input id="sell-ref" bind:value={comex.p2pDepositTx} placeholder="Paste reference" />
+        <input id="sell-ref" bind:value={trade.p2pDepositTx} placeholder="Paste reference" />
       {/if}
 
       <div style="margin-bottom: 12px;">
@@ -168,16 +175,16 @@
 
       {#if showAdv}
         <label for="adv-wallet">Pi Wallet Address (G...)</label>
-        <input id="adv-wallet" bind:value={comex.wallet} placeholder="Auto-linked to your Pi Wallet" />
+        <input id="adv-wallet" bind:value={session.wallet} placeholder="Auto-linked to your Pi Wallet" />
       {/if}
 
       <div class="quote-strip">
-        <span>Weight: <strong>{(comex.buyQty * 0.01).toFixed(3)}g</strong></span>
-        <span>Total: <strong>${estTotal.toFixed(2)} {comex.fmtLocal(estTotal)}</strong></span>
+        <span>Weight: <strong>{(trade.buyQty * 0.01).toFixed(3)}g</strong></span>
+        <span>Total: <strong>${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</strong></span>
       </div>
 
-      <button class="cta-gold" onclick={() => { tradeModal = false; comex.handleBuy(); }}>
-        {!comex.pioneer ? "Sign in with Pi to Confirm" : comex.tradeSide === "BUY" ? `Confirm ${(comex.buyQty * 0.01).toFixed(2)}g Gold Order` : `Confirm ${(comex.buyQty * 0.01).toFixed(2)}g Buyback`}
+      <button class="cta-gold" onclick={() => { tradeModal = false; trade.handleBuy(); }}>
+        {!session.pioneer ? "Sign in with Pi to Confirm" : trade.tradeSide === "BUY" ? `Confirm ${(trade.buyQty * 0.01).toFixed(2)}g Gold Order` : `Confirm ${(trade.buyQty * 0.01).toFixed(2)}g Buyback`}
       </button>
     </div>
   </div>
@@ -195,7 +202,7 @@
         <label for="autosave-store" style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">
           Store / Shop
         </label>
-        <SelectSheet title="Display Currency" bind:value={comex.localCcy} options={["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].map((c) => ({ value: c, label: c }))} onchange={(c) => comex.loadVault(c)} />
+        <SelectSheet title="Display Currency" bind:value={market.localCcy} options={["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].map((c) => ({ value: c, label: c }))} onchange={(c) => market.loadVault(c)} />
       </div>
       <div class="quote-strip" style="margin-bottom: 14px;">
         <span>Plan <strong>#{activePlan.serviceId}</strong> (+{activePlan.gramsMonthly}g/mo)</span>
@@ -205,9 +212,9 @@
         type="button"
         class="cta-gold"
         style="background: linear-gradient(135deg, #065f46 0%, #022c22 100%); color: #fef3c7; border: 1px solid #d97706;"
-        onclick={async () => { await comex.handleSubscribe(activePlan); subModal = false; }}
+        onclick={async () => { await trade.handleSubscribe(activePlan); subModal = false; }}
       >
-        {comex.pioneer ? `Confirm ${activePlan.piMonthly} π/mo Auto-Save` : "Sign In With Pi To Confirm"}
+        {session.pioneer ? `Confirm ${activePlan.piMonthly} π/mo Auto-Save` : "Sign In With Pi To Confirm"}
       </button>
     </div>
   </div>

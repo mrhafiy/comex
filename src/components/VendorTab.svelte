@@ -1,7 +1,12 @@
 <script lang="ts">
   import SelectSheet from "./SelectSheet.svelte";
   import { onMount } from "svelte";
-  import { comex, STORE_PLANS } from "../stores/comex.svelte";
+  import { ui } from "../stores/ui.svelte";
+  import { session, api } from "../stores/session.svelte";
+  import { market } from "../stores/market.svelte";
+  import { shop } from "../stores/shop.svelte";
+  import { requestPiPayment } from "../stores/pay";
+  import { STORE_PLANS } from "../lib/comexCatalog";
   import ShowroomMap from "./ShowroomMap.svelte";
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
 
@@ -25,7 +30,7 @@
   let vendorType = $state("GOLDSMITH_916");
   let sellerPlanId = $state<number>(664);
   const SELLER_PLANS = STORE_PLANS;
-  let payoutWallet = $state(comex.wallet || "");
+  let payoutWallet = $state(session.wallet || "");
   let ssmReg = $state("");
   let whatsapp = $state("");
   let branchAddr = $state("");
@@ -53,20 +58,20 @@
 
   async function loadAll() {
     try {
-      const r = await fetch("/api/vendors?mode=directory");
+      const r = await api.get("/api/vendors?mode=directory");
       if (r.ok) {
         const d = await r.json();
         stores = d.vendors || [];
       }
-      if (comex.pioneer) {
-        const g = await fetch("/api/vendors?mode=my_guild", { headers: comex.authHeaders() });
+      if (session.pioneer) {
+        const g = await api.get("/api/vendors?mode=my_guild");
         if (g.ok) {
           const gd = await g.json();
           myStores = gd.guilds || [];
-          isAdmin = Boolean(gd.isAdmin || comex.isOwner);
+          isAdmin = Boolean(gd.isAdmin || session.isOwner);
           if (!activeVendorId && myStores.at(0)) activeVendorId = myStores.at(0).id;
         }
-        const mo = await fetch("/api/vendors?mode=my_orders", { headers: comex.authHeaders() });
+        const mo = await api.get("/api/vendors?mode=my_orders");
         if (mo.ok) {
           const md = await mo.json();
           myOrders = md.orders || [];
@@ -77,8 +82,8 @@
           for (const x of arr) if (x.order_code && x.handover_pin) map[x.order_code] = x.handover_pin;
           savedPins = map;
         } catch {}
-        if (isAdmin || comex.isOwner) {
-          const aq = await fetch("/api/vendors?mode=admin_queue", { headers: comex.authHeaders() });
+        if (isAdmin || session.isOwner) {
+          const aq = await api.get("/api/vendors?mode=admin_queue");
           if (aq.ok) {
             const ad = await aq.json();
             adminQueue = {
@@ -93,19 +98,15 @@
   }
 
   async function postVendor(payload: Record<string, unknown>, okMsg: string) {
-    if (!comex.pioneer) await comex.handleLogin();
-    if (!comex.pioneer) return null;
-    const r = await fetch("/api/vendors", {
-      method: "POST",
-      headers: comex.authHeaders(),
-      body: JSON.stringify(payload)
-    });
+    if (!session.pioneer) await session.handleLogin();
+    if (!session.pioneer) return null;
+    const r = await api.post("/api/vendors", payload);
     const d = await r.json();
     if (!r.ok) {
-      comex.notify(d.error || "Action failed");
+      ui.notify(d.error || "Action failed");
       return null;
     }
-    comex.notify(okMsg);
+    ui.notify(okMsg);
     await loadAll();
     return d;
   }
@@ -117,7 +118,7 @@
         shop_name: shopName,
         vendor_type: vendorType,
         plan_service_id: sellerPlanId,
-        payout_wallet: payoutWallet || comex.wallet,
+        payout_wallet: payoutWallet || session.wallet,
         ssm_reg: ssmReg,
         whatsapp,
         branch_address: branchAddr,
@@ -134,8 +135,8 @@
   }
 
   $effect(() => {
-    if (comex.wallet && !payoutWallet) payoutWallet = comex.wallet;
-    if (comex.pioneer) loadAll();
+    if (session.wallet && !payoutWallet) payoutWallet = session.wallet;
+    if (session.pioneer) loadAll();
   });
   onMount(() => { loadAll(); });
 </script>
@@ -151,11 +152,11 @@
         + Open Store
       </button>
     </div>
-    <div class="seg-grid" style="grid-template-columns: repeat({isAdmin || comex.isOwner ? 4 : 3}, 1fr); gap:6px; width:100%;">
+    <div class="seg-grid" style="grid-template-columns: repeat({isAdmin || session.isOwner ? 4 : 3}, 1fr); gap:6px; width:100%;">
       <button type="button" class="seg-btn {subTab === 'stores' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "stores")}>Stores</button>
       <button type="button" class="seg-btn {subTab === 'orders' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "orders")}>Orders</button>
       <button type="button" class="seg-btn {subTab === 'seller' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "seller")}>Seller</button>
-      {#if isAdmin || comex.isOwner}
+      {#if isAdmin || session.isOwner}
         <button type="button" class="seg-btn {subTab === 'review' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "review")}>Admin</button>
       {/if}
     </div>
@@ -287,7 +288,7 @@
                 vault_bar_serial: prodSerial,
                 request_nft: prodReqNft
               }, prodReqNft ? "Sent for NFT approval!" : "Product listed!");
-              if (r) { prodName = ""; prodSerial = ""; await comex.loadCatalog(); }
+              if (r) { prodName = ""; prodSerial = ""; await shop.loadCatalog(); }
             }}
           >
             List Item
@@ -312,7 +313,7 @@
             vendorId={curStore.id}
             vendorSlug={curStore.slug}
             vendorName={curStore.shop_name}
-            activeEventTitle={comex.verifiedVendors.find((v) => v.id === curStore.id)?.active_event_title || null}
+            activeEventTitle={shop.verifiedVendors.find((v) => v.id === curStore.id)?.active_event_title || null}
             onUpdated={loadAll}
           />
         {/each}
@@ -336,23 +337,23 @@
             class="auth-btn"
             onclick={async () => {
               const chosen = SELLER_PLANS.find((p) => p.id === sellerPlanId) || SELLER_PLANS[1];
-              if (!comex.pioneer) await comex.handleLogin();
-              if (!comex.pioneer) return;
+              if (!session.pioneer) await session.handleLogin();
+              if (!session.pioneer) return;
               try {
                 let paymentId = "";
                 if ((window.Pi as any)?.createSubscription) {
                   const sr = await (window.Pi as any).createSubscription({ serviceId: chosen.id, autoRenew: true });
                   paymentId = sr?.paymentId || "";
                 } else {
-                  ({ paymentId } = await comex.requestPiPayment(
-                    chosen.pi * (comex.piUsdRate || 1),
+                  ({ paymentId } = await requestPiPayment(
+                    chosen.pi * (market.piUsdRate || 1),
                     `COMEX Store Plan #${chosen.id} (${chosen.name})`,
                     { type: "VENDOR_PLAN", serviceId: chosen.id, vendor_id: activeVendorId }
                   ));
                 }
                 await postVendor({ action: "upgrade_plan", vendor_id: activeVendorId, plan_service_id: chosen.id, payment_id: paymentId }, `Plan upgraded to ${chosen.name} (${chosen.feePct} fee)!`);
               } catch (e: any) {
-                comex.notify(e?.message || "Plan payment cancelled.");
+                ui.notify(e?.message || "Plan payment cancelled.");
               }
             }}
           >
@@ -373,7 +374,7 @@
         </div>
       </div>
     {/if}
-  {:else if subTab === "review" && (isAdmin || comex.isOwner)}
+  {:else if subTab === "review" && (isAdmin || session.isOwner)}
     <div style="display:grid; gap:12px;">
       <div style="font-weight:700; font-size:0.86rem;">Pending Store Approvals ({adminQueue.pendingVendors.length})</div>
       {#each adminQueue.pendingVendors as pv}

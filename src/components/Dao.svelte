@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { comex } from "../stores/comex.svelte";
+  import { session, api } from "../stores/session.svelte";
+  import { orderStore } from "../stores/orders.svelte";
   import DaoFeatureCard from "./DaoFeatureCard.svelte";
   import SelectSheet from "./SelectSheet.svelte";
 
@@ -16,12 +17,12 @@
   let opt2 = $state("");
   let opt3 = $state("");
 
-  const isAdmin = $derived(Boolean((comex as any).isAdmin || (comex as any).isStaff));
-  const userWeight = $derived(Math.max(0, comex.orders.filter((o) => ["BUY_GOLD", "SELL_GOLD", "PHYSICAL_CLAIM"].includes(o.order_type) && ["PENDING", "COMPLETED", "SHIPPED"].includes(o.status)).reduce((s, o) => s + (o.order_type === "BUY_GOLD" ? 1 : -1) * Number(o.cmxgold_amount || 0), 0)));
+  const isAdmin = $derived(session.isAdmin);
+  const userWeight = $derived(Math.max(0, orderStore.orders.filter((o) => ["BUY_GOLD", "SELL_GOLD", "PHYSICAL_CLAIM"].includes(o.order_type) && ["PENDING", "COMPLETED", "SHIPPED"].includes(o.status)).reduce((s, o) => s + (o.order_type === "BUY_GOLD" ? 1 : -1) * Number(o.cmxgold_amount || 0), 0)));
 
   async function loadDao() {
     try {
-      const r = await fetch("/api/dao", { headers: comex.piToken ? comex.authHeaders() : {} });
+      const r = await api.get("/api/dao");
       if (!r.ok) return;
       const d = await r.json();
       proposals = d.proposals || [];
@@ -31,14 +32,10 @@
   }
 
   async function handleVote(proposalId: number, optionIdx: number) {
-    if (!comex.pioneer) { msg = "Sign in with Pi to vote."; return; }
+    if (!session.pioneer) { msg = "Sign in with Pi to vote."; return; }
     busy = true; msg = "";
     try {
-      const r = await fetch("/api/dao", {
-        method: "POST",
-        headers: comex.authHeaders(),
-        body: JSON.stringify({ action: "vote", proposalId, optionIdx })
-      });
+      const r = await api.post("/api/dao", { action: "vote", proposalId, optionIdx });
       const d = await r.json();
       if (!r.ok) { msg = d.error || "Vote failed"; return; }
       msg = `Vote recorded (${Number(d.weight || userWeight).toLocaleString()} CMX weight)`;
@@ -51,11 +48,7 @@
     if (!title.trim() || options.length < 2) { msg = "Enter title & 2+ options."; return; }
     busy = true; msg = "";
     try {
-      const r = await fetch("/api/dao", {
-        method: "POST",
-        headers: comex.authHeaders(),
-        body: JSON.stringify({ action: "create", title: title.trim(), category, options })
-      });
+      const r = await api.post("/api/dao", { action: "create", title: title.trim(), category, options });
       const d = await r.json();
       if (!r.ok) { msg = d.error || "Create failed"; return; }
       title = ""; opt1 = ""; opt2 = ""; opt3 = ""; showNew = false;
@@ -66,11 +59,7 @@
   async function handleClose(proposalId: number) {
     busy = true;
     try {
-      await fetch("/api/dao", {
-        method: "POST",
-        headers: comex.authHeaders(),
-        body: JSON.stringify({ action: "close", proposalId })
-      });
+      await api.post("/api/dao", { action: "close", proposalId });
       await loadDao();
     } finally { busy = false; }
   }
@@ -114,7 +103,7 @@
       proposal={p}
       votes={votes.filter((v) => Number(v.proposal_id) === Number(p.id))}
       myVote={myVotes[p.id] || null}
-      canVote={Boolean(comex.pioneer)}
+      canVote={Boolean(session.pioneer)}
       {isAdmin}
       {busy}
       onVote={handleVote}

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { comex } from "../stores/comex.svelte";
+  import { ui } from "../stores/ui.svelte";
+  import { session } from "../stores/session.svelte";
+  import { shop } from "../stores/shop.svelte";
 
   interface Props {
     mode?: "owner" | "banner";
@@ -17,27 +19,27 @@
 </script>
 
 {#if mode === "owner"}
-  {#if comex.isOwner}
+  {#if session.isOwner}
     <div class="panel" style="padding:12px 14px; border:1px solid #d97706;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div>
           <div style="font-weight:700; font-size:0.86rem; color:#064e3b;">{title} (Event)</div>
           <div style="font-size:0.72rem; color:#57534e;">
-            {comex.comexPopUpEvent ? "Live in Shop alongside verified vendors" : "Off — only verified vendors sell physical items"}
+            {ui.comexPopUpEvent ? "Live in Shop alongside verified vendors" : "Off — only verified vendors sell physical items"}
           </div>
         </div>
         <button
           type="button"
           class="act-btn"
-          style="background:{comex.comexPopUpEvent ? '#065f46' : '#e7dec8'}; color:{comex.comexPopUpEvent ? '#fef3c7' : '#1c1917'}; white-space:nowrap;"
-          onclick={() => comex.togglePopUpEvent()}
+          style="background:{ui.comexPopUpEvent ? '#065f46' : '#e7dec8'}; color:{ui.comexPopUpEvent ? '#fef3c7' : '#1c1917'}; white-space:nowrap;"
+          onclick={() => ui.togglePopUpEvent()}
         >
-          {comex.comexPopUpEvent ? "LIVE • Turn Off" : "Launch Event"}
+          {ui.comexPopUpEvent ? "LIVE • Turn Off" : "Launch Event"}
         </button>
       </div>
     </div>
   {/if}
-{:else if comex.comexPopUpEvent}
+{:else if ui.comexPopUpEvent}
   <button
     type="button"
     onclick={() => (infoModal = true)}
@@ -61,7 +63,7 @@
         <div style="font-size:0.8rem; color:#44403c; line-height:1.45; margin-bottom:12px;">
           {subtitle}. Direct COMEX Vault pieces are unlocked in the Boutique below while this Pop-Up Event is active.
         </div>
-        <button type="button" class="cta-gold" onclick={() => { comex.selectedAutoSaveVendor = ""; infoModal = false; }}>
+        <button type="button" class="cta-gold" onclick={() => { shop.selectedAutoSaveVendor = ""; infoModal = false; }}>
           Browse Pop-Up Drop Items
         </button>
       </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { comex } from "../stores/comex.svelte";
+  import { session, api } from "../stores/session.svelte";
 
   let tokenId = $state(1);
   let mintPricePi = $state(3.14);
@@ -14,14 +14,14 @@
   const serial = $derived(String(Math.min(3140, Math.max(1, Number(tokenId) || 1))).padStart(4, "0"));
 
   function validWallet() {
-    const w = comex.wallet.trim();
+    const w = session.wallet.trim();
     return /^G[A-Z2-7]{55}$/.test(w) ? w : "";
   }
 
   $effect(() => {
     const w = validWallet();
     if (!w) { ownedIds = []; return; }
-    fetch("/api/perks?wallet=" + encodeURIComponent(w))
+    api.get("/api/perks?wallet=" + encodeURIComponent(w))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.ownedTokenIds?.length) {
@@ -36,7 +36,7 @@
 
   onMount(async () => {
     try {
-      const r = await fetch("/api/perks");
+      const r = await api.get("/api/perks");
       if (r.ok) {
         const cfg = await r.json();
         if (typeof cfg.mintPricePi === "number") mintPricePi = cfg.mintPricePi;
@@ -47,7 +47,7 @@
 
   async function mintPass() {
     const wallet = validWallet();
-    if (!comex.pioneer) { statusOk = false; statusMsg = "Sign in with Pi first."; return; }
+    if (!session.pioneer) { statusOk = false; statusMsg = "Sign in with Pi first."; return; }
     if (!wallet) { statusOk = false; statusMsg = "Save your Pi wallet address (G...) in your Pioneer Card above first."; return; }
     if (!window.Pi) { statusOk = false; statusMsg = "Open inside Pi Browser to pay with Pi."; return; }
 
@@ -57,18 +57,10 @@
       { amount: mintPricePi, memo: "COMEX Genesis 3.14K Wafer Pass", metadata: { type: "GENESIS_314K_MINT", userWallet: wallet } },
       {
         onReadyForServerApproval: async (paymentId: string) => {
-          await fetch("/api/perks", {
-            method: "POST",
-            headers: comex.authHeaders(),
-            body: JSON.stringify({ action: "approve", paymentId })
-          });
+          await api.post("/api/perks", { action: "approve", paymentId });
         },
         onReadyForServerCompletion: async (paymentId: string, txid: string) => {
-          const res = await fetch("/api/perks", {
-            method: "POST",
-            headers: comex.authHeaders(),
-            body: JSON.stringify({ action: "complete", paymentId, txid, userWallet: wallet })
-          });
+          const res = await api.post("/api/perks", { action: "complete", paymentId, txid, userWallet: wallet });
           const data = await res.json().catch(() => ({ error: "Server HTTP " + res.status }));
           busy = false;
           if (!res.ok) { statusOk = false; statusMsg = data.error || "Mint failed"; return; }
@@ -87,16 +79,12 @@
   async function claimPerk() {
     const id = Math.min(3140, Math.max(1, Math.floor(Number(tokenId) || 1)));
     const wallet = validWallet();
-    if (!comex.pioneer) { statusOk = false; statusMsg = "Sign in with Pi first."; return; }
+    if (!session.pioneer) { statusOk = false; statusMsg = "Sign in with Pi first."; return; }
     if (!wallet) { statusOk = false; statusMsg = "Save your Pi wallet address (G...) in your Pioneer Card above first."; return; }
     busy = true;
     statusMsg = "";
     try {
-      const res = await fetch("/api/perks", {
-        method: "POST",
-        headers: comex.authHeaders(),
-        body: JSON.stringify({ action: "claim", eventId: "GENESIS-314K-LAUNCH", tokenId: id, walletPublicKey: wallet })
-      });
+      const res = await api.post("/api/perks", { action: "claim", eventId: "GENESIS-314K-LAUNCH", tokenId: id, walletPublicKey: wallet });
       const data = await res.json().catch(() => ({ error: "Server HTTP " + res.status }));
       statusOk = res.ok;
       statusMsg = res.ok
