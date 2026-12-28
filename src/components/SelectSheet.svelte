@@ -40,34 +40,40 @@
     tabindex="-1"
     onclick={() => (open = false)}
     onkeydown={(e) => e.key === "Escape" && (open = false)}
-    style="position:fixed;inset:0;z-index:9999;background:rgba(28,25,23,0.48);display:flex;align-items:flex-end;justify-content:center;padding:12px;"
+    style="position:fixed;inset:0;z-index:9999;background:rgba(28,25,23,0.52);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;"
   >
     <div
       role="dialog"
       tabindex="-1"
       onclick={(e) => e.stopPropagation()}
       onkeydown={(e) => e.stopPropagation()}
-      style="width:100%;max-width:440px;background:#faf6ee;border:1px solid #d6cbb5;border-radius:16px;padding:14px;box-shadow:0 16px 40px rgba(0,0,0,0.22);max-height:70vh;overflow-y:auto;"
+      style="width:100%;max-width:440px;background:#fcfaf4;border:1px solid #d6cbb5;border-radius:20px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.26);max-height:78vh;overflow-y:auto;"
     >
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <span style="font-weight:700;font-size:0.82rem;color:#1c1917;">{title}</span>
-        <button type="button" onclick={() => (open = false)} style="background:none;border:none;color:#78716c;font-size:0.82rem;font-weight:700;cursor:pointer;">✕</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;">
+        <span style="font-family:Georgia,'Times New Roman',serif;font-weight:600;font-size:1.15rem;color:#065f46;letter-spacing:-0.01em;">{title}</span>
+        <button
+          type="button"
+          onclick={() => (open = false)}
+          style="background:#ebe3cf;border:1px solid #d6cbb5;border-radius:10px;padding:7px 14px;color:#44403c;font-size:0.72rem;font-weight:700;letter-spacing:0.06em;cursor:pointer;flex-shrink:0;"
+        >
+          CLOSE
+        </button>
       </div>
-      <div style="display:grid;gap:6px;">
+      <div style="display:grid;gap:8px;">
         {#each options as opt (opt.value)}
           <button
             type="button"
             onclick={() => pick(opt.value)}
-            style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid {String(opt.value) === String(value) ? "#065f46" : "#e7decb"};background:{String(opt.value) === String(value) ? "#ecfdf5" : "#fffdf9"};text-align:left;cursor:pointer;"
+            style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid {String(opt.value) === String(value) ? "#065f46" : "#e5dcc8"};background:{String(opt.value) === String(value) ? "#ecfdf5" : "#fffdf9"};text-align:left;cursor:pointer;"
           >
             <div>
-              <div style="font-size:0.8rem;font-weight:700;color:#1c1917;">{opt.label}</div>
+              <div style="font-size:0.84rem;font-weight:700;color:#1c1917;">{opt.label}</div>
               {#if opt.sub}
-                <div style="font-size:0.68rem;color:#78716c;">{opt.sub}</div>
+                <div style="font-size:0.72rem;color:#78716c;margin-top:2px;">{opt.sub}</div>
               {/if}
             </div>
             {#if String(opt.value) === String(value)}
-              <span style="color:#065f46;font-weight:800;font-size:0.85rem;">✓</span>
+              <span style="color:#065f46;font-weight:800;font-size:0.9rem;">✓</span>
             {/if}
           </button>
         {/each}
