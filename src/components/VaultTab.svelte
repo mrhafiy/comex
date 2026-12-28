@@ -47,7 +47,7 @@
       {/if}
     {/if}
     {#each myOrders as o (o.id)}
-      {@const view = orderView(o)}
+      {const view = $derived(orderView(o));}
       <div class="list-card">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
           <strong style="color: #064e3b; font-size: 0.86rem;">{o.order_code}</strong>
@@ -59,7 +59,7 @@
           {#if view.steps.length}
             <ol class="order-steps">
               {#each view.steps as step, i}
-                <li class:done={i < view.done}>{step}</li>
+                <li class={i < view.done ? "done" : ""}>{step}</li>
               {/each}
             </ol>
           {/if}

@@ -1,0 +1,10 @@
+{
+  "name": "COMEX Gold",
+  "short_name": "COMEX",
+  "description": "Save in real gold from 0.01g.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6efe2",
+  "theme_color": "#064e3b",
+  "icons": [{ "src": "/cmxgold-icon.png", "sizes": "1024x1024", "type": "image/png" }]
+}
