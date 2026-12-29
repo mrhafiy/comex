@@ -32,8 +32,7 @@
   });
 
   function buy() {
-    ui.tab = "buy";
-    window.location.hash = "#/buy";
+    ui.go("buy");
   }
 </script>
 

@@ -4,7 +4,7 @@
   import { market } from "../stores/market.svelte";
   import { orderStore } from "../stores/orders.svelte";
   import QRCode from "qrcode";
-  import { orderView } from "../lib/labels";
+  import { orderView, whenText } from "../lib/labels";
   import User from "./User.svelte";
   import AccountDetails from "./AccountDetails.svelte";
   import GoldChart from "./GoldChart.svelte";
@@ -58,7 +58,7 @@
           <div style="font-size: 0.8rem; color: #78716c;">Something went wrong. <button type="button" class="link-btn" onclick={() => orderStore.loadOrders()}>Try again</button></div>
         {:else}
           <div style="font-size: 0.8rem; color: #78716c;">No orders yet.</div>
-          <button type="button" class="act-btn" style="margin-top: 8px;" onclick={() => { ui.tab = "buy"; window.location.hash = "#/buy"; }}>Buy Gold</button>
+          <button type="button" class="act-btn" style="margin-top: 8px;" onclick={() => ui.go("buy")}>Buy Gold</button>
         {/if}
       {/if}
       {#each myOrders as o (o.id)}
@@ -68,6 +68,7 @@
             <strong style="color: #064e3b; font-size: 0.86rem;">{o.order_code}</strong>
             <button type="button" onclick={() => toggleOrderQr(o.order_code, o.pi_username)} style="font-size:0.65rem;padding:3px 7px;border-radius:6px;border:1px solid #d6cbb5;background:#faf6ee;color:#064e3b;font-weight:700;cursor:pointer;">{openOrderQr === o.order_code ? "Hide QR" : "QR"}</button> <span class="tag-verified">{view.status}</span>
           </div>
+          <div class="when">{whenText(o.created_at)}</div>
           <div style="font-size: 0.76rem; color: #44403c; line-height: 1.45;">
             {o.item_label} • <strong>{o.cmxgold_amount} CMX</strong> ({(Number(o.cmxgold_amount) * 0.01).toFixed(2)}g)<br />
             <span style="color: #78716c;">{view.way}</span>

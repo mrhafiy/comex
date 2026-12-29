@@ -3,6 +3,11 @@ import { RULES, piFromUsd } from "../lib/money";
 import { ui } from "./ui.svelte";
 import { api } from "./session.svelte";
 
+/** The currency this person picked before. Empty means follow where they are. */
+function savedCcy(): string {
+  try { return localStorage.getItem("cmx_ccy") || ""; } catch { return ""; }
+}
+
 class MarketStore {
   afterLoad: Array<() => void> = [];
   bars = $state<GoldBar[]>([]);
@@ -34,9 +39,12 @@ class MarketStore {
       }).format(usd * this.fxRate)
     );
   };
-  chosenCcy = "";
+  chosenCcy = savedCcy();
   async loadVault(ccy?: string, fresh = false) {
-    if (ccy) this.chosenCcy = ccy;
+    if (ccy) {
+      this.chosenCcy = ccy;
+      try { localStorage.setItem("cmx_ccy", ccy); } catch {}
+    }
     const q = new URLSearchParams();
     if (this.chosenCcy) q.set("ccy", this.chosenCcy);
     // A new address each time skips the stored copy.

@@ -12,6 +12,12 @@ test("a chosen display currency comes back with its own rate", async () => {
   assert.equal(r.body.fxRate, 4.45);
 });
 
+test("with no choice made, the currency follows where the visitor is, and no country is assumed", async () => {
+  const from = (country) => call("vault", { method: "GET", headers: country ? { "x-vercel-ip-country": country } : {} });
+  assert.equal((await from("MY")).body.localCcy, "MYR");
+  assert.equal((await from("")).body.localCcy, "USD");
+});
+
 test("a currency with no rate falls back to US dollars", async () => {
   const r = await quote("VND");
   assert.equal(r.body.localCcy, "USD");

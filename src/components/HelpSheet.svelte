@@ -31,7 +31,7 @@
         <summary>What are the fees?</summary>
         <p>You buy at today's gold price and sell back {sellBelow}% below it.</p>
         <p>Selling to a member costs {memberFee}% of the gold, and nothing for Genesis holders.</p>
-        <p>Shop pieces add workmanship (upah), shown before you pay.</p>
+        <p>Shop pieces add workmanship, shown before you pay.</p>
       </details>
       <details>
         <summary>How do I buy gold?</summary>
@@ -70,6 +70,9 @@
         <a href="/terms.html">Terms</a>
         <a href="/privacy.html">Privacy</a>
         <a href="/risk.html">Risks</a>
+      </div>
+      <div style="margin-top:12px;font-size:0.66rem;color:#78716c;">
+        Version {__APP_VERSION__} · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>
       </div>
     </div>
   </div>

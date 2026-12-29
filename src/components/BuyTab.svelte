@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { currencyOptions } from "../lib/currencies";
   import CopyButton from "./CopyButton.svelte";
   import SelectSheet from "./SelectSheet.svelte";
   import { ui } from "../stores/ui.svelte";
@@ -79,9 +80,9 @@
         🎉 {orderStore.mySavedGrams.toFixed(2)}g Matured — Choose Exit Path:
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-        <button type="button" class="act-btn" style="padding: 8px 4px;" onclick={() => (ui.tab = "shop")}>Redeem 1g</button>
+        <button type="button" class="act-btn" style="padding: 8px 4px;" onclick={() => ui.go("shop")}>Redeem 1g</button>
         <button type="button" class="act-btn" style="padding: 8px 4px; background: #fef3c7; color: #92400e;" onclick={() => { trade.tradeSide = "SELL"; tradeModal = true; }}>Sell Back</button>
-        <button type="button" class="act-btn" style="padding: 8px 4px; background: #e7dec8; color: #1c1917;" onclick={() => (ui.tab = "p2p")}>List P2P</button>
+        <button type="button" class="act-btn" style="padding: 8px 4px; background: #e7dec8; color: #1c1917;" onclick={() => ui.go("p2p")}>List P2P</button>
       </div>
     </div>
   {/if}
@@ -186,9 +187,13 @@
         <input id="adv-wallet" bind:value={session.wallet} placeholder="Auto-linked to your Pi Wallet" />
       {/if}
 
-      <div class="quote-strip">
-        <span>Weight: <strong>{(trade.buyQty * 0.01).toFixed(3)}g</strong></span>
-        <span>{trade.tradeSide === "BUY" ? "Total" : "You get"}: <strong>{inPi(estTotal)}</strong> ≈ ${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</span>
+      <div class="cost-list">
+        <div><span>Gold ({(trade.buyQty * 0.01).toFixed(2)}g)</span><span>${(trade.buyQty * market.unitUsd).toFixed(2)}</span></div>
+        {#if trade.tradeSide === "SELL"}
+          <div><span>Sell-back difference</span><span>-${(trade.buyQty * (market.unitUsd - market.buybackUsd)).toFixed(2)}</span></div>
+        {/if}
+        <div class="total"><span>{trade.tradeSide === "BUY" ? "Total" : "You get"}</span><span>{inPi(estTotal)}</span></div>
+        <div><small>About ${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</small></div>
       </div>
 
       <button class="cta-gold" onclick={() => { tradeModal = false; trade.handleBuy(); }}>
@@ -214,7 +219,7 @@
       </div>
       <div style="margin-bottom: 10px;">
         <span style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">Show prices in</span>
-        <SelectSheet title="Show prices in" value={market.localCcy} options={["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].map((c) => ({ value: c, label: c }))} onchange={(c) => market.loadVault(c)} />
+        <SelectSheet title="Show prices in" value={market.localCcy} options={currencyOptions(market.localCcy)} onchange={(c) => market.loadVault(c)} />
       </div>
       <div class="quote-strip" style="margin-bottom: 14px;">
         <span>You get <strong>{activePlan.gramsMonthly}g</strong></span>

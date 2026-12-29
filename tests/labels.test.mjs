@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { orderView, offerLabel, pickupLabel, activityView } from "../src/lib/labels.ts";
+import { orderView, offerLabel, pickupLabel, activityView, whenText } from "../src/lib/labels.ts";
 
 const code = /_|[A-Z]{3,}/;
 const ORDER_STATUSES = ["AWAITING_PAYMENT_CHECK", "PENDING", "SHIPPED", "COMPLETED", "CANCELLED"];
@@ -46,4 +46,12 @@ test("every team action has a plain title in the activity log", () => {
     assert.notEqual(view.title, "Other team action", action);
     assert.doesNotMatch(view.title + view.by, /_|ESCROW/, action);
   }
+});
+
+test("an order's date and time follow the visitor's own place", () => {
+  const at = "2026-12-29T23:30:00.000Z";
+  assert.match(whenText(at, "en-US", "America/New_York"), /Dec 29, 2026.*6:30/);
+  assert.match(whenText(at, "en-GB", "Asia/Tokyo"), /30 Dec 2026.*8:30/);
+  assert.equal(whenText(undefined), "");
+  assert.equal(whenText("not a date"), "");
 });

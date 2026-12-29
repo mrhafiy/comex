@@ -7,11 +7,7 @@ class SessionStore {
   piReady = $state(false);
   pioneer = $state("");
   piToken = $state("");
-  userRole = $state<UserRole>(
-    (typeof sessionStorage !== "undefined" &&
-      (localStorage.getItem("cmx_role") as UserRole)) ||
-      "USER"
-  );
+  userRole = $state<UserRole>("USER");
   profile = $state<PioneerProfile | null>(null);
   wallet = $state("");
   custName = $state("");

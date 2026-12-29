@@ -1,7 +1,6 @@
 <script lang="ts">
   import { ui } from "../stores/ui.svelte";
   import { market } from "../stores/market.svelte";
-  import { orderStore } from "../stores/orders.svelte";
   import { shop } from "../stores/shop.svelte";
   import { PROTOCOL } from "../lib/constants";
   let open = $state(false);
@@ -10,8 +9,7 @@
   function openVendorShop(slug: string) {
     open = false;
     shop.selectedAutoSaveVendor = slug;
-    ui.tab = "shop";
-    window.location.hash = "#/shop";
+    ui.go("shop");
   }
 </script>
 <div style="margin:0 0 10px;padding:8px 11px;border-radius:10px;border:1px solid #d6cbb5;background:rgba(255,252,245,0.92);font-size:0.72rem;">
@@ -49,7 +47,7 @@
       {/each}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
         <span style="font-size:0.64rem;color:#78716c;">Pi Wallet DAO Governed · P2P & AMM Liquidity</span>
-        <button type="button" onclick={() => { open = false; ui.tab = "vault"; window.location.hash = "#/vault"; orderStore.loadOrders(); }} style="background:#e7dec8;color:#1c1917;border:none;border-radius:6px;padding:4px 8px;font-size:0.65rem;font-weight:700;cursor:pointer;">DAO & Vault →</button>
+        <button type="button" onclick={() => { open = false; ui.go("vault"); }} style="background:#e7dec8;color:#1c1917;border:none;border-radius:6px;padding:4px 8px;font-size:0.65rem;font-weight:700;cursor:pointer;">DAO & Vault →</button>
       </div>
     </div>
   {/if}

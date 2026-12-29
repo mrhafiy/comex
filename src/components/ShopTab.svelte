@@ -174,7 +174,7 @@
         <label for="shop-name">Recipient Full Name</label>
         <input id="shop-name" bind:value={session.custName} placeholder="Full name on ID" />
         <label for="shop-phone">Contact Number</label>
-        <input id="shop-phone" bind:value={session.custPhone} placeholder="+60..." />
+        <input id="shop-phone" bind:value={session.custPhone} placeholder="+ country code and number" />
         <label for="shop-addr">Shipping Address</label>
         <input id="shop-addr" bind:value={session.custAddr} placeholder="Street, Postcode, City, State" />
         <span class="field-label">Choose courier</span>

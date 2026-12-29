@@ -16,9 +16,30 @@
   onMount(() => {
     ui.loadPrefs();
     startApp();
-    const sync = () => { const h = window.location.hash.replace(/^#\/?/, ""); if (h === "stores") { ui.tab = "shop"; return; } if (["buy","shop","p2p","vault","desk"].includes(h)) ui.tab = h as any; };
+    const sync = () => {
+      const h = window.location.hash.replace(/^#\/?/, "");
+      // No address means the first screen, which is where Back should end up.
+      const next = h === "" ? "buy" : h === "stores" ? "shop" : SCREENS.find((s) => s === h);
+      if (!next) return;
+      if (next !== ui.tab) window.scrollTo(0, 0);
+      ui.tab = next;
+      refresh(next);
+    };
     sync(); window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
   });
+
+  const SCREENS = ["buy", "shop", "p2p", "vault", "desk"] as const;
+  /** Fetch what a screen shows, however the person got there. */
+  function refresh(tab: string) {
+    if (tab === "p2p") offers.loadP2p();
+    if (tab === "vault" || tab === "desk") orderStore.loadOrders();
+  }
+  // Tapping the screen you're already on refreshes it.
+  function open(tab: (typeof SCREENS)[number]) {
+    if (window.location.hash === "#/" + tab) refresh(tab);
+    else ui.go(tab);
+  }
 </script>
 
 <div class="shell">
@@ -27,7 +48,7 @@
       <div class="crest"><img src="/icon-192.png" alt="COMEX" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;" /></div>
       <div>
         <div class="brand-name">COMEX Jewellers</div>
-        <div class="brand-tag">999 Gold • 916 Fine Jewellery • v{__APP_VERSION__}</div>
+        <div class="brand-tag">999 Gold • 916 Jewellery</div>
       </div>
     </div>
     <button type="button" class="help-btn" aria-label="Help" onclick={() => (ui.helpOpen = true)}>?</button>
@@ -57,6 +78,17 @@
     {:catch}
       <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Something went wrong. Please try again.</div>
     {/await}
+  {:else if ui.tab === "desk"}
+    <div class="panel">
+      <div class="panel-head">Team Area</div>
+      {#if session.pioneer}
+        <p class="note">This page is for the shop team.</p>
+        <button type="button" class="cta-gold" onclick={() => ui.go("buy")}>Buy Gold</button>
+      {:else}
+        <p class="note">Sign in to continue.</p>
+        <button type="button" class="cta-gold" onclick={() => session.handleLogin()}>Sign In</button>
+      {/if}
+    </div>
   {/if}
 
   {#if ui.notice}
@@ -81,24 +113,24 @@
 
   <div class="dock-wrap">
     <nav class="dock">
-      <button class="dock-tab {ui.tab === 'buy' ? 'active' : ''}" onclick={() => { ui.tab = "buy"; window.location.hash = "#/buy"; }}>
+      <button class="dock-tab {ui.tab === 'buy' ? 'active' : ''}" onclick={() => open("buy")}>
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
         Buy
       </button>
-      <button class="dock-tab {ui.tab === 'shop' ? 'active' : ''}" onclick={() => { ui.tab = "shop"; window.location.hash = "#/shop"; }}>
+      <button class="dock-tab {ui.tab === 'shop' ? 'active' : ''}" onclick={() => open("shop")}>
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
         Shop
       </button>
-      <button class="dock-tab {ui.tab === 'p2p' ? 'active' : ''}" onclick={() => { ui.tab = "p2p"; window.location.hash = "#/p2p"; offers.loadP2p(); }}>
+      <button class="dock-tab {ui.tab === 'p2p' ? 'active' : ''}" onclick={() => open("p2p")}>
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
         P2P
       </button>
-      <button class="dock-tab {ui.tab === 'vault' ? 'active' : ''}" onclick={() => { ui.tab = "vault"; window.location.hash = "#/vault"; orderStore.loadOrders(); }}>
+      <button class="dock-tab {ui.tab === 'vault' ? 'active' : ''}" onclick={() => open("vault")}>
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         Vault
       </button>
       {#if session.isAdmin}
-        <button class="dock-tab {ui.tab === 'desk' ? 'active' : ''}" onclick={() => { ui.tab = "desk"; window.location.hash = "#/desk"; orderStore.loadOrders(); }}>
+        <button class="dock-tab {ui.tab === 'desk' ? 'active' : ''}" onclick={() => open("desk")}>
           <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           Admin
         </button>

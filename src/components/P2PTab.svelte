@@ -5,7 +5,7 @@
   import { session } from "../stores/session.svelte";
   import { market } from "../stores/market.svelte";
   import { offers } from "../stores/offers.svelte";
-  import { offerLabel } from "../lib/labels";
+  import { offerLabel, whenText } from "../lib/labels";
   import { RULES } from "../lib/money";
   const keep = $derived(offers.feeWaived ? 1 : 1 - RULES.p2pFeeRate);
   const totalOf = (item: any) => Number(item.cmxgold_amount) * Number(item.price_per_cmx_usd);
@@ -49,6 +49,7 @@
           </strong>
           <span class="tag-verified">{offerLabel(item.status)}</span>
         </div>
+        <div class="when">{whenText(item.created_at)}</div>
 
         <div style="font-size: 0.78rem; color: #44403c; line-height: 1.5; margin-bottom: 8px;">
           {#if item.currency === "PI"}

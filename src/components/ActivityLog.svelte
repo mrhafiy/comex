@@ -1,8 +1,6 @@
 <script lang="ts">
   import { team } from "../stores/team.svelte";
-  import { activityView } from "../lib/labels";
-
-  const when = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  import { activityView, whenText } from "../lib/labels";
 </script>
 
 <div class="list-card" style="margin-bottom:10px;">
@@ -33,7 +31,7 @@
   <div style="border-top:1px solid #e7dec8;padding:7px 0;">
     <div style="display:flex;justify-content:space-between;gap:8px;">
       <strong style="font-size:0.76rem;color:{view.warn ? '#991b1b' : '#064e3b'};">{view.title}</strong>
-      <span style="font-size:0.66rem;color:#78716c;white-space:nowrap;">{when(at)}</span>
+      <span style="font-size:0.66rem;color:#78716c;white-space:nowrap;">{whenText(at)}</span>
     </div>
     {#if view.detail}
       <div style="font-size:0.72rem;color:#44403c;overflow-wrap:anywhere;">{view.detail}</div>

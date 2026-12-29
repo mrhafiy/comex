@@ -48,7 +48,7 @@
   async function mintPass() {
     const wallet = validWallet();
     if (!session.pioneer) { statusOk = false; statusMsg = "Sign in with Pi first."; return; }
-    if (!wallet) { statusOk = false; statusMsg = "Save your Pi wallet address (G...) in your Pioneer Card above first."; return; }
+    if (!wallet) { statusOk = false; statusMsg = "Add your wallet under My Details first."; return; }
     if (!window.Pi) { statusOk = false; statusMsg = "Open inside Pi Browser to pay with Pi."; return; }
 
     busy = true;
@@ -61,17 +61,17 @@
         },
         onReadyForServerCompletion: async (paymentId: string, txid: string) => {
           const res = await api.post("/api/perks", { action: "complete", paymentId, txid, userWallet: wallet });
-          const data = await res.json().catch(() => ({ error: "Server HTTP " + res.status }));
+          const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
           busy = false;
-          if (!res.ok) { statusOk = false; statusMsg = data.error || "Mint failed"; return; }
+          if (!res.ok) { statusOk = false; statusMsg = data.error || "Something went wrong. Please try again."; return; }
           const mintedId = Number(data.tokenId) || tokenId;
           tokenId = mintedId;
           if (!ownedIds.includes(mintedId)) ownedIds = [...ownedIds, mintedId];
           statusOk = true;
-          statusMsg = "Minted Wafer NO. " + String(mintedId).padStart(4, "0") + " to your Pi wallet!";
+          statusMsg = "Pass NO. " + String(mintedId).padStart(4, "0") + " is now in your Pi wallet!";
         },
-        onCancel: () => { busy = false; statusOk = false; statusMsg = "Mint payment cancelled."; },
-        onError: () => { busy = false; statusOk = false; statusMsg = "Pi payment error."; }
+        onCancel: () => { busy = false; statusOk = false; statusMsg = "Payment cancelled."; },
+        onError: () => { busy = false; statusOk = false; statusMsg = "Something went wrong. Please try again."; }
       }
     );
   }
@@ -80,19 +80,19 @@
     const id = Math.min(3140, Math.max(1, Math.floor(Number(tokenId) || 1)));
     const wallet = validWallet();
     if (!session.pioneer) { statusOk = false; statusMsg = "Sign in with Pi first."; return; }
-    if (!wallet) { statusOk = false; statusMsg = "Save your Pi wallet address (G...) in your Pioneer Card above first."; return; }
+    if (!wallet) { statusOk = false; statusMsg = "Add your wallet under My Details first."; return; }
     busy = true;
     statusMsg = "";
     try {
       const res = await api.post("/api/perks", { action: "claim", eventId: "GENESIS-314K-LAUNCH", tokenId: id, walletPublicKey: wallet });
-      const data = await res.json().catch(() => ({ error: "Server HTTP " + res.status }));
+      const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
       statusOk = res.ok;
       statusMsg = res.ok
-        ? "Unlocked! " + (data.perk?.title || "Zero-Spread Mint Pass") + " activated for NO. " + serial
+        ? "Unlocked! " + (data.perk?.title || "Zero-Spread Gold Pass") + " activated for NO. " + serial
         : (data.error || "Claim rejected");
     } catch {
       statusOk = false;
-      statusMsg = "Network error contacting /api/perks";
+      statusMsg = "Something went wrong. Please try again.";
     } finally {
       busy = false;
     }
@@ -131,12 +131,12 @@
     </svg>
     <div style="flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 8px;">
       <div style="font-size: 0.76rem; font-weight: 600; color: #fde68a;">
-        Launch Perk: Zero-Spread Gold Mint Pass
+        Launch Perk: Zero-Spread Gold Pass
         {#if ownedIds.length > 0}
           <span style="margin-left: 6px; font-size: 0.65rem; background: rgba(16,185,129,0.25); color: #a7f3d0; padding: 2px 6px; border-radius: 4px;">OWNED ({ownedIds.map((id) => "#" + String(id).padStart(4, "0")).join(", ")})</span>
         {/if}
       </div>
-      <button onclick={mintPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Processing..." : "Mint Pass"}</button>
+      <button onclick={mintPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Loading..." : "Get Pass"}</button>
       <div style="display: flex; gap: 6px; align-items: center;">
         <label for="wafer-id" style="font-size: 0.7rem; color: #fde68a;">Wafer #</label>
         <input id="wafer-id" type="number" min="1" max="3140" bind:value={tokenId} style="width: 72px; padding: 5px 8px; border-radius: 6px; border: 1px solid #b45309; background: #022c22; color: #fff; font-size: 0.8rem;" />

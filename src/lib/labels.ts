@@ -179,3 +179,10 @@ export function activityView(row: {
     warn: action === "PIN_FAILED"
   };
 }
+
+/** When something happened, in this phone's own date style and time zone. */
+export function whenText(at: unknown, locale?: string, timeZone?: string): string {
+  const date = new Date(String(at || ""));
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone });
+}

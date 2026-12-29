@@ -481,3 +481,13 @@ label, .price-eyebrow, .metric-box span {
 .cost-list small { font-weight: 400; color: var(--muted); }
 
 .modal-sheet { max-height: 90vh; overflow-y: auto; }
+
+/* Header: the name shortens instead of sliding under the buttons. */
+.brand > div:last-child { min-width: 0; }
+.brand-name, .brand-tag { overflow: hidden; text-overflow: ellipsis; }
+.brand-name { font-size: clamp(0.9rem, 4.3vw, 1.16rem) !important; letter-spacing: 0.01em !important; }
+.brand-tag { font-size: clamp(0.54rem, 2.6vw, 0.62rem) !important; letter-spacing: 0.01em !important; }
+.topbar { gap: 8px !important; }
+.topbar .auth-btn { letter-spacing: 0.04em !important; }
+
+.when { font-size: 0.68rem; color: var(--muted); margin-bottom: 4px; }

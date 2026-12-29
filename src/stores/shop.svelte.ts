@@ -77,7 +77,7 @@ class ShopStore {
     try {
       const paid = await requestPiPayment(
         Number((chargeUsd + deliveryUsd).toFixed(2)),
-        `COMEX ${this.pieceQty}x ${this.selectedPiece.name} (${this.shopPayMode === "REDEEM_CMX" ? "Upah" : "Direct"})`,
+        `COMEX ${this.pieceQty}x ${this.selectedPiece.name} (${this.shopPayMode === "REDEEM_CMX" ? "Workmanship" : "Direct"})`,
         { type: this.shopPayMode, item: this.selectedPiece.id, qty: this.pieceQty, redeem_cmx: redeemCmx, pioneer: session.pioneer, courier: courier?.id, ...(redeeming ? { deposit: sentRef, wallet: session.wallet.trim() } : {}) }
       );
       txRef = paid.ref;

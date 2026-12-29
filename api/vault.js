@@ -5,20 +5,19 @@ const { recordAction } = require("./_audit");
 const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
 const { unitUsd } = require("./_money");
 
-const COUNTRY_TO_CCY = {
-  MY: "MYR", SG: "SGD", ID: "IDR", PH: "PHP", TH: "THB", VN: "VND",
-  IN: "INR", JP: "JPY", KR: "KRW", GB: "GBP", EU: "EUR", DE: "EUR",
-  FR: "EUR", IT: "EUR", ES: "EUR", NL: "EUR", AU: "AUD", CA: "CAD",
-  AE: "AED", SA: "SAR", NG: "NGN", BR: "BRL", US: "USD"
-};
+// Which money each country uses, so prices can be shown in the visitor's own.
+const CCY_COUNTRIES = require("../shared/currencies.json");
+const COUNTRY_TO_CCY = Object.fromEntries(
+  Object.entries(CCY_COUNTRIES).flatMap(([ccy, countries]) => countries.split(" ").map((c) => [c, ccy]))
+);
 
 module.exports = async (req, res) => {
   if (!rateLimit(req, res, { key: req.method === "GET" ? "vault_read" : "vault_write", max: req.method === "GET" ? 60 : 25, windowMs: 60000 })) return;
-  const country = (req.headers["x-vercel-ip-country"] || "MY").toUpperCase();
+  const country = String(req.headers["x-vercel-ip-country"] || "").toUpperCase();
   const asked = String(req.query?.ccy || "").toUpperCase();
-  let localCcy = ["USD", "MYR", "SGD", "IDR", "PHP", "VND", "THB", "INR", "EUR", "GBP", "AED", "SAR"].includes(asked) ? asked : COUNTRY_TO_CCY[country] || "USD";
-
-  let fxRate = localCcy === "MYR" ? 4.45 : 1;
+  let localCcy = /^[A-Z]{3}$/.test(asked) ? asked : COUNTRY_TO_CCY[country] || "USD";
+  // Stays 0 without a rate: showing no local price is better than showing an old one.
+  let fxRate = 0;
 
   const [{ goldUsdPerGram, liveFeed }, { piUsd }, fxRes] = await Promise.all([
     getGoldUsdPerGram(),
@@ -28,11 +27,11 @@ module.exports = async (req, res) => {
   try {
     if (fxRes?.ok) {
       const fData = await fxRes.json();
-      if (fData?.rates?.[localCcy]) fxRate = Number(fData.rates[localCcy].toFixed(4));
+      if (fData?.rates?.[localCcy] > 0) fxRate = Number(fData.rates[localCcy].toFixed(4));
     }
   } catch (e) {}
 
-  if (fxRate === 1) localCcy = "USD";
+  if (localCcy === "USD" || !fxRate) { localCcy = "USD"; fxRate = 1; }
   const usdPerToken = unitUsd(goldUsdPerGram);
   const ADMIN_USER = (process.env.ADMIN_PI_USERNAME || "").toLowerCase();
   const quote = {
@@ -70,7 +69,7 @@ module.exports = async (req, res) => {
       const serial = cleanText(req.body?.serial_number, 60);
       const refinery = cleanText(req.body?.refinery, 80);
       const grams = Number(req.body?.grams);
-      const location = cleanText(req.body?.vault_location, 80) || "Kuala Lumpur Depository";
+      const location = cleanText(req.body?.vault_location, 80) || "COMEX Insured Vault";
       if (!barCode || !serial || !refinery || !(grams > 0)) {
         return res.status(400).json({ error: "Please fill in all the bar details." });
       }

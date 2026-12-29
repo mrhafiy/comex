@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { whenText } from "../lib/labels";
   import { onMount } from "svelte";
   import { session } from "../stores/session.svelte";
   import { market } from "../stores/market.svelte";
@@ -142,6 +143,7 @@
           <strong style="color: #064e3b; font-size: 0.84rem;">{o.order_code} (@{o.pi_username})</strong>
           <span class="tag-verified">{statusLabel(o.status)}</span>
         </div>
+        <div class="when">{whenText(o.created_at)}</div>
         <div style="font-size: 0.76rem; color: #44403c;">{o.item_label || o.order_type} • <strong>{o.cmxgold_amount} CMX</strong> ({(Number(o.cmxgold_amount) * 0.01).toFixed(2)}g)</div>
         {#if o.recipient_name || o.delivery_address}
           <div style="font-size: 0.72rem; color: #78716c; margin-top: 4px;">Ship to: {o.recipient_name} ({o.recipient_phone}) — {o.delivery_address}</div>
@@ -246,11 +248,11 @@
     </div>
     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
       <div><label for="prod-g">Weight (g)</label><input id="prod-g" type="number" step="0.1" min="0.1" bind:value={prodGrams} /></div>
-      <div><label for="prod-fee">Upah (USD)</label><input id="prod-fee" type="number" step="1" min="0" bind:value={prodFee} /></div>
+      <div><label for="prod-fee">Workmanship (USD)</label><input id="prod-fee" type="number" step="1" min="0" bind:value={prodFee} /></div>
       <div><label for="prod-badge">Tag Badge</label><input id="prod-badge" bind:value={prodBadge} placeholder="916 NEW" /></div>
     </div>
     <label for="prod-desc">Craftsmanship & Hallmark Notes</label>
-    <input id="prod-desc" bind:value={prodDesc} placeholder="Solid 22K 916 hallmarked piece crafted in Malaysia" />
+    <input id="prod-desc" bind:value={prodDesc} placeholder="Solid 22K 916 hallmarked piece" />
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding: 10px; border: 1px dashed #d97706; border-radius: 10px; background: #faf6ee;">
       <div style="font-size: 0.74rem; color: #44403c;">
         <strong>Product Photo:</strong> {prodImg ? "✓ Photo attached (360×360)" : "Optional camera/gallery upload"}
@@ -270,7 +272,7 @@
           <PieceThumb {item} />
           <div style="min-width: 0;">
             <div style="font-weight: 700; color: #064e3b; font-size: 0.84rem;">{item.name}</div>
-            <div style="font-size: 0.7rem; color: #57534e;">{item.purity} • {item.grams}g • Upah ${item.fee}</div>
+            <div style="font-size: 0.7rem; color: #57534e;">{item.purity} • {item.grams}g • Workmanship ${item.fee}</div>
           </div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;">

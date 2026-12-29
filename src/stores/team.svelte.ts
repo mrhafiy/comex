@@ -56,7 +56,6 @@ class TeamStore {
       this.staffList = d.staff || [];
       this.payoutsList = d.payouts || [];
       this.isAccountant = Boolean(d.isAccountant);
-      try { localStorage.setItem("cmx_role", session.userRole); } catch {}
     }
   }
   async handleAddStaff(opts?: Record<string, unknown>) {

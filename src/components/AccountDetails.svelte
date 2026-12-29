@@ -54,7 +54,7 @@
     <label for="me-name">Full name</label>
     <input id="me-name" bind:value={fullName} placeholder="Name on your ID" autocomplete="name" />
     <label for="me-phone">Phone</label>
-    <input id="me-phone" type="tel" bind:value={phone} placeholder="+60..." autocomplete="tel" />
+    <input id="me-phone" type="tel" bind:value={phone} placeholder="+ country code and number" autocomplete="tel" />
     <label for="me-address">Delivery address</label>
     <input id="me-address" bind:value={address} placeholder="Street, postcode, city, state" autocomplete="street-address" />
     <label for="me-wallet">Pi Wallet address</label>
