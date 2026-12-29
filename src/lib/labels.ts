@@ -61,3 +61,121 @@ const PICKUPS: Record<string, string> = {
   RELEASED: "Closed"
 };
 export const pickupLabel = (status: string): string => PICKUPS[status] || "In progress";
+
+const ROLES: Record<string, string> = {
+  OWNER: "Owner",
+  PLATFORM_ADMIN: "Admin",
+  MANAGER: "Manager",
+  ACCOUNTANT: "Accountant",
+  STAFF: "Staff",
+  VENDOR_OWNER: "Store owner",
+  BRANCH_MANAGER: "Branch manager",
+  COUNTER_STAFF: "Counter staff"
+};
+const words = (code: string): string => code.toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+const ORDER_WORDS: Record<string, string> = {
+  AWAITING_PAYMENT_CHECK: "Checking payment",
+  PENDING: "In progress",
+  SHIPPED: "On the way",
+  COMPLETED: "Done",
+  CANCELLED: "Cancelled"
+};
+
+const STOCK: Record<string, string> = {
+  DRAFT: "Draft",
+  WAITING_ISSUER: "Waiting for approval",
+  IN_STOCK: "In stock",
+  RESERVED_ESCROW: "Reserved",
+  SOLD_PENDING_HANDOVER: "Sold, awaiting pickup",
+  OUT_OF_STOCK: "Out of stock",
+  REDEEMED: "Collected"
+};
+
+const TITLES: Record<string, string> = {
+  LOYALTY_BONUS: "Gave a reward",
+  CUSTOMER_UPDATED: "Updated a customer",
+  ORDER_STATUS: "Updated an order",
+  ORDER_HANDED_OVER: "Handed over an order",
+  HANDOVER_PIN_VERIFIED: "Confirmed a pickup",
+  PIN_FAILED: "Wrong pickup PIN",
+  OFFER_RELEASED: "Released gold for an offer",
+  OFFER_CANCELLED: "Cancelled an offer",
+  DISPUTE_RESOLVED: "Settled a dispute",
+  TEAM_SAVED: "Saved a team member",
+  TEAM_REMOVED: "Removed a team member",
+  TEAM_PAYMENT_RECORDED: "Recorded a team payment",
+  STAFF_ASSIGNED: "Added store staff",
+  BAR_ADDED: "Added a gold bar",
+  BARS_RESET: "Changed gold bar weights",
+  ITEM_SAVED: "Saved a shop piece",
+  ITEM_DELETED: "Removed a shop piece",
+  VENDOR_APPLIED: "Store applied to join",
+  BRANCH_PIN_UPDATED: "Moved a store on the map"
+};
+
+export interface ActivityView {
+  title: string;
+  detail: string;
+  by: string;
+  /** Worth a second look. */
+  warn: boolean;
+}
+
+/** One line of the owner's activity log, in shop words. */
+export function activityView(row: {
+  action: string;
+  actor_pi_username: string;
+  actor_role: string;
+  target_ref?: string | null;
+  meta_json?: string | null;
+  shop_name?: string | null;
+}): ActivityView {
+  let meta: Record<string, any> = {};
+  try {
+    meta = JSON.parse(row.meta_json || "{}") || {};
+  } catch {}
+  const action = row.action;
+  const target = row.target_ref || "";
+  const person = target ? "@" + target : "";
+  let title = TITLES[action] || "Other team action";
+  let parts: unknown[] = [];
+
+  if (action.startsWith("VENDOR_STATUS_")) {
+    title = "Changed a store's status";
+    parts = [words(action.slice("VENDOR_STATUS_".length))];
+  } else if (action.startsWith("PLAN_UPGRADED_")) {
+    title = "Changed a store's plan";
+    parts = [words(action.slice("PLAN_UPGRADED_".length))];
+  } else if (action.startsWith("PRODUCT_ADDED_") || action.startsWith("STOCK_STATE_")) {
+    title = action.startsWith("PRODUCT") ? "Added a store product" : "Updated store stock";
+    parts = [target, STOCK[action.replace(/^(PRODUCT_ADDED_|STOCK_STATE_)/, "")]];
+  } else if (action === "LOYALTY_BONUS") {
+    parts = [person, meta.bonusCmx && `+${meta.bonusCmx} CMX`];
+  } else if (action === "CUSTOMER_UPDATED") {
+    parts = [person, meta.bonusCmx ? `+${meta.bonusCmx} CMX` : "", meta.newTier && `${words(String(meta.newTier))} level`];
+  } else if (action === "ORDER_STATUS") {
+    parts = [target, meta.to && `${ORDER_WORDS[meta.from] || "New"} → ${ORDER_WORDS[meta.to] || words(String(meta.to))}`];
+  } else if (action === "TEAM_SAVED" || action === "TEAM_REMOVED") {
+    parts = [person, ROLES[meta.role], Number(meta.salaryPi) > 0 && `${meta.salaryPi} π monthly`, Number(meta.sharePct) > 0 && `${meta.sharePct}% share`];
+  } else if (action === "TEAM_PAYMENT_RECORDED") {
+    parts = [person, meta.amountPi && `${meta.amountPi} π`, meta.note];
+  } else if (action === "STAFF_ASSIGNED") {
+    const [name, role] = target.split(":");
+    parts = [name && "@" + name, ROLES[role]];
+  } else if (action === "BAR_ADDED") {
+    parts = [meta.grams && `${meta.grams}g`, meta.refinery, meta.serial && `serial ${meta.serial}`];
+  } else if (action === "DISPUTE_RESOLVED") {
+    parts = [meta.verdict === "REFUND_BUYER" ? "Buyer refunded" : "Paid to the store"];
+  } else if (!["BARS_RESET", "BRANCH_PIN_UPDATED", "VENDOR_APPLIED"].includes(action)) {
+    parts = [target];
+  }
+
+  if (row.shop_name) parts.unshift(row.shop_name);
+  return {
+    title,
+    detail: parts.filter(Boolean).join(" · "),
+    by: `@${row.actor_pi_username} (${ROLES[row.actor_role] || "Team"})`,
+    warn: action === "PIN_FAILED"
+  };
+}

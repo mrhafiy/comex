@@ -32,3 +32,15 @@ test("catalogue, vault and loyalty changes are logged with who made them", async
   await call("catalog", { user: "boss", method: "DELETE", body: { id: "ring" } });
   assert.deepEqual((await log()).map((l) => l.action), ["BAR_ADDED", "LOYALTY_BONUS", "ITEM_DELETED"]);
 });
+
+test("only the owner can read the activity log, newest first", async () => {
+  await call("staff", { user: "boss", body: { pi_username: "mia", role: "MANAGER" } });
+  await call("vault", { user: "boss", body: { bar_code: "B9", serial_number: "S9", refinery: "PAMP", grams: 5 } });
+  const read = (user) => call("staff", { method: "GET", user, query: { view: "log" } });
+  assert.equal((await read(null)).status, 401);
+  assert.equal((await read("alice")).status, 403);
+  assert.equal((await read("mia")).status, 403);
+  const r = await read("boss");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.log.map((l) => l.action), ["BAR_ADDED", "TEAM_SAVED"]);
+});

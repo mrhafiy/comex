@@ -25,6 +25,18 @@ module.exports = async (req, res) => {
       }
     }
 
+    // The activity log: who changed money, gold, stock or staff. Owner only, because
+    // it holds pay amounts, and so nobody can watch whether their own actions were seen.
+    if (req.method === "GET" && req.query?.view === "log") {
+      if (callerRole !== "OWNER") return res.status(403).json({ error: "Only the owner can see the activity log." });
+      const log = await sql`
+        SELECT l.id, l.created_at, l.actor_pi_username, l.actor_role, l.action, l.target_ref, l.meta_json, v.shop_name
+        FROM staff_audit_logs l LEFT JOIN vendors v ON v.id = l.vendor_id
+        ORDER BY l.id DESC LIMIT 100
+      `;
+      return res.status(200).json({ log });
+    }
+
     if (req.method === "GET") {
       if (callerRole === "OWNER" || callerRole === "MANAGER" || isAccountant) {
         const staff = await sql`SELECT * FROM shop_staff ORDER BY CASE WHEN role = 'MANAGER' THEN 1 WHEN role = 'ACCOUNTANT' THEN 2 ELSE 3 END, created_at DESC`;

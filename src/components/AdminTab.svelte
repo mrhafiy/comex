@@ -10,6 +10,7 @@
   import type { CatalogItem } from "../types/comex";
   import PieceThumb from "./PieceThumb.svelte";
   import TeamVaultPanel from "./TeamVaultPanel.svelte";
+  import ActivityLog from "./ActivityLog.svelte";
   import P2PAdminPanel from "./P2PAdminPanel.svelte";
   onMount(() => { if (session.pioneer) { team.loadCustomers(); offers.loadP2p(); team.loadStaff(); } });
   let deskSection = $state<"ORDERS" | "P2P" | "CATALOG" | "CUSTOMERS" | "VAULT">("ORDERS");
@@ -352,5 +353,8 @@
   </div>
 {/if}
 {#if deskSection === "VAULT"}
+  {#if session.isOwner}
+    <ActivityLog />
+  {/if}
   <TeamVaultPanel />
 {/if}

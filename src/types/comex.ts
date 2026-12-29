@@ -59,8 +59,12 @@ export interface P2PListing {
   listing_code: string;
   seller_username: string;
   cmxgold_amount: number;
+  /** In π when currency is "PI", otherwise US dollars (older bank offers). */
   price_per_cmx_usd: number;
   currency: string;
+  /** What to send and where. Only the buyer of a Pi offer gets this. */
+  no_fee?: boolean;
+  pay?: { to: string; amount: number; note: string };
   payment_method: string;
   /** Empty unless you are the buyer, the seller or an admin. */
   payment_details: string;
@@ -83,6 +87,16 @@ export interface StaffMember {
   last_paid_at?: string;
 }
 
+export interface ActivityRow {
+  id: number;
+  created_at: string;
+  actor_pi_username: string;
+  actor_role: string;
+  action: string;
+  target_ref?: string | null;
+  meta_json?: string | null;
+  shop_name?: string | null;
+}
 export interface StaffPayout {
   id: number;
   staff_id?: number;

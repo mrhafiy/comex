@@ -1,8 +1,8 @@
 // Customers read words, never the codes the server stores.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { orderView, offerLabel, pickupLabel } from "../src/lib/labels.ts";
+import { readFileSync, readdirSync } from "node:fs";
+import { orderView, offerLabel, pickupLabel, activityView } from "../src/lib/labels.ts";
 
 const code = /_|[A-Z]{3,}/;
 const ORDER_STATUSES = ["AWAITING_PAYMENT_CHECK", "PENDING", "SHIPPED", "COMPLETED", "CANCELLED"];
@@ -33,5 +33,17 @@ test("customer screens do not print the raw codes", () => {
   for (const screen of ["VaultTab", "P2PTab", "VendorTab"]) {
     const markup = readFileSync(new URL(`../src/components/${screen}.svelte`, import.meta.url), "utf8");
     assert.doesNotMatch(markup, />[^<>]*\{(?!view\.)\w+\.(status|escrow_status|fulfillment_mode)\}/, screen);
+  }
+});
+
+test("every team action has a plain title in the activity log", () => {
+  const api = new URL("../api/", import.meta.url);
+  const source = readdirSync(api).map((f) => readFileSync(new URL(f, api), "utf8")).join("\n");
+  const actions = [...source.matchAll(/action: "([A-Z_]+)"( \+)?/g)].map(([, code, more]) => (more ? code + "IN_STOCK" : code));
+  assert.ok(actions.length > 15);
+  for (const action of actions) {
+    const view = activityView({ action, actor_pi_username: "boss", actor_role: "OWNER", target_ref: "x", meta_json: "not json" });
+    assert.notEqual(view.title, "Other team action", action);
+    assert.doesNotMatch(view.title + view.by, /_|ESCROW/, action);
   }
 });

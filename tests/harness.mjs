@@ -41,6 +41,8 @@ export const payments = new Map();
 export const deposits = new Map();
 
 export const wallet = (letter) => "G" + letter.repeat(55);
+/** Set chain.down to make the blockchain unreadable. */
+export const chain = { down: false };
 
 const reply = (status, data) => ({ ok: status < 300, status, json: async () => data });
 
@@ -65,6 +67,14 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.hostname.includes("goldprice")) return reply(200, { items: [{ xauPrice: GOLD_USD_PER_GRAM * 31.1034768 }] });
   if (u.hostname.includes("okx")) return reply(200, { data: [{ last: "0.85" }] });
   if (u.hostname.includes("er-api")) return reply(200, { rates: { MYR: 4.45 } });
+  const account = u.pathname.match(/^\/accounts\/(G[A-Z2-7]{55})\/transactions$/);
+  if (account) {
+    if (chain.down) return reply(503, {});
+    const records = [...deposits]
+      .filter(([, d]) => d.op.to === account[1])
+      .map(([hash, d]) => ({ hash, successful: true, memo: d.memo }));
+    return reply(200, { _embedded: { records } });
+  }
   const dep = u.pathname.match(/^\/transactions\/([a-f0-9]{64})(\/operations)?$/i);
   if (dep) {
     const d = deposits.get(dep[1].toLowerCase());
@@ -94,6 +104,11 @@ export function addDeposit(hash, from, amount, user) {
   deposits.set(hash, { op, memo: user ? depositNote(user) : "" });
 }
 
+// Pi sent from one wallet straight to another.
+export function addPiPayment(hash, from, to, amount, note) {
+  deposits.set(hash, { op: { type: "payment", from, to, asset_type: "native", amount: String(amount) }, memo: note });
+}
+
 // ---- database ------------------------------------------------------------
 export function resetDb() {
   // This wipes the whole database, so refuse anything that is not clearly a test one.
@@ -108,6 +123,7 @@ export function resetDb() {
   sent.length = 0;
   payments.clear();
   deposits.clear();
+  chain.down = false;
 }
 
 export const sql = db.neon();

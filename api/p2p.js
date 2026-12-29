@@ -1,7 +1,7 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiUser, cleanText, depositNote } = require("./_auth");
 const { recordAction } = require("./_audit");
-const { claimDeposit, releaseDeposit, holdsGold } = require("./_deposit");
+const { claimDeposit, releaseDeposit, holdsGold, findPiPayment } = require("./_deposit");
 const { rules } = require("./_money");
 const { rateLimit } = require("./_guard");
 
@@ -13,6 +13,17 @@ const isWallet = (w) => /^G[A-Z2-7]{55}$/.test(w);
 const WENT_WRONG = "Something went wrong. Please try again.";
 const MOVED_ON = "This offer has changed. Please refresh and try again.";
 const NEEDS_HELP = "This trade needs our help. Please contact COMEX.";
+const CANT_CHECK = "We couldn't check the payment. Please try again shortly.";
+
+// Buyers pay sellers in Pi, wallet to wallet. COMEX holds only the gold. For these offers
+// (currency "PI") the price_per_cmx_usd column holds π; older rows are bank offers in dollars.
+const isPiOffer = (l) => l.currency === "PI";
+const paymentDue = (l) => ({
+  to: l.seller_wallet,
+  amount: Number((Number(l.cmxgold_amount) * Number(l.price_per_cmx_usd)).toFixed(7)),
+  // Tied to this offer and this buyer, so no other payment can be passed off as this one.
+  note: depositNote(`pay:${l.listing_code}:${l.buyer_username}`)
+});
 
 async function sendGold(dest, amount, memo) {
   const StellarSdk = require("@stellar/stellar-sdk");
@@ -87,15 +98,19 @@ module.exports = async (req, res) => {
       const viewer = ((await verifyPiUser(req)) || "").toLowerCase();
       const admin = await isAdmin(viewer);
       const rows = await sql`
-        SELECT id, listing_code, seller_username, cmxgold_amount, price_per_cmx_usd, currency, payment_method, payment_details, buyer_username, payment_ref, status, created_at
+        SELECT id, listing_code, seller_username, seller_wallet, cmxgold_amount, price_per_cmx_usd, currency, payment_method, payment_details, buyer_username, payment_ref, status, created_at
         FROM p2p_listings
         WHERE status IN ('OPEN', 'ESCROW_LOCKED', 'PAID_PENDING_RELEASE', 'RELEASING')
         ORDER BY created_at DESC LIMIT 50
       `;
-      // Bank details are only for the two people in the trade (and admins).
-      const listings = rows.map((l) => {
-        const party = viewer && [l.seller_username, l.buyer_username].some((n) => (n || "").toLowerCase() === viewer);
-        return party || admin ? l : { ...l, payment_details: "", payment_ref: "" };
+      const passes = new Set((await sql`SELECT wallet_pubkey FROM genesis_mints`.catch(() => [])).map((r) => r.wallet_pubkey));
+      // Payment details are only for the two people in the trade (and admins).
+      const listings = rows.map(({ seller_wallet, ...l }) => {
+        const is = (n) => Boolean(viewer) && (n || "").toLowerCase() === viewer;
+        const own = is(l.seller_username) || is(l.buyer_username) || admin ? l : { ...l, payment_details: "", payment_ref: "" };
+        const seen = { ...own, no_fee: passes.has(seller_wallet) };
+        const paying = isPiOffer(l) && is(l.buyer_username) && ["ESCROW_LOCKED", "PAID_PENDING_RELEASE"].includes(l.status);
+        return paying ? { ...seen, pay: paymentDue({ ...l, seller_wallet }) } : seen;
       });
       const mine = viewer ? await sql`SELECT wallet_pubkey FROM pioneer_profiles WHERE LOWER(pi_username) = ${viewer}` : [];
       const fee_waived = Boolean(mine[0]?.wallet_pubkey) && (await holdsPass(mine[0].wallet_pubkey));
@@ -107,10 +122,9 @@ module.exports = async (req, res) => {
     const user = verifiedUser.toLowerCase();
 
     if (req.method === "POST") {
-      const country = (req.headers["x-vercel-ip-country"] || "INTL").toUpperCase();
       const amt = Number(req.body?.cmxgold_amount);
-      const ask = Number(req.body?.price_per_cmx_usd);
-      if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000 || !Number.isFinite(ask) || ask <= 0) {
+      const ask = Number(Number(req.body?.price_per_cmx_pi).toFixed(4));
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 1000000 || !(ask > 0 && ask <= 100000)) {
         return res.status(400).json({ error: "Please check the amount and price." });
       }
       const sellerWallet = cleanText(req.body?.seller_wallet, 64);
@@ -120,7 +134,6 @@ module.exports = async (req, res) => {
       if (!deposit.ok) return res.status(400).json({ error: deposit.error });
 
       const listing_code = "P2P-" + Math.floor(100000 + Math.random() * 900000);
-      const ccyTag = `${country} • ${cleanText(req.body?.currency, 10) || "USD"}`;
       try {
         await sql`
           INSERT INTO p2p_listings (listing_code, seller_username, seller_wallet, cmxgold_amount, price_per_cmx_usd, currency, payment_method, payment_details, deposit_tx_hash)
@@ -130,9 +143,9 @@ module.exports = async (req, res) => {
             ${sellerWallet},
             ${amt},
             ${ask},
-            ${ccyTag},
-            ${cleanText(req.body?.payment_method, 50)},
-            ${cleanText(req.body?.payment_details, 140)},
+            ${"PI"},
+            ${"Pi"},
+            ${""},
             ${deposit.hash}
           )
         `;
@@ -152,18 +165,50 @@ module.exports = async (req, res) => {
     const item = rows[0];
     const isSeller = item.seller_username.toLowerCase() === user;
     const action = req.body?.action;
+    const isBuyer = item.buyer_username?.toLowerCase() === user;
+    const buyersShare = async () => (Number(item.cmxgold_amount) * ((await holdsPass(item.seller_wallet)) ? 1 : 1 - rules.p2pFeeRate)).toFixed(7);
+    // A reference if the buyer's payment is on the blockchain, null if not, undefined if unknown.
+    const lookForPayment = () => findPiPayment(paymentDue(item)).catch((err) => console.error("p2p payment check", item.listing_code, err.message));
 
     if (action === "LOCK_BUY") {
       if (isSeller) return res.status(400).json({ error: "You can't buy your own offer." });
       const buyerWallet = cleanText(req.body?.buyer_wallet, 64);
       if (!isWallet(buyerWallet)) return res.status(400).json({ error: "Please add your wallet address first." });
       if (!(await holdsGold(sql, item))) return res.status(400).json({ error: "This offer is no longer available." });
+      if (!isPiOffer(item)) return res.status(400).json({ error: "This offer uses bank transfer, which is no longer available." });
+      // One at a time, so nobody can tie up every offer without paying.
+      const busy = await sql`SELECT 1 AS ok FROM p2p_listings WHERE LOWER(buyer_username) = ${user} AND status IN ('ESCROW_LOCKED', 'PAID_PENDING_RELEASE')`;
+      if (busy.length) return res.status(409).json({ error: "Please finish your other purchase first." });
       const locked = await sql`
         UPDATE p2p_listings SET status = 'ESCROW_LOCKED', buyer_username = ${verifiedUser}, buyer_wallet = ${buyerWallet}
         WHERE id = ${id} AND status = 'OPEN' RETURNING id
       `;
       if (!locked.length) return res.status(409).json({ error: "Offer already taken" });
       return res.status(200).json({ status: "ESCROW_LOCKED" });
+    }
+
+    const waiting = ["ESCROW_LOCKED", "PAID_PENDING_RELEASE"].includes(item.status);
+
+    if (action === "CHECK_PAYMENT") {
+      if (!isBuyer && !isSeller) return res.status(403).json({ error: "Only the buyer or seller can do this." });
+      if (!isPiOffer(item) || !waiting) return res.status(409).json({ error: MOVED_ON });
+      const paymentRef = await lookForPayment();
+      if (paymentRef === undefined) return res.status(503).json({ error: CANT_CHECK });
+      if (!paymentRef) return res.status(409).json({ error: "We haven't seen the payment yet. Please check the amount and note." });
+      await sql`UPDATE p2p_listings SET payment_ref = ${paymentRef} WHERE id = ${id}`;
+      return payOut(sql, res, item, { from: item.status, dest: (item.buyer_wallet || "").trim(), amount: await buyersShare(), finalStatus: "COMPLETED" });
+    }
+
+    // The buyer changes their mind before paying.
+    if (action === "BACK_OUT") {
+      if (!isBuyer) return res.status(403).json({ error: "Only the buyer can do this." });
+      if (!isPiOffer(item) || item.status !== "ESCROW_LOCKED") return res.status(409).json({ error: MOVED_ON });
+      const paymentRef = await lookForPayment();
+      if (paymentRef === undefined) return res.status(503).json({ error: CANT_CHECK });
+      if (paymentRef) return res.status(409).json({ error: "We found your payment. Tap Check Payment to get your gold." });
+      const reopened = await sql`UPDATE p2p_listings SET status = 'OPEN', buyer_username = NULL, buyer_wallet = NULL WHERE id = ${id} AND status = 'ESCROW_LOCKED' RETURNING id`;
+      if (!reopened.length) return res.status(409).json({ error: MOVED_ON });
+      return res.status(200).json({ status: "OPEN" });
     }
 
     if (action === "MARK_PAID") {
@@ -187,7 +232,7 @@ module.exports = async (req, res) => {
       return payOut(sql, res, item, {
         from: item.status,
         dest: (item.buyer_wallet || "").trim(),
-        amount: (Number(item.cmxgold_amount) * ((await holdsPass(item.seller_wallet)) ? 1 : 1 - rules.p2pFeeRate)).toFixed(7),
+        amount: await buyersShare(),
         finalStatus: "COMPLETED"
       });
     }
@@ -198,6 +243,12 @@ module.exports = async (req, res) => {
       // Once a buyer is in, only an admin can cancel.
       const allowed = admin ? ["OPEN", "ESCROW_LOCKED", "PAID_PENDING_RELEASE"] : ["OPEN"];
       if (!allowed.includes(item.status)) return res.status(409).json({ error: MOVED_ON });
+      // Never hand the gold back to a seller who has already been paid.
+      if (isPiOffer(item) && waiting) {
+        const paymentRef = await lookForPayment();
+        if (paymentRef === undefined) return res.status(503).json({ error: CANT_CHECK });
+        if (paymentRef) return res.status(409).json({ error: "The buyer has paid. Release the gold instead." });
+      }
       if (!isSeller) await recordAction(sql, { actor: user, role: "ADMIN", action: "OFFER_CANCELLED", target: item.listing_code, detail: { from: item.status } });
       if (await holdsGold(sql, item)) {
         return payOut(sql, res, item, {

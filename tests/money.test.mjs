@@ -25,7 +25,7 @@ async function listing() {
   addDeposit(DEPOSIT, ALICE, 20, "alice");
   return call("p2p", {
     user: "alice",
-    body: { cmxgold_amount: 20, price_per_cmx_usd: 1.2, seller_wallet: ALICE, payment_method: "Bank", payment_details: "MAYBANK 1234", deposit_tx_hash: DEPOSIT }
+    body: { cmxgold_amount: 20, price_per_cmx_pi: 1.2, seller_wallet: ALICE, deposit_tx_hash: DEPOSIT }
   });
 }
 const p2pAction = (user, action, extra = {}) => call("p2p", { method: "PATCH", user, body: { id: 1, action, ...extra } });
@@ -167,13 +167,13 @@ test("loyalty discount is limited to what the customer really has", async () => 
 
 // ---------------------------------------------------------------- P2P
 test("an offer with no gold held cannot be posted", async () => {
-  const r = await call("p2p", { user: "mallory", body: { cmxgold_amount: 1000, price_per_cmx_usd: 1, seller_wallet: MALLORY, payment_method: "Bank", payment_details: "x" } });
+  const r = await call("p2p", { user: "mallory", body: { cmxgold_amount: 1000, price_per_cmx_pi: 1, seller_wallet: MALLORY } });
   assert.ok(r.status >= 400);
 });
 
 test("another person's deposit cannot be claimed from a different wallet", async () => {
   addDeposit(DEPOSIT, ALICE, 20, "alice");
-  const r = await call("p2p", { user: "mallory", body: { cmxgold_amount: 20, price_per_cmx_usd: 1, seller_wallet: MALLORY, payment_method: "Bank", payment_details: "x", deposit_tx_hash: DEPOSIT } });
+  const r = await call("p2p", { user: "mallory", body: { cmxgold_amount: 20, price_per_cmx_pi: 1, seller_wallet: MALLORY, deposit_tx_hash: DEPOSIT } });
   assert.ok(r.status >= 400);
 });
 
@@ -206,8 +206,9 @@ test("a buyer without a wallet cannot take an offer", async () => {
   assert.ok(r.status >= 400);
 });
 
-test("bank details are only shown to the people in the trade", async () => {
-  await listing();
+test("an old bank offer's account details are only shown to the people in the trade", async () => {
+  await sql`INSERT INTO p2p_listings (listing_code, seller_username, seller_wallet, cmxgold_amount, price_per_cmx_usd, payment_method, payment_details)
+            VALUES ('P2P-OLD', 'alice', ${ALICE}, 10, 1, 'Bank', 'MAYBANK 1234')`;
   const anonymous = await call("p2p", { method: "GET" });
   assert.ok(!JSON.stringify(anonymous.body).includes("MAYBANK"));
   const seller = await call("p2p", { method: "GET", user: "alice" });
@@ -215,7 +216,7 @@ test("bank details are only shown to the people in the trade", async () => {
 });
 
 const offer = (user, userWallet, amount = 20) =>
-  call("p2p", { user, body: { cmxgold_amount: amount, price_per_cmx_usd: 1, seller_wallet: userWallet, payment_method: "Bank", payment_details: "x", deposit_tx_hash: DEPOSIT } });
+  call("p2p", { user, body: { cmxgold_amount: amount, price_per_cmx_pi: 1, seller_wallet: userWallet, deposit_tx_hash: DEPOSIT } });
 const sellBack = (user, userWallet, tx = DEPOSIT) =>
   call("orders", { user, body: { order_type: "SELL_GOLD", cmxgold_amount: 20, item_label: "Buyback", wallet_address: userWallet, tx_hash: tx } });
 const listingStatus = async () => (await sql`SELECT status FROM p2p_listings`)[0].status;

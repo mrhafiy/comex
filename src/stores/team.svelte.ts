@@ -1,4 +1,4 @@
-import type { StaffMember, StaffPayout, PioneerProfile } from "../types/comex";
+import type { StaffMember, StaffPayout, PioneerProfile, ActivityRow } from "../types/comex";
 import { ui } from "./ui.svelte";
 import { session, api } from "./session.svelte";
 
@@ -14,6 +14,21 @@ class TeamStore {
   newStaffUser = $state("");
   newStaffRole = $state<"MANAGER" | "ACCOUNTANT" | "STAFF">("STAFF");
 
+  /** Null until the owner asks to see it. */
+  activity = $state<ActivityRow[] | null>(null);
+  activityState = $state<"" | "loading" | "failed">("");
+
+  async loadActivity() {
+    this.activityState = "loading";
+    try {
+      const r = await api.get("/api/staff?view=log");
+      if (!r.ok) throw new Error("log");
+      this.activity = (await r.json()).log || [];
+      this.activityState = "";
+    } catch {
+      this.activityState = "failed";
+    }
+  }
   async loadCustomers() {
     if (!session.pioneer) return;
     const r = await api.get("/api/customers");

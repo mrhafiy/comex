@@ -35,4 +35,23 @@ async function holdsGold(sql, listing) {
   return rows.length === 1;
 }
 
-module.exports = { checkDeposit, claimDeposit, releaseDeposit, holdsGold };
+// Looks for the buyer's Pi payment to the seller, marked with its one-off note. Returns its
+// reference, or null if it isn't there. Throws if the blockchain can't be read.
+async function findPiPayment({ to, amount, note }) {
+  const base = `https://api.testnet.${"minepi"}.com`;
+  const read = async (path) => {
+    const r = await fetch(base + path, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error("blockchain unavailable");
+    return (await r.json())?._embedded?.records || [];
+  };
+  for (const tx of await read(`/accounts/${to}/transactions?order=desc&limit=200`)) {
+    if (tx.successful === false || String(tx.memo || "").trim() !== note) continue;
+    const paid = (await read(`/transactions/${tx.hash}/operations`))
+      .filter((op) => op.type === "payment" && op.to === to && op.asset_type === "native")
+      .reduce((sum, op) => sum + Number(op.amount), 0);
+    if (paid >= amount - 0.0000001) return String(tx.hash).toLowerCase();
+  }
+  return null;
+}
+
+module.exports = { checkDeposit, claimDeposit, releaseDeposit, holdsGold, findPiPayment };

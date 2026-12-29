@@ -86,7 +86,8 @@ test("votes need a real sign-in", async () => {
 test("a Genesis holder's trade carries no COMEX fee", async () => {
   await sql`INSERT INTO genesis_mints (payment_id, token_id, pi_uid, wallet_pubkey, tx_hash) VALUES (${"g1"}, ${1}, ${"uid-alice"}, ${ALICE}, ${"h"})`;
   addDeposit(DEPOSIT, ALICE, 20, "alice");
-  await call("p2p", { user: "alice", body: { cmxgold_amount: 20, price_per_cmx_usd: 1.2, seller_wallet: ALICE, payment_method: "Bank", payment_details: "x", deposit_tx_hash: DEPOSIT } });
+  await call("p2p", { user: "alice", body: { cmxgold_amount: 20, price_per_cmx_pi: 1.2, seller_wallet: ALICE, deposit_tx_hash: DEPOSIT } });
+  assert.equal((await call("p2p", { method: "GET" })).body.listings[0].no_fee, true);
   const act = (user, action, extra = {}) => call("p2p", { method: "PATCH", user, body: { id: 1, action, ...extra } });
   await act("bob", "LOCK_BUY", { buyer_wallet: BOB });
   await act("bob", "MARK_PAID", { payment_ref: "r" });
