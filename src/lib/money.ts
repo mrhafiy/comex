@@ -1,5 +1,6 @@
 // The app's copy of the money maths in api/_money.js. tests/parity.test.mjs keeps them in step.
 import rules from "../../shared/rules.json" with { type: "json" };
+import couriers from "../../shared/couriers.json" with { type: "json" };
 
 export const RULES = rules;
 
@@ -15,4 +16,12 @@ export function shopCharge(o: { mode: string; cmx: number; fee: number; qty: num
     : 0;
   const chargeUsd = Math.max(rules.minShopChargeUsd, round(raw - redeemCmx * o.unit, 2));
   return { chargeUsd, redeemCmx };
+}
+
+export interface Courier { id: string; name: string; feeUsd: number; insuranceRate: number }
+export const COURIERS: Courier[] = couriers;
+
+/** Delivery fee plus insurance on what the parcel holds (gold and workmanship). */
+export function courierUsd(courier: Courier, o: { cmx: number; fee: number; qty: number; unit: number }) {
+  return round(courier.feeUsd + (o.cmx * o.unit + o.fee) * o.qty * courier.insuranceRate, 2);
 }

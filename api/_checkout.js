@@ -51,18 +51,25 @@ async function quote(sql, meta, username) {
   const qty = Number(meta.qty);
   if (!item || !Number.isInteger(qty) || qty < 1 || qty > 100) return null;
 
+  // Delivery is only what the customer paid for: no courier on the payment means shop pickup.
+  const courier = meta.courier ? money.couriers.find((c) => c.id === meta.courier) : null;
+  if (meta.courier && !courier) return null;
+
   let loyaltyCmx = 0;
   if (sql && Number(meta.redeem_cmx) > 0) {
     const p = await sql`SELECT loyalty_cmx FROM pioneer_profiles WHERE pi_username = ${username}`;
     loyaltyCmx = Math.min(Number(p[0]?.loyalty_cmx || 0), Number(meta.redeem_cmx));
   }
   const { chargeUsd, redeemCmx } = money.shopCharge({ mode: type, cmx: item.cmx, fee: item.fee, qty, unit, loyaltyCmx });
+  const deliveryUsd = courier ? money.courierUsd(courier, { cmx: item.cmx, fee: item.fee, qty, unit }) : 0;
   return {
-    pi: toPi(chargeUsd),
+    pi: toPi(money.round(chargeUsd + deliveryUsd, 2)),
+    courierPi: courier ? toPi(deliveryUsd) : 0,
+    mode: courier ? "DELIVERY" : "COUNTER_PICKUP",
     cmx: item.cmx * qty,
     orderType: type === "REDEEM_CMX" ? "PHYSICAL_CLAIM" : "BUY_GOLD",
     redeemCmx,
-    label: `${qty} x ${item.name} (${type === "REDEEM_CMX" ? "Redeem" : "Shop"})`
+    label: `${qty} x ${item.name} (${type === "REDEEM_CMX" ? "Redeem" : "Shop"})${courier ? ` • ${courier.name}` : ""}`
   };
 }
 

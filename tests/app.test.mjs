@@ -227,3 +227,17 @@ test("a list that could not load says so instead of looking empty", async () => 
   await offers.loadP2p();
   assert.deepEqual([orderStore.failed, offers.failed], [false, false]);
 });
+
+test("delivery adds the chosen courier's fee to the payment", async () => {
+  shop.shopPayMode = "DIRECT_ORDER";
+  await shop.handleShopCheckout();
+  const pickup = paid.amount;
+  assert.equal(paid.metadata.courier, undefined);
+
+  Object.assign(session, { custName: "A", custPhone: "1", custAddr: "B" });
+  shop.fulfillMode = "DELIVERY";
+  await shop.handleShopCheckout();
+  assert.equal(paid.metadata.courier, shop.courierId);
+  assert.ok(paid.amount > pickup);
+  shop.fulfillMode = "COUNTER_PICKUP";
+});

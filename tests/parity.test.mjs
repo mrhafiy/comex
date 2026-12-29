@@ -25,3 +25,14 @@ test("loyalty rebate is 0.25% with a small floor", () => {
   assert.equal(server.rebateCmx(100), 0.25);
   assert.equal(server.rebateCmx(0.1), 0.0005);
 });
+
+test("app and server charge the same delivery fee", () => {
+  const couriers = app.COURIERS;
+  assert.deepEqual(couriers, server.couriers);
+  for (const courier of couriers)
+    for (const unit of [0.85, 1.17])
+      for (const qty of [1, 3]) {
+        const parcel = { cmx: 500, fee: 38, qty, unit };
+        assert.equal(app.courierUsd(courier, parcel), server.courierUsd(courier, parcel));
+      }
+});

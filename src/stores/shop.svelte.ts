@@ -1,6 +1,6 @@
 // Catalogue, partner stores and boutique checkout.
 import type { FulfillMode, CatalogItem } from "../types/comex";
-import { shopCharge } from "../lib/money";
+import { shopCharge, courierUsd, COURIERS } from "../lib/money";
 import { CATALOG } from "../lib/comexCatalog";
 import { mergeCatalog } from "../lib/catalogMerge";
 import { ui } from "./ui.svelte";
@@ -19,6 +19,7 @@ class ShopStore {
   verifiedVendors = $state<any[]>([]);
   selectedAutoSaveVendor = $state<string>("");
   fulfillMode = $state<FulfillMode>("COUNTER_PICKUP");
+  courierId = $state(COURIERS[0]?.id ?? "");
   redeemRef = $state("");
   get mergedCatalog(): CatalogItem[] {
     return mergeCatalog(CATALOG, this.dbCatalog as any[], this.piecePhotos);
@@ -54,6 +55,8 @@ class ShopStore {
     if (!session.pioneer) await session.handleLogin();
     if (!session.pioneer) return;
     if (this.fulfillMode === "DELIVERY" && (!session.custName || !session.custPhone || !session.custAddr)) return ui.notify("Enter Name, Phone, and Delivery Address.");
+    const courier = this.fulfillMode === "DELIVERY" ? COURIERS.find((c) => c.id === this.courierId) : undefined;
+    if (this.fulfillMode === "DELIVERY" && !courier) return ui.notify("Please choose a courier.");
     const totalCmx = this.selectedPiece.cmx * this.pieceQty;
     const redeeming = this.shopPayMode === "REDEEM_CMX";
     const sentRef = this.redeemRef.trim();
@@ -68,13 +71,14 @@ class ShopStore {
       unit: market.unitUsd,
       loyaltyCmx: this.useLoyaltyDiscount ? Number(session.profile?.loyalty_cmx || 0) : 0
     });
+    const deliveryUsd = courier ? courierUsd(courier, { cmx: this.selectedPiece.cmx, fee: this.selectedPiece.fee, qty: this.pieceQty, unit: market.unitUsd }) : 0;
     let txRef = "";
     let paymentId = "";
     try {
       const paid = await requestPiPayment(
-        chargeUsd,
+        Number((chargeUsd + deliveryUsd).toFixed(2)),
         `COMEX ${this.pieceQty}x ${this.selectedPiece.name} (${this.shopPayMode === "REDEEM_CMX" ? "Upah" : "Direct"})`,
-        { type: this.shopPayMode, item: this.selectedPiece.id, qty: this.pieceQty, redeem_cmx: redeemCmx, pioneer: session.pioneer, ...(redeeming ? { deposit: sentRef, wallet: session.wallet.trim() } : {}) }
+        { type: this.shopPayMode, item: this.selectedPiece.id, qty: this.pieceQty, redeem_cmx: redeemCmx, pioneer: session.pioneer, courier: courier?.id, ...(redeeming ? { deposit: sentRef, wallet: session.wallet.trim() } : {}) }
       );
       txRef = paid.ref;
       paymentId = paid.paymentId;

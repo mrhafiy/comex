@@ -46,12 +46,13 @@
       <details>
         <summary>How do I get real gold?</summary>
         <p>In Shop, pick a piece and choose Redeem CMXGOLD.</p>
-        <p>Pay the workmanship, then collect it or have it delivered.</p>
+        <p>Pay the workmanship, then collect it for free or pick a courier and see the delivery fee.</p>
       </details>
       <details>
         <summary>What if something goes wrong?</summary>
         <p>Your order number is in your Vault.</p>
         <p>On a member offer, tap Get Help and our team checks the payment.</p>
+        <p><a href="/contact.html">Contact us</a> with your order number.</p>
       </details>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 12px;">
@@ -65,6 +66,7 @@
       <button type="button" class="act-btn" onclick={replay}>Show Guide</button>
 
       <div style="display:flex;gap:16px;margin-top:14px;font-size:0.74rem;">
+        <a href="/contact.html">Contact Us</a>
         <a href="/terms.html">Terms</a>
         <a href="/privacy.html">Privacy</a>
         <a href="/risk.html">Risks</a>

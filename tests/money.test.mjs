@@ -126,6 +126,19 @@ test("a paid store piece is reserved with a pickup PIN, priced from the real pay
   assert.equal(Number(o.gross_pi), 20);
 });
 
+test("the courier fee is not counted in the store's share", async () => {
+  await storeWithItem();
+  addPayment("s1", "alice", 40, { type: "REDEEM_CMX", item: "ring1", qty: 1, courier: "courier-a" });
+  addDeposit(DEPOSIT, ALICE, 100, "alice");
+  await complete("s1", "alice", ALICE);
+  await call("orders", { user: "alice", body: { order_type: "PHYSICAL_CLAIM", cmxgold_amount: 100, payment_id: "s1", wallet_address: ALICE, deposit_tx_hash: DEPOSIT } });
+  const r = await call("vendors", { user: "alice", body: { action: "create_escrow_order", item_id: "ring1", payment_id: "s1", fulfillment_mode: "COUNTER_PICKUP" } });
+  assert.equal(r.status, 200);
+  const [o] = await sql`SELECT gross_pi, fulfillment_mode FROM vendor_escrow_orders`;
+  assert.equal(o.fulfillment_mode, "DELIVERY");
+  assert.ok(Number(o.gross_pi) > 30 && Number(o.gross_pi) < 35, String(o.gross_pi));
+});
+
 test("a store owner cannot lower their fee without paying", async () => {
   await storeWithItem();
   await call("vendors", { user: "sam", body: { action: "upgrade_plan", vendor_id: 1, plan_service_id: 665, tx_ref: "SUB_VENDOR_665" } });

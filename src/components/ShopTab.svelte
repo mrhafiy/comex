@@ -9,7 +9,7 @@
   import PopUpDropEvent from "./PopUpDropEvent.svelte";
   import VendorTab from "./VendorTab.svelte";
   import SelectSheet from "./SelectSheet.svelte";
-  import { shopCharge } from "../lib/money";
+  import { shopCharge, courierUsd, COURIERS } from "../lib/money";
   let category = $state<"ALL" | "BULLION" | "JEWELLERY">("ALL");
   let weightFilter = $state<"ALL" | 1 | 2 | 5>("ALL");
   let styleFilter = $state<"ALL" | "CHARM" | "RING" | "BRACELET">("ALL");
@@ -40,6 +40,9 @@
   const usableLoyaltyCmx = $derived(price(availLoyaltyCmx).redeemCmx);
   const loyaltyDiscountUsd = $derived(shop.useLoyaltyDiscount ? usableLoyaltyCmx * market.unitUsd : 0);
   const finalPayableUsd = $derived(price(shop.useLoyaltyDiscount ? availLoyaltyCmx : 0).chargeUsd);
+  const couriers = $derived(COURIERS.map((c) => ({ ...c, usd: courierUsd(c, { cmx: shop.selectedPiece.cmx, fee: shop.selectedPiece.fee, qty: shop.pieceQty, unit: market.unitUsd }) })));
+  const deliveryUsd = $derived(shop.fulfillMode === "DELIVERY" ? (couriers.find((c) => c.id === shop.courierId)?.usd ?? 0) : 0);
+  const totalUsd = $derived(finalPayableUsd + deliveryUsd);
   function openCheckout(item: CatalogItem) {
     shop.selectedPiece = item;
     shop.pieceQty = 1;
@@ -163,7 +166,7 @@
           Shop Pickup
         </button>
         <button type="button" class="seg-btn {shop.fulfillMode === 'DELIVERY' ? 'active' : ''}" onclick={() => (shop.fulfillMode = "DELIVERY")}>
-          Insured Courier
+          Delivery
         </button>
       </div>
       {#if shop.fulfillMode === "DELIVERY"}
@@ -173,6 +176,15 @@
         <input id="shop-phone" bind:value={session.custPhone} placeholder="+60..." />
         <label for="shop-addr">Shipping Address</label>
         <input id="shop-addr" bind:value={session.custAddr} placeholder="Street, Postcode, City, State" />
+        <span class="field-label">Choose courier</span>
+        <div class="choice-list">
+          {#each couriers as c (c.id)}
+            <button type="button" class="choice {shop.courierId === c.id ? 'active' : ''}" aria-pressed={shop.courierId === c.id} onclick={() => (shop.courierId = c.id)}>
+              <span><strong>{c.name}</strong><small>{c.insuranceRate > 0 ? "Insured" : "Not insured"}</small></span>
+              <span><strong>{market.fmtPi(c.usd)}</strong><small>≈ ${c.usd.toFixed(2)} {market.fmtLocal(c.usd)}</small></span>
+            </button>
+          {/each}
+        </div>
       {/if}
       <label for="shop-qty">Piece Quantity</label>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><button type="button" class="act-btn" style="padding:6px 12px;background:#e7dec8;color:#1c1917;" onclick={() => (shop.pieceQty = Math.max(1, shop.pieceQty - 1))}>-</button><strong style="min-width:24px;text-align:center;">{shop.pieceQty}</strong><button type="button" class="act-btn" style="padding:6px 12px;" onclick={() => (shop.pieceQty = (shop.selectedPiece as any).vendor_id ? 1 : shop.pieceQty + 1)}>+</button></div>
@@ -201,14 +213,17 @@
         <label for="redeem-ref">Transfer reference</label>
         <input id="redeem-ref" bind:value={shop.redeemRef} placeholder="Paste reference" />
       {/if}
-      <div class="quote-strip" style="margin: 14px 0;">
+      <div class="cost-list">
         {#if shop.shopPayMode === "REDEEM_CMX"}
-          <span>Redeem: <strong>{totalCmx} CMX ({totalGrams}g)</strong></span>
-          <span>Workmanship: <strong>{market.fmtPi(finalPayableUsd)}</strong> ≈ ${finalPayableUsd.toFixed(2)} {market.fmtLocal(finalPayableUsd)}</span>
+          <div><span>You redeem</span><span>{totalCmx} CMX ({totalGrams}g)</span></div>
+          <div><span>Workmanship</span><span>{market.fmtPi(finalPayableUsd)}</span></div>
         {:else}
-          <span>Weight: <strong>{totalGrams}g ({shop.selectedPiece.purity})</strong></span>
-          <span>Total: <strong>{market.fmtPi(finalPayableUsd)}</strong> ≈ ${finalPayableUsd.toFixed(2)} {market.fmtLocal(finalPayableUsd)}</span>
+          <div><span>{totalGrams}g ({shop.selectedPiece.purity})</span><span>{market.fmtPi(finalPayableUsd)}</span></div>
         {/if}
+        {#if deliveryUsd > 0}
+          <div><span>Delivery</span><span>{market.fmtPi(deliveryUsd)}</span></div>
+        {/if}
+        <div class="total"><span>Total</span><span>{market.fmtPi(totalUsd)} <small>≈ ${totalUsd.toFixed(2)} {market.fmtLocal(totalUsd)}</small></span></div>
       </div>
       <button class="cta-gold" onclick={() => { checkoutOpen = false; shop.handleShopCheckout(); }}>
         {!session.pioneer ? "Sign In" : shop.shopPayMode === "REDEEM_CMX" ? "Redeem" : "Pay Now"}

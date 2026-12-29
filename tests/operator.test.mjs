@@ -108,3 +108,21 @@ test("a store pickup PIN cannot be guessed over and over", async () => {
   for (let i = 0; i < 5; i++) assert.equal((await guess()).status, 400);
   assert.equal((await guess()).status, 429);
 });
+
+test("delivery is only given when its fee was paid", async () => {
+  const delivered = { ...wafer, courier: "courier-a" };
+  addPayment("d0", "alice", 129.05, delivered);
+  assert.equal((await pay("approve", "d0")).status, 409);
+  addPayment("d1", "alice", 500, { ...wafer, courier: "nobody" });
+  assert.notEqual((await pay("approve", "d1")).status, 200);
+
+  addPayment("d2", "alice", 129.05, wafer);
+  await pay("complete", "d2");
+  await order({ order_type: "BUY_GOLD", cmxgold_amount: 100, payment_id: "d2", fulfillment_mode: "DELIVERY" });
+  addPayment("d3", "alice", 200, delivered);
+  await pay("complete", "d3");
+  await order({ order_type: "BUY_GOLD", cmxgold_amount: 100, payment_id: "d3", fulfillment_mode: "COUNTER_PICKUP" });
+  const rows = await sql`SELECT item_label, fulfillment_mode FROM orders ORDER BY id`;
+  assert.deepEqual(rows.map((r) => r.fulfillment_mode), ["COUNTER_PICKUP", "DELIVERY"]);
+  assert.match(rows[1].item_label, /Courier A/);
+});

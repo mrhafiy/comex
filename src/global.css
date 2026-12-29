@@ -434,3 +434,50 @@ label, .price-eyebrow, .metric-box span {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .seg-btn.active::after, .cta-gold::after { display: none; }
 }
+
+/* Design tokens and shared pieces. New screens use these instead of inline styles. */
+:root {
+  --green: #064e3b; --green-soft: #065f46; --gold: #b45309; --gold-soft: #fde68a;
+  --ink: #1c1917; --muted: #78716c; --line: #e7dec8; --card: #ffffff; --tint: #faf7f0; --radius: 8px;
+}
+
+.account-card { background: linear-gradient(135deg, var(--green) 0%, #022c22 100%); color: #fef3c7; border: 1px solid var(--gold); border-radius: var(--radius); padding: 16px; margin-bottom: 10px; }
+.account-card small { font-size: 0.68rem; color: #a7f3d0; }
+.account-top { display: flex; align-items: center; gap: 10px; }
+.avatar { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, var(--gold-soft), #d97706); color: var(--ink); font-weight: 700; }
+.account-name { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.account-name strong { color: #fff; font-size: 1rem; }
+.tier-badge { border: 1px solid #d97706; background: rgba(251, 191, 36, 0.2); color: var(--gold-soft); border-radius: 999px; padding: 3px 10px; font-size: 0.68rem; font-weight: 600; }
+.account-figure { display: flex; flex-direction: column; margin: 14px 0 8px; }
+.account-figure strong { font-family: Georgia, serif; font-size: 1.9rem; line-height: 1.2; color: #fff; }
+.progress { height: 6px; margin-bottom: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.progress span { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+.stat-row { display: flex; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(253, 230, 138, 0.2); }
+.stat-row div { flex: 1; display: flex; flex-direction: column; }
+.stat-row strong { font-size: 0.95rem; color: var(--gold-soft); }
+
+.tile-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); font-family: "Montserrat", sans-serif; font-size: 0.68rem; font-weight: 600; color: var(--ink); text-align: center; text-decoration: none; cursor: pointer; }
+.tile span { font-size: 1.1rem; line-height: 1; color: var(--gold); }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; padding: 4px; background: #efe7d6; border-radius: var(--radius); }
+.tab { flex: 1; border: 0; background: none; border-radius: 6px; padding: 9px 4px; font-family: "Montserrat", sans-serif; font-size: 0.74rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+.tab.active { background: var(--card); color: var(--green); box-shadow: 0 1px 4px rgba(60, 40, 10, 0.12); }
+.badge { display: inline-block; min-width: 16px; margin-left: 5px; border-radius: 999px; background: var(--gold); color: #fff; font-size: 0.62rem; line-height: 16px; }
+
+.field-label { display: block; margin: 8px 0 6px; font-size: 0.74rem; font-weight: 600; color: #57534e; }
+.note { margin: 8px 0 12px; padding: 10px; background: var(--tint); border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.74rem; color: #57534e; overflow-wrap: anywhere; }
+
+.choice-list { display: grid; gap: 6px; margin-bottom: 10px; }
+.choice { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); font-family: "Montserrat", sans-serif; font-size: 0.76rem; color: var(--ink); text-align: left; cursor: pointer; }
+.choice.active { border-color: var(--green-soft); background: #ecfdf5; }
+.choice span { display: flex; flex-direction: column; }
+.choice span:last-child { text-align: right; }
+.choice small { font-size: 0.66rem; color: var(--muted); }
+
+.cost-list { margin: 12px 0; padding-top: 6px; border-top: 1px solid var(--line); font-size: 0.78rem; }
+.cost-list div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.cost-list .total { margin-top: 4px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 0.9rem; font-weight: 700; color: var(--green); }
+.cost-list small { font-weight: 400; color: var(--muted); }
+
+.modal-sheet { max-height: 90vh; overflow-y: auto; }

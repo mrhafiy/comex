@@ -8,6 +8,11 @@ const unitUsd = (goldUsdPerGram) => round(goldUsdPerGram * rules.gramsPerCmx, 2)
 
 const piFromUsd = (usd, rate) => Math.max(rules.minPiAmount, round(usd / rate, 4));
 
+// Delivery fee plus insurance on what the parcel holds (gold and workmanship).
+function courierUsd(courier, { cmx, fee, qty, unit }) {
+  return round(courier.feeUsd + (cmx * unit + fee) * qty * courier.insuranceRate, 2);
+}
+
 function shopCharge({ mode, cmx, fee, qty, unit, loyaltyCmx = 0 }) {
   const raw = mode === "REDEEM_CMX" ? fee * qty : cmx * qty * unit + fee * qty;
   const redeemCmx = loyaltyCmx > 0
@@ -19,4 +24,6 @@ function shopCharge({ mode, cmx, fee, qty, unit, loyaltyCmx = 0 }) {
 
 const rebateCmx = (cmx) => Math.max(rules.loyaltyMinCmx, round(cmx * rules.loyaltyRate, 4));
 
-module.exports = { rules, round, unitUsd, piFromUsd, shopCharge, rebateCmx };
+const couriers = require("../shared/couriers.json");
+
+module.exports = { rules, couriers, round, unitUsd, piFromUsd, shopCharge, courierUsd, rebateCmx };

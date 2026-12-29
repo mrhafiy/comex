@@ -1,0 +1,4 @@
+[
+  { "id": "courier-a", "name": "Courier A", "feeUsd": 5, "insuranceRate": 0.01 },
+  { "id": "courier-b", "name": "Courier B", "feeUsd": 9, "insuranceRate": 0.006 }
+]

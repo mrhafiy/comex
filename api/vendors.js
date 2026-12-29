@@ -5,6 +5,7 @@ const { recordAction } = require("./_audit");
 const pi = require("./_pi");
 const { claimPayment, releasePayment } = require("./_ledger");
 const { rules } = require("./_money");
+const { quote } = require("./_checkout");
 const plans = require("../shared/plans.json");
 
 const VALID_STOCK_STATES = new Set([
@@ -365,7 +366,6 @@ module.exports = async (req, res) => {
       if (action === "create_escrow_order") {
         const itemId = cleanText(body.item_id, 80);
         const paymentId = body.payment_id;
-        const mode = cleanText(body.fulfillment_mode || "COUNTER_PICKUP", 24);
 
         const found = await pi.getPayment(paymentId);
         if (!found.ok || !pi.isSettled(found.data, session.uid) || found.data.metadata?.item !== itemId) {
@@ -381,6 +381,13 @@ module.exports = async (req, res) => {
         const items = await sql`SELECT * FROM catalog_items WHERE id = ${itemId}`;
         const item = items.at(0);
         if (!item || !item.vendor_id) return res.status(404).json({ error: "Store product not found" });
+        // Delivery only if its fee was part of the payment, whatever the request says.
+        const mode = found.data.metadata.courier ? "DELIVERY" : "COUNTER_PICKUP";
+
+        // The courier fee isn't the store's money, so it comes off before the store's share.
+        // Without a Pi price the fee can't be worked out, so nothing is reserved yet.
+        const paidFor = found.data.metadata?.courier ? await quote(sql, found.data.metadata, session.username) : null;
+        if (paidFor?.paused) return res.status(503).json({ error: "Something went wrong. Please try again." });
 
         if (!(await claimPayment(sql, paymentId, "ESCROW", session.username))) {
           return res.status(409).json({ error: "This payment has already been used." });
@@ -397,7 +404,7 @@ module.exports = async (req, res) => {
 
         const vRows = await sql`SELECT commission_bps FROM vendors WHERE id = ${item.vendor_id}`;
         const bps = Number(vRows.at(0)?.commission_bps || 350);
-        const grossPi = Number(found.data.amount);
+        const grossPi = Number(Math.max(0, Number(found.data.amount) - (paidFor?.courierPi || 0)).toFixed(6));
         const feePi = Number(((grossPi * bps) / 10000).toFixed(6));
         const netPi = Number((grossPi - feePi).toFixed(6));
         const orderCode = "ESC-" + crypto.randomBytes(3).toString("hex").toUpperCase();
