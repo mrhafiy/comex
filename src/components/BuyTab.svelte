@@ -164,8 +164,8 @@
       <input id="buy-qty" type="number" bind:value={trade.buyQty} min="1" step="1" />
 
       {#if trade.tradeSide === "SELL"}
-        <label for="payout-note">Payout Destination (DuitNow / Bank / Pi Wallet)</label>
-        <input id="payout-note" bind:value={trade.payoutNote} placeholder="e.g. DuitNow +6012... or Maybank 162..." />
+        <label for="payout-note">Pi Wallet / Pioneer Payout (π Only)</label>
+        <input id="payout-note" bind:value={trade.payoutNote} placeholder="e.g. @pioneer_username or G... Pi Wallet" />
         <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 8px; word-break: break-all;">
           First send {trade.buyQty} CMXGOLD to <strong>{market.escrowAddr}</strong>
           {#if offers.depositNote} with the note <strong>{offers.depositNote}</strong>{/if}
