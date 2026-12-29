@@ -40,7 +40,7 @@
           </div>
         {/each}
       {/if}
-      <div style="font-size:0.66rem;font-weight:700;color:#78350f;text-transform:uppercase;margin-top:2px;">1:1 CMXGOLD Bullion Backing</div>
+      <div style="font-size:0.66rem;font-weight:700;color:#78350f;text-transform:uppercase;margin-top:2px;">Community AMM DAO Pool</div>
       {#each market.bars as b}
         <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#44403c;">
           <span><strong>{b.bar_code}</strong> • {b.refinery} ({b.serial_number})</span>
@@ -48,7 +48,7 @@
         </div>
       {/each}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-        <span style="font-size:0.64rem;color:#78716c;">Non-redeemable physical • Tradeable via P2P</span>
+        <span style="font-size:0.64rem;color:#78716c;">Pi Wallet DAO Governed · P2P & AMM Liquidity</span>
         <button type="button" onclick={() => { open = false; ui.tab = "vault"; window.location.hash = "#/vault"; orderStore.loadOrders(); }} style="background:#e7dec8;color:#1c1917;border:none;border-radius:6px;padding:4px 8px;font-size:0.65rem;font-weight:700;cursor:pointer;">DAO & Vault →</button>
       </div>
     </div>
