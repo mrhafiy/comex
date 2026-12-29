@@ -15,6 +15,7 @@
   let styleFilter = $state<"ALL" | "CHARM" | "RING" | "BRACELET">("ALL");
   let checkoutOpen = $state(false);
   let shopView = $state<"boutique" | "vendors">(typeof window !== "undefined" && window.location.hash === "#/stores" ? "vendors" : "boutique");
+  let search = $state("");
   const filteredItems = $derived(
     shop.mergedCatalog.filter((i) => {
       if (shop.selectedAutoSaveVendor === "COMEX_VAULT" && (i as any).vendor_id) return false;
@@ -22,6 +23,8 @@
         const vMatch = shop.verifiedVendors.find((v) => v.slug === shop.selectedAutoSaveVendor);
         if (vMatch && Number((i as any).vendor_id) !== Number(vMatch.id)) return false;
       }
+      const words = search.trim().toLowerCase();
+      if (words && !`${i.name} ${i.desc} ${(i as any).vendor_name || ""}`.toLowerCase().includes(words)) return false;
       if (category !== "ALL" && i.category !== category) return false;
       if (weightFilter !== "ALL" && i.grams !== weightFilter) return false;
       if (category === "JEWELLERY" && styleFilter !== "ALL" && i.style !== styleFilter) return false;
@@ -59,6 +62,7 @@
     <div style="font-size: 0.76rem; color: #57534e; line-height: 1.35;">999.9 Assay Wafers & 916 (22K) Hallmarked Pieces</div>
   </div>
   <PopUpDropEvent mode="banner" />
+  <input type="search" bind:value={search} placeholder="Search pieces..." aria-label="Search pieces" style="margin-bottom:10px;" />
   <div style="margin-bottom: 10px;">
     <SelectSheet title="Filter Boutique Store" bind:value={shop.selectedAutoSaveVendor} options={[{ value: "", label: "All Stores & COMEX Vault" }, { value: "COMEX_VAULT", label: "COMEX Vault Direct" }, ...shop.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
   </div>
@@ -100,7 +104,7 @@
   {#if filteredItems.length === 0}
     <div class="list-card" style="text-align: center; padding: 18px; font-size: 0.78rem; color: #78716c;">
       No matching items.
-      <button type="button" class="act-btn" style="margin-top: 8px; display: inline-block;" onclick={() => { category = "ALL"; weightFilter = "ALL"; styleFilter = "ALL"; }}>
+      <button type="button" class="act-btn" style="margin-top: 8px; display: inline-block;" onclick={() => { search = ""; category = "ALL"; weightFilter = "ALL"; styleFilter = "ALL"; }}>
         Reset Filters
       </button>
     </div>
@@ -123,8 +127,8 @@
           <div style="font-size: 0.75rem; color: #44403c; line-height: 1.45;">
             <div>{item.purity} • <strong>{item.grams.toFixed(2)}g</strong> ({item.cmx} CMX)</div>
             <div>
-              <span style="color: #b45309; font-weight: 700;">Est. ${(item.cmx * market.unitUsd + item.fee).toFixed(2)} {market.fmtLocal(item.cmx * market.unitUsd + item.fee)}</span>
-              <span style="color: #78716c;"> (incl. ${item.fee} upah)</span>
+              <span style="color: #b45309; font-weight: 700;">{market.fmtPi(item.cmx * market.unitUsd + item.fee)}</span>
+              <span style="color: #78716c;">≈ ${(item.cmx * market.unitUsd + item.fee).toFixed(2)} {market.fmtLocal(item.cmx * market.unitUsd + item.fee)} (incl. ${item.fee} upah)</span>
             </div>
           </div>
           <button class="act-btn" style="white-space: nowrap; flex-shrink: 0; padding: 10px 14px;" onclick={() => openCheckout(item)}>Select</button>
@@ -141,7 +145,7 @@
         <div>
           <div class="panel-head" style="margin-bottom: 2px;">{shop.selectedPiece.name}</div>
           <div style="font-size: 0.72rem; font-weight: 600; color: #065f46;">
-            Sold by: {(shop.selectedPiece as any).vendor_name ? `${(shop.selectedPiece as any).vendor_name} • 6-Digit PIN Escrow` : "COMEX Official Vault"}
+            Sold by: {(shop.selectedPiece as any).vendor_name ? `${(shop.selectedPiece as any).vendor_name} • Protected by a 6-digit code` : "COMEX Official Vault"}
           </div>
         </div>
         <button class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (checkoutOpen = false)}>Close</button>
@@ -151,7 +155,7 @@
           Redeem CMXGOLD
         </button>
         <button type="button" class="seg-btn {shop.shopPayMode === 'DIRECT_ORDER' ? 'active' : ''}" onclick={() => (shop.shopPayMode = "DIRECT_ORDER")}>
-          Direct Purchase
+          Buy with Pi
         </button>
       </div>
       <div class="seg-grid" style="grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;">
@@ -200,18 +204,14 @@
       <div class="quote-strip" style="margin: 14px 0;">
         {#if shop.shopPayMode === "REDEEM_CMX"}
           <span>Redeem: <strong>{totalCmx} CMX ({totalGrams}g)</strong></span>
-          <span>Workmanship: <strong>${finalPayableUsd.toFixed(2)} {market.fmtLocal(finalPayableUsd)}</strong></span>
+          <span>Workmanship: <strong>{market.fmtPi(finalPayableUsd)}</strong> ≈ ${finalPayableUsd.toFixed(2)} {market.fmtLocal(finalPayableUsd)}</span>
         {:else}
           <span>Weight: <strong>{totalGrams}g ({shop.selectedPiece.purity})</strong></span>
-          <span>Total: <strong>${finalPayableUsd.toFixed(2)} {market.fmtLocal(finalPayableUsd)}</strong></span>
+          <span>Total: <strong>{market.fmtPi(finalPayableUsd)}</strong> ≈ ${finalPayableUsd.toFixed(2)} {market.fmtLocal(finalPayableUsd)}</span>
         {/if}
       </div>
       <button class="cta-gold" onclick={() => { checkoutOpen = false; shop.handleShopCheckout(); }}>
-        {!session.pioneer
-          ? "Sign in with Pi to Order"
-          : shop.shopPayMode === "REDEEM_CMX"
-            ? `Redeem ${shop.pieceQty} × ${shop.selectedPiece.name}`
-            : `Order ${shop.pieceQty} × ${shop.selectedPiece.name}`}
+        {!session.pioneer ? "Sign In" : shop.shopPayMode === "REDEEM_CMX" ? "Redeem" : "Pay Now"}
       </button>
     </div>
   </div>

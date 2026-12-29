@@ -19,12 +19,12 @@
     <button type="button" onclick={() => (open = !open)} style="background:none;border:none;padding:0;text-align:left;cursor:pointer;display:flex;align-items:center;gap:6px;color:#1c1917;">
       <span style="width:7px;height:7px;border-radius:50%;background:#059669;display:inline-block;"></span>
       <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
-        <strong style="color:#064e3b;font-size:0.8rem;line-height:1.2;">Genesis DAO Pool</strong>
+        <strong style="color:#064e3b;font-size:0.8rem;line-height:1.2;">Our Gold Vault</strong>
         <span style="font-size:0.74rem;color:#57534e;line-height:1.25;"><span class="stat-val">{market.totalGrams.toFixed(2)}g</span> ({backed.toLocaleString()} CMX) • <strong style="color:#1c1917;">{shop.verifiedVendors.length}</strong> {shop.verifiedVendors.length === 1 ? "Vendor" : "Vendors"}</span>
       </div>
     </button>
     <button type="button" onclick={() => (open = !open)} style="background:#f5efe2;border:1px solid #d6cbb5;color:#78350f;border-radius:6px;padding:2px 7px;font-size:0.65rem;font-weight:700;cursor:pointer;white-space:nowrap;">
-      Audit {open ? "▲" : "▼"}
+      {open ? "Hide" : "View Bars"}
     </button>
   </div>
   {#if open}

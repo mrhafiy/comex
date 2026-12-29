@@ -418,3 +418,19 @@ label, .price-eyebrow, .metric-box span {
 .order-steps li { flex: 1; border-top: 3px solid #e7dec8; padding-top: 3px; font-size: 0.64rem; color: #78716c; }
 .order-steps li.done { border-top-color: #065f46; color: #065f46; font-weight: 700; }
 .link-btn { background: none; border: 0; padding: 4px 0; font: inherit; font-weight: 700; color: #065f46; text-decoration: underline; cursor: pointer; }
+
+/* Help button and sheet */
+.help-btn { width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; border: 1px solid #d6cbb5; background: #fffdf9; color: #78350f; font-weight: 700; cursor: pointer; }
+.help-sheet { max-height: 85vh; overflow-y: auto; }
+.help-sheet details { border-bottom: 1px solid #e7dec8; padding: 9px 0; }
+.help-sheet summary { font-size: 0.8rem; font-weight: 600; color: #064e3b; cursor: pointer; }
+.help-sheet p { font-size: 0.76rem; color: #57534e; line-height: 1.5; margin: 6px 0 0; }
+.help-sheet a { color: #065f46; font-weight: 600; }
+
+/* Keyboard focus, notched phones, and reduced motion */
+:focus-visible { outline: 2px solid #b45309; outline-offset: 2px; }
+.dock-wrap { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .seg-btn.active::after, .cta-gold::after { display: none; }
+}

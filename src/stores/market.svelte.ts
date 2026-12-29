@@ -1,5 +1,5 @@
 import type { GoldBar } from "../types/comex";
-import { RULES } from "../lib/money";
+import { RULES, piFromUsd } from "../lib/money";
 import { ui } from "./ui.svelte";
 import { api } from "./session.svelte";
 
@@ -21,6 +21,8 @@ class MarketStore {
   newGrams = $state(10);
   buybackUsd = $derived(Number((this.unitUsd * RULES.buybackRate).toFixed(2)));
   totalGrams = $derived(this.bars.reduce((a, b) => a + Number(b.grams), 0));
+  /** A dollar amount in Pi at today's rate. */
+  fmtPi = (usd: number): string => (this.piUsdRate ? `${piFromUsd(usd, this.piUsdRate).toFixed(2)} π` : "… π");
   fmtLocal = (usd: number): string => {
     if (this.localCcy === "USD") return "";
     return (

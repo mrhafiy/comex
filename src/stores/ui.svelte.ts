@@ -1,9 +1,34 @@
 import type { TabId } from "../types/comex";
 
+export type TextSize = "small" | "normal" | "large";
+// The screens are sized in rem, so changing the page's base size scales them all.
+const TEXT_SCALE: Record<TextSize, string> = { small: "93.75%", normal: "100%", large: "115%" };
+
 class UiStore {
   tab = $state<TabId>("buy");
   notice = $state("");
   comexPopUpEvent = $state(false);
+  helpOpen = $state(false);
+  guideOpen = $state(false);
+  textSize = $state<TextSize>("normal");
+
+  /** Text size, and whether this phone has seen the welcome guide. */
+  loadPrefs() {
+    try {
+      const size = localStorage.getItem("cmx_text_size");
+      if (size === "small" || size === "large") this.setTextSize(size);
+      this.guideOpen = !localStorage.getItem("cmx_guide_seen");
+    } catch {}
+  }
+  setTextSize(size: TextSize) {
+    this.textSize = size;
+    document.documentElement.style.fontSize = TEXT_SCALE[size];
+    try { localStorage.setItem("cmx_text_size", size); } catch {}
+  }
+  closeGuide() {
+    this.guideOpen = false;
+    try { localStorage.setItem("cmx_guide_seen", "1"); } catch {}
+  }
   notify(msg: string) {
     this.notice = msg;
     setTimeout(() => { if (this.notice === msg) this.notice = ""; }, 5000);

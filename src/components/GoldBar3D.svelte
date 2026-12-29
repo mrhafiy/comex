@@ -132,13 +132,16 @@
     window.addEventListener("mouseup", onUp);
     window.addEventListener("touchend", onUp);
 
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frameId = 0;
     const animate = () => {
       frameId = requestAnimationFrame(animate);
-      if (!isDragging) targetRotY += 0.006;
+      if (!isDragging && !calm) targetRotY += 0.006;
       group.rotation.y += (targetRotY - group.rotation.y) * 0.08;
-      group.position.y = Math.sin(Date.now() * 0.002) * 0.035;
-      coin.rotation.y += 0.014;
+      if (!calm) {
+        group.position.y = Math.sin(Date.now() * 0.002) * 0.035;
+        coin.rotation.y += 0.014;
+      }
       renderer.render(scene, camera);
     };
     animate();

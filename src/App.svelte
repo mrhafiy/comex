@@ -10,8 +10,11 @@
   import P2PTab from "./components/P2PTab.svelte";
   import VaultTab from "./components/VaultTab.svelte";
   import VaultProofStrip from "./components/VaultProofStrip.svelte";
+  import HelpSheet from "./components/HelpSheet.svelte";
+  import Welcome from "./components/Welcome.svelte";
 
   onMount(() => {
+    ui.loadPrefs();
     startApp();
     const sync = () => { const h = window.location.hash.replace(/^#\/?/, ""); if (h === "stores") { ui.tab = "shop"; return; } if (["buy","shop","p2p","vault","desk"].includes(h)) ui.tab = h as any; };
     sync(); window.addEventListener("hashchange", sync);
@@ -27,6 +30,7 @@
         <div class="brand-tag">999 Gold • 916 Fine Jewellery • v{__APP_VERSION__}</div>
       </div>
     </div>
+    <button type="button" class="help-btn" aria-label="Help" onclick={() => (ui.helpOpen = true)}>?</button>
     {#if session.pioneer}
       <span class="user-pill">● @{session.pioneer}</span>
     {:else}
@@ -71,6 +75,9 @@
       </div>
     </div>
   {/if}
+
+  <HelpSheet />
+  <Welcome />
 
   <div class="dock-wrap">
     <nav class="dock">

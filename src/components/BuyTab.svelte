@@ -39,7 +39,7 @@
       <div class="price-sub">Live price is unavailable. Showing our reference price.</div>
     {/if}
     {#if market.piUsdRate}
-      <div class="price-sub">≈ {inPi(market.unitUsd)} for 0.01g</div>
+      <div class="price-sub">≈ {inPi(market.unitUsd)} for 0.01g • 1 π = ${market.piUsdRate.toFixed(4)}</div>
     {:else if market.piDown}
       <div class="price-sub">Pi price is unavailable. Please try again shortly.</div>
     {/if}
@@ -140,7 +140,7 @@
     <span>Est. Value: <strong>${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</strong></span>
   </div>
   <button class="cta-gold" onclick={() => (tradeModal = true)}>
-    {trade.tradeSide === "BUY" ? `Acquire ${(trade.buyQty * 0.01).toFixed(2)}g Gold` : `Sell Back ${(trade.buyQty * 0.01).toFixed(2)}g Gold`}
+    {trade.tradeSide === "BUY" ? `Buy ${(trade.buyQty * 0.01).toFixed(2)}g Gold` : `Sell Back ${(trade.buyQty * 0.01).toFixed(2)}g Gold`}
   </button>
 </div>
 
@@ -150,7 +150,7 @@
     <div class="modal-sheet">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
         <div class="panel-head" style="margin-bottom: 0;">
-          {trade.tradeSide === "BUY" ? "Private Bullion Acquisition" : "Instant Shop Buyback (-3%)"}
+          {trade.tradeSide === "BUY" ? "Buy Gold" : "Sell Gold"}
         </div>
         <button class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (tradeModal = false)}>Close</button>
       </div>
@@ -187,11 +187,11 @@
 
       <div class="quote-strip">
         <span>Weight: <strong>{(trade.buyQty * 0.01).toFixed(3)}g</strong></span>
-        <span>Total: <strong>${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</strong></span>
+        <span>{trade.tradeSide === "BUY" ? "Total" : "You get"}: <strong>{inPi(estTotal)}</strong> ≈ ${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</span>
       </div>
 
       <button class="cta-gold" onclick={() => { tradeModal = false; trade.handleBuy(); }}>
-        {!session.pioneer ? "Sign in with Pi to Confirm" : trade.tradeSide === "BUY" ? `Confirm ${(trade.buyQty * 0.01).toFixed(2)}g Gold Order` : `Confirm ${(trade.buyQty * 0.01).toFixed(2)}g Buyback`}
+        {!session.pioneer ? "Sign In" : trade.tradeSide === "BUY" ? "Pay Now" : "Confirm Sale"}
       </button>
     </div>
   </div>
