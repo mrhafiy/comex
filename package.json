@@ -1,6 +1,6 @@
 {
   "name": "comex",
-  "version": "2.2.34",
+  "version": "2.2.35",
   "private": true,
   "scripts": {
     "dev": "vite",
