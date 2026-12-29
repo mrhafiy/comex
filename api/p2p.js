@@ -179,6 +179,10 @@ module.exports = async (req, res) => {
     if (action === "RELEASE") {
       if (!isSeller && !(await isAdmin(user))) return res.status(403).json({ error: "Only the seller can do this." });
       if (!["ESCROW_LOCKED", "PAID_PENDING_RELEASE"].includes(item.status)) return res.status(409).json({ error: MOVED_ON });
+      // Someone else may release only after the buyer says they paid, and never to themselves.
+      if (!isSeller && (item.status !== "PAID_PENDING_RELEASE" || item.buyer_username?.toLowerCase() === user)) {
+        return res.status(403).json({ error: "Only the seller can do this." });
+      }
       if (!isSeller) await recordAction(sql, { actor: user, role: "ADMIN", action: "OFFER_RELEASED", target: item.listing_code, detail: { from: item.status } });
       return payOut(sql, res, item, {
         from: item.status,

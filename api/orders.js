@@ -5,7 +5,26 @@ const pi = require("./_pi");
 const { quote } = require("./_checkout");
 const { claimPayment, releasePayment } = require("./_ledger");
 const { claimDeposit, releaseDeposit } = require("./_deposit");
-const { rules, round, rebateCmx } = require("./_money");
+const { rules, round, rebateCmx, unitUsd } = require("./_money");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
+const { rateLimit } = require("./_guard");
+
+const DESK = ["OWNER", "MANAGER", "STAFF"];
+// The only ways an order may move. Completed and cancelled orders stay that way.
+const NEXT = {
+  AWAITING_PAYMENT_CHECK: ["PENDING", "CANCELLED"],
+  PENDING: ["SHIPPED", "COMPLETED", "CANCELLED"],
+  SHIPPED: ["COMPLETED", "CANCELLED"]
+};
+
+// What the customer is owed for gold sold back, worked out here so staff never rely on typed text.
+async function payoutTag(cmx) {
+  const [gold, { piUsd }] = await Promise.all([getGoldUsdPerGram(), getPiUsdRate()]);
+  const usd = round(cmx * round(unitUsd(gold.goldUsdPerGram) * rules.buybackRate, 2), 2);
+  const inPi = piUsd ? ` = ${round(usd / piUsd, 4)} π` : "";
+  // Without a live price the amount needs a second look before it is paid.
+  return `[Payout US$${usd.toFixed(2)}${inPi}${gold.liveFeed ? "" : ", check price"}]`;
+}
 
 function computeTier(grams) {
   if (grams >= 20) return "SOVEREIGN";
@@ -25,6 +44,7 @@ module.exports = async (req, res) => {
     if (!session) return res.status(401).json({ error: "Please sign in again." });
     const verifiedUser = session.username;
     const uname = verifiedUser.toLowerCase();
+    if (req.method === "POST" && !rateLimit(req, res, { key: "order_write", max: 30, windowMs: 60000 })) return;
 
     const checkPrivileged = async () => {
       if (uname === OWNER) return "OWNER";
@@ -44,17 +64,20 @@ module.exports = async (req, res) => {
 
         if (req.method === "POST" && req.body?.action === "award_stamps") {
       const role = await checkPrivileged();
-      if (role !== "OWNER" && role !== "STAFF") return res.status(403).json({ error: "Staff or Owner access only" });
+      if (!DESK.includes(role)) return res.status(403).json({ error: "Team access only" });
       const targetUser = cleanText(req.body?.pi_username, 64).replace(/^@/, "");
-      const bonusCmx = Math.max(0, Number(req.body?.bonus_cmx || 0.25));
+      const bonusCmx = Number(req.body?.bonus_cmx ?? 0.25);
       if (!targetUser) return res.status(400).json({ error: "pi_username required" });
+      // Reward points pay for gold, so they are handed out in small amounts and never to yourself.
+      if (!(bonusCmx > 0 && bonusCmx <= rules.maxBonusCmx)) return res.status(400).json({ error: `You can give up to ${rules.maxBonusCmx} CMX at a time.` });
+      if (targetUser.toLowerCase() === uname) return res.status(403).json({ error: "You can't give rewards to yourself." });
       await sql`INSERT INTO pioneer_profiles (pi_username, loyalty_cmx, updated_at) VALUES (${targetUser}, ${bonusCmx}, NOW()) ON CONFLICT (pi_username) DO UPDATE SET loyalty_cmx = pioneer_profiles.loyalty_cmx + ${bonusCmx}, updated_at = NOW()`;
       await recordAction(sql, { actor: verifiedUser, role, action: "LOYALTY_BONUS", target: targetUser, detail: { bonusCmx } });
       return res.status(200).json({ ok: true, pi_username: targetUser, bonus_cmx: bonusCmx });
     }
     if (req.method === "POST" && req.body?.action === "fulfill_order") {
       const role = await checkPrivileged();
-      if (role !== "OWNER" && role !== "STAFF") return res.status(403).json({ error: "Staff or Owner access only" });
+      if (!DESK.includes(role)) return res.status(403).json({ error: "Team access only" });
       const code = cleanText(req.body?.order_code, 64);
       const note = cleanText(req.body?.fulfillment_note, 240);
       if (!code) return res.status(400).json({ error: "order_code required" });
@@ -70,8 +93,8 @@ module.exports = async (req, res) => {
     if (req.method === "GET") {
       const role = await checkPrivileged();
       const profile = await getOrCreateProfile();
-      if (role === "OWNER" || role === "STAFF") {
-        const rows = await sql`SELECT * FROM orders ORDER BY created_at DESC LIMIT 50`;
+      if (DESK.includes(role)) {
+        const rows = await sql`SELECT * FROM orders ORDER BY (status IN ('PENDING', 'SHIPPED')) DESC, created_at DESC LIMIT 100`;
         const orders = rows.map((o) => ({
           ...o,
           recipient_name: decryptPII(o.recipient_name),
@@ -136,11 +159,19 @@ module.exports = async (req, res) => {
       const ready = verified && !missingGold;
 
       const actualRedeemed = verified && price ? round(Math.min(currentLoyalty, price.redeemCmx || 0), 4) : 0;
-      const baseLabel = cleanText(item_label, 120);
+      // A paid order is described by what was paid for. Typed text can't use [ ], which marks our own notes.
+      const typed = cleanText(item_label, 120).replace(/[\[\]]/g, "");
+      let baseLabel = (verified && price?.label) || typed;
+      if (isSale && verified) baseLabel = `${await payoutTag(amt)} ${typed}`;
+      // Gold already sent to the wallet must not be sent again by hand.
+      const sends = verified && claimed
+        ? (await sql`SELECT purpose FROM used_payments WHERE payment_id = ${payment_id} AND purpose IN ('GOLD', 'SENT')`).map((r) => r.purpose)
+        : [];
+      if (sends.includes("GOLD") && !sends.includes("SENT")) baseLabel = `[Check wallet first] ${baseLabel}`;
       const finalLabel = actualRedeemed > 0
         ? cleanText(`${baseLabel} [-${actualRedeemed.toFixed(4)} CMX Loyalty]`, 120)
-        : baseLabel;
-      const status = ready ? "PENDING" : "AWAITING_PAYMENT_CHECK";
+        : cleanText(baseLabel, 120);
+      const status = !ready ? "AWAITING_PAYMENT_CHECK" : sends.includes("SENT") ? "COMPLETED" : "PENDING";
 
       try {
         await sql`
@@ -152,7 +183,7 @@ module.exports = async (req, res) => {
             ${safeType},
             ${amt},
             ${missingGold ? "[Gold not received] " + finalLabel : finalLabel},
-            ${cleanText(fulfillment_mode, 40)},
+            ${(verified && price?.mode) || cleanText(fulfillment_mode, 40)},
             ${encryptPII(recipient_name)},
             ${encryptPII(recipient_phone)},
             ${encryptPII(delivery_address)},
@@ -169,20 +200,23 @@ module.exports = async (req, res) => {
       const bought = verified && safeType === "BUY_GOLD";
       const earnedRebate = bought ? rebateCmx(amt) : 0;
       const addedGrams = bought ? round(amt * rules.gramsPerCmx, 3) : 0;
-      const nextGrams = round(Number(existing.total_grams || 0) + addedGrams, 3);
-      const nextLoyalty = round(Math.max(0, currentLoyalty - actualRedeemed + earnedRebate), 4);
-      const nextTier = computeTier(nextGrams);
+      let nextLoyalty = currentLoyalty;
+      let nextTier = computeTier(Number(existing.total_grams || 0));
 
       if (verified) {
-        await sql`
+        // Added to the saved balance, so two orders arriving together can't overwrite each other.
+        const saved = await sql`
           UPDATE pioneer_profiles
-          SET loyalty_cmx = ${nextLoyalty},
+          SET loyalty_cmx = GREATEST(0, loyalty_cmx - ${actualRedeemed} + ${earnedRebate}),
               total_orders = total_orders + 1,
-              total_grams = ${nextGrams},
-              tier = ${nextTier},
+              total_grams = total_grams + ${addedGrams},
               updated_at = NOW()
           WHERE pi_username = ${verifiedUser}
+          RETURNING loyalty_cmx, total_grams
         `;
+        nextLoyalty = round(Number(saved[0]?.loyalty_cmx || 0), 4);
+        nextTier = computeTier(Number(saved[0]?.total_grams || 0));
+        await sql`UPDATE pioneer_profiles SET tier = ${nextTier} WHERE pi_username = ${verifiedUser}`;
       }
 
       return res.status(200).json({
@@ -190,14 +224,14 @@ module.exports = async (req, res) => {
         order_code,
         loyalty_redeemed: actualRedeemed,
         loyalty_earned: earnedRebate,
-        loyalty_total: verified ? nextLoyalty : currentLoyalty,
+        loyalty_total: nextLoyalty,
         tier: nextTier
       });
     }
 
     if (req.method === "PATCH") {
       const role = await checkPrivileged();
-      if (role !== "OWNER" && role !== "STAFF") return res.status(403).json({ error: "Staff or Owner access only" });
+      if (!DESK.includes(role)) return res.status(403).json({ error: "Team access only" });
       const id = Number(req.body?.id);
       const allowedStatuses = ["PENDING", "COMPLETED", "SHIPPED", "CANCELLED"];
       const safeStatus = allowedStatuses.includes(req.body?.status) ? req.body.status : null;
@@ -206,18 +240,25 @@ module.exports = async (req, res) => {
       const existingRows = await sql`SELECT order_code, order_type, cmxgold_amount, status FROM orders WHERE id = ${id}`;
       if (!existingRows.length) return res.status(404).json({ error: "Order not found" });
       const prevOrder = existingRows[0];
+      const moving = safeStatus !== prevOrder.status;
+      if (moving && !(NEXT[prevOrder.status] || []).includes(safeStatus)) return res.status(409).json({ error: "This order can't be changed that way." });
+      if (moving && prevOrder.status === "AWAITING_PAYMENT_CHECK" && safeStatus === "PENDING" && role !== "OWNER") {
+        return res.status(403).json({ error: "Only the owner can approve a payment." });
+      }
 
       const trackingNumber = cleanText(req.body?.tracking_number, 80);
       const barSerial = cleanText(req.body?.bar_serial, 80);
       const fulfillmentNote = cleanText(req.body?.fulfillment_note, 240);
-      await sql`
+      const changed = await sql`
         UPDATE orders
         SET status = ${safeStatus},
             tracking_number = CASE WHEN ${trackingNumber} <> '' THEN ${trackingNumber} ELSE COALESCE(tracking_number, '') END,
             bar_serial = CASE WHEN ${barSerial} <> '' THEN ${barSerial} ELSE COALESCE(bar_serial, '') END,
             fulfillment_note = CASE WHEN ${fulfillmentNote} <> '' THEN ${fulfillmentNote} ELSE COALESCE(fulfillment_note, '') END
-        WHERE id = ${id}
+        WHERE id = ${id} AND status = ${prevOrder.status}
+        RETURNING id
       `;
+      if (!changed.length) return res.status(409).json({ error: "This order has changed. Please refresh and try again." });
       await recordAction(sql, { actor: verifiedUser, role, action: "ORDER_STATUS", target: prevOrder.order_code, detail: { from: prevOrder.status, to: safeStatus, trackingNumber, barSerial } });
 
       let vaultDeductedGrams = 0;

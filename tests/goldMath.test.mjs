@@ -8,11 +8,11 @@ test("100 CMX = 1g & solvency S(t)<=100*W", () => {
 });
 
 // The live gold price: two spot feeds, two gold-backed tokens as backup, then a set price.
-const { getGoldUsdPerGram } = createRequire(import.meta.url)("../api/_price.js");
+const { getGoldUsdPerGram, getPiUsdRate } = createRequire(import.meta.url)("../api/_price.js");
 const OUNCE = 31.1034768;
 const perGram = (ounce) => Number((ounce / OUNCE).toFixed(2));
 
-async function priceWith(feeds) {
+async function withFeeds(feeds, read) {
   const real = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const hit = Object.keys(feeds).find((part) => String(url).includes(part));
@@ -20,11 +20,12 @@ async function priceWith(feeds) {
     return { ok: true, json: async () => feeds[hit] };
   };
   try {
-    return await getGoldUsdPerGram();
+    return await read();
   } finally {
     globalThis.fetch = real;
   }
 }
+const priceWith = (feeds) => withFeeds(feeds, getGoldUsdPerGram);
 const goldprice = (p) => ({ items: [{ xauPrice: p }] });
 const goldApi = (p) => ({ price: p });
 const token = (p) => ({ data: [{ last: String(p) }] });
@@ -46,4 +47,17 @@ test("uses the gold-backed tokens when both spot feeds are down", async () => {
 
 test("falls back to the set price, marked as not live, when every feed is down", async () => {
   assert.deepEqual(await priceWith({}), { goldUsdPerGram: 117.05, liveFeed: false });
+});
+
+const okx = (p) => ({ data: [{ last: String(p) }] });
+const bitget = (p) => ({ data: [{ lastPr: String(p) }] });
+const gate = (p) => [{ last: String(p) }];
+
+test("the Pi price needs two exchanges that agree", async () => {
+  delete process.env.PI_USD_RATE;
+  const rate = async (feeds) => (await withFeeds(feeds, getPiUsdRate)).piUsd;
+  assert.equal(await rate({ "instId=PI-USDT": okx(0.054), bitget: bitget(0.056), gateio: gate(0.85) }), 0.055);
+  assert.equal(await rate({ "instId=PI-USDT": okx(0.054) }), null);
+  assert.equal(await rate({ "instId=PI-USDT": okx(0.054), bitget: bitget(0.85) }), null);
+  assert.equal(await rate({}), null);
 });

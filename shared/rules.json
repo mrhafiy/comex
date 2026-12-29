@@ -1,10 +1,11 @@
 {
   "gramsPerCmx": 0.01,
-  "piUsdRate": 1,
   "buybackRate": 0.97,
   "p2pFeeRate": 0.01,
   "loyaltyRate": 0.0025,
   "loyaltyMinCmx": 0.0005,
+  "maxBonusCmx": 1,
+  "maxRedeemCmx": 5,
   "minShopChargeUsd": 0.5,
   "minPiAmount": 0.01,
   "singleTxCmxCap": 100,

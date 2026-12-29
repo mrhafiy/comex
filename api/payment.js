@@ -54,13 +54,14 @@ async function approve(req, res, sql) {
   if (!session) return res.status(401).json({ error: "Please sign in again." });
 
   const found = await pi.getPayment(req.body.paymentId);
-  if (!found.ok) return res.status(400).json({ error: UNCONFIRMED });
+  if (!found.ok || found.data.user_uid !== session.uid) return res.status(400).json({ error: UNCONFIRMED });
 
   const meta = found.data.metadata;
   if (meta?.type === "BUY_GOLD" && Number(meta.cmx) > rules.singleTxCmxCap) {
     return res.status(400).json({ error: "You can buy up to 1g at a time." });
   }
   const price = await quote(sql, meta, session.username);
+  if (price?.paused) return res.status(503).json({ error: "Pi price isn't available right now. Please try again shortly." });
   if (!price) return res.status(400).json({ error: "This item isn't available right now." });
   if (!pi.covers(found.data.amount, price.pi, rules.approveTolerance)) {
     return res.status(409).json({ error: "The price has changed. Please try again." });
@@ -135,7 +136,9 @@ async function deliverGold(req, sql, payment) {
       .setTimeout(30)
       .build();
     tx.sign(distKeypair);
-    return { ref: (await server.submitTransaction(tx)).hash, audit };
+    const hash = (await server.submitTransaction(tx)).hash;
+    await claimPayment(sql, payment.identifier, "SENT", session.username).catch(() => {});
+    return { ref: hash, audit };
   } catch (err) {
     console.error("gold delivery failed", payment.identifier, err);
     return { ref: "HELD_FOR_REVIEW", audit };

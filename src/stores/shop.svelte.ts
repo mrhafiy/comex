@@ -59,9 +59,7 @@ class ShopStore {
     const sentRef = this.redeemRef.trim();
     if (redeeming && (!session.wallet.trim() || !sentRef)) return ui.notify("Send your gold to the COMEX vault first, then add the transfer reference.");
     if (market.checkingPrice) return;
-    // A redemption fee on its own doesn't follow the gold price.
-    const priced = !redeeming || this.useLoyaltyDiscount;
-    if (priced && !(await market.priceStillHolds())) return ui.notify(PRICE_MOVED);
+    if (!(await market.priceStillHolds())) return ui.notify(PRICE_MOVED);
     const { chargeUsd, redeemCmx } = shopCharge({
       mode: this.shopPayMode,
       cmx: this.selectedPiece.cmx,

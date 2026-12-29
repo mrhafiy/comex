@@ -7,7 +7,9 @@ class MarketStore {
   afterLoad: Array<() => void> = [];
   bars = $state<GoldBar[]>([]);
   spotGram = $state(117.05);
-  piUsdRate = $state(1.0);
+  // US dollars for 1 Pi. 0 until known, and nothing can be bought without it.
+  piUsdRate = $state(0);
+  piDown = $state(false);
   unitUsd = $state(1.17);
   liveFeed = $state(true);
   fxRate = $state(1);
@@ -42,7 +44,10 @@ class MarketStore {
     if (!r.ok) return;
     const d = await r.json();
     this.spotGram = Number(d.goldUsdPerGram) || 117.05;
-    if (d.piUsdRate) this.piUsdRate = Number(d.piUsdRate);
+    if ("piUsdRate" in d) {
+      this.piUsdRate = Number(d.piUsdRate) || 0;
+      this.piDown = !this.piUsdRate;
+    }
     this.unitUsd = Number(d.usdPerToken) || 1.17;
     this.liveFeed = d.liveFeed !== false;
     if (d.fxRate) this.fxRate = Number(d.fxRate);
@@ -52,16 +57,19 @@ class MarketStore {
     for (const update of this.afterLoad) update();
   }
   checkingPrice = false;
-  // Called right before a payment: false means gold got dearer, so show the new total first.
+  // Called right before a payment: false means it got dearer, so show the new price first.
   async priceStillHolds() {
-    const shown = this.unitUsd;
+    const usd = this.unitUsd;
+    const rate = this.piUsdRate;
     this.checkingPrice = true;
     try {
       await this.loadVault(undefined, true);
     } finally {
       this.checkingPrice = false;
     }
-    return this.unitUsd <= shown;
+    // Pi's price moves all day, so only a rise of more than 1% in the Pi total stops the payment.
+    const piDearer = rate > 0 && this.piUsdRate > 0 && this.unitUsd / this.piUsdRate > (usd / rate) * 1.01;
+    return this.unitUsd <= usd && !piDearer;
   }
   async handleAddBar() {
     const r = await api.post("/api/vault", {

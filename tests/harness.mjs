@@ -18,7 +18,8 @@ Object.assign(process.env, {
   ENCRYPTION_SECRET: "test-secret",
   GENESIS_314K_CONTRACT_ID: "CCONTRACT"
 });
-delete process.env.PI_USD_RATE;
+// A fixed Pi rate, so prices in these tests don't depend on exchanges.
+process.env.PI_USD_RATE = "1";
 
 const fakes = {
   "@neondatabase/serverless": pathToFileURL(path.join(here, "fakes/neon.js")).href,

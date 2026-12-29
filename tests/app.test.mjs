@@ -73,6 +73,7 @@ beforeEach(() => {
   trade.tradeSide = "BUY";
   trade.buyQty = 10;
   market.unitUsd = 1.17;
+  market.piUsdRate = 1;
 });
 
 test("every screen uses only things that exist and are imported", () => {
@@ -121,6 +122,19 @@ test("nothing is charged if the gold price moved since it was shown", async () =
   await shop.handleShopCheckout();
   assert.equal(paid, null);
   assert.match(said.at(-1), /nothing was charged/);
+});
+
+test("nothing is charged if Pi fell, or if there is no Pi price", async () => {
+  const vault = (piUsdRate) => (method, path) => [200, path.startsWith("/api/vault") ? { usdPerToken: 1.17, piUsdRate } : {}];
+  server = vault(0.9);
+  await trade.handleBuy();
+  assert.equal(paid, null);
+  assert.match(said.at(-1), /nothing was charged/);
+
+  server = vault(0);
+  await trade.handleBuy();
+  assert.equal(paid, null);
+  assert.match(said.at(-1), /Pi price isn't available/);
 });
 
 test("a dropped connection gives a plain message and changes nothing", async () => {

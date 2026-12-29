@@ -290,7 +290,13 @@ module.exports = async (req, res) => {
         const member = await getMembership(ord.vendor_id, session.username);
         if (!member) return res.status(403).json({ error: "Unauthorized staff" });
 
+        const wrong = await sql`
+          SELECT COUNT(*)::int AS n FROM staff_audit_logs
+          WHERE action = 'PIN_FAILED' AND target_ref = ${orderCode} AND created_at > NOW() - INTERVAL '24 hours'
+        `;
+        if (wrong[0].n >= 5) return res.status(429).json({ error: "Too many wrong PINs. Please contact COMEX." });
         if (hashPin(pin, ord.order_code) !== ord.handover_pin_hash) {
+          await logAudit({ vendorId: ord.vendor_id, branchId: ord.branch_id, actor: session.username, role: member.role, action: "PIN_FAILED", target: orderCode });
           return res.status(400).json({ error: "Invalid 6-digit Handover PIN" });
         }
         const released = await sql`UPDATE vendor_escrow_orders SET escrow_status = 'PIN_VERIFIED', released_at = NOW() WHERE id = ${ord.id} AND escrow_status = 'PAID_ESCROW' RETURNING id`;
@@ -314,7 +320,8 @@ module.exports = async (req, res) => {
         if (ord.escrow_status !== "PAID_ESCROW") {
           return res.status(400).json({ error: "This order can no longer be disputed." });
         }
-        await sql`UPDATE vendor_escrow_orders SET escrow_status = 'DISPUTED_FROZEN', unboxing_video_url = ${evidenceUrl} WHERE id = ${ord.id}`;
+        const frozen = await sql`UPDATE vendor_escrow_orders SET escrow_status = 'DISPUTED_FROZEN', unboxing_video_url = ${evidenceUrl} WHERE id = ${ord.id} AND escrow_status = 'PAID_ESCROW' RETURNING id`;
+        if (!frozen.length) return res.status(409).json({ error: "This order can no longer be disputed." });
         await sql`
           INSERT INTO order_disputes (order_id, opened_by_username, reason_code, buyer_evidence_url, notes)
           VALUES (${ord.id}, ${session.username}, ${reasonCode}, ${evidenceUrl}, ${notes})
@@ -413,7 +420,8 @@ module.exports = async (req, res) => {
         const disp = dRows.at(0);
         if (!disp) return res.status(404).json({ error: "Dispute not found" });
         const nextEscrow = verdict === "REFUND_BUYER" ? "REFUNDED" : "RELEASED";
-        await sql`UPDATE order_disputes SET resolution = ${verdict}, arbiter_username = ${session.username}, resolved_at = NOW() WHERE id = ${disputeId}`;
+        const closed = await sql`UPDATE order_disputes SET resolution = ${verdict}, arbiter_username = ${session.username}, resolved_at = NOW() WHERE id = ${disputeId} AND resolution = 'OPEN_FROZEN' RETURNING id`;
+        if (!closed.length) return res.status(409).json({ error: "This dispute is already closed." });
         await sql`UPDATE vendor_escrow_orders SET escrow_status = ${nextEscrow}, released_at = NOW() WHERE id = ${disp.order_id}`;
         await recordAction(sql, { actor: session.username, role: "PLATFORM_ADMIN", action: "DISPUTE_RESOLVED", target: String(disputeId), detail: { verdict } });
         return res.status(200).json({ ok: true, dispute_id: disputeId, resolution: verdict });

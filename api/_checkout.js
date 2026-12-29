@@ -2,33 +2,49 @@
 const plans = require("../shared/plans.json");
 const builtIn = require("../shared/catalog.json");
 const money = require("./_money");
-const { getGoldUsdPerGram } = require("./_price");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
 
 async function findItem(sql, id) {
-  const rows = sql ? await sql`SELECT cmx, fee, is_active FROM catalog_items WHERE id = ${id}` : [];
-  if (rows.length) return rows[0].is_active === false ? null : { cmx: Number(rows[0].cmx), fee: Number(rows[0].fee) };
+  const rows = sql ? await sql`SELECT cmx, fee, is_active, name FROM catalog_items WHERE id = ${id}` : [];
+  if (rows.length) return rows[0].is_active === false ? null : { cmx: Number(rows[0].cmx), fee: Number(rows[0].fee), name: rows[0].name };
   return builtIn.find((i) => i.id === id) || null;
 }
 
+// A store chosen by the customer, safe to print on the order.
+const storeTag = (slug) => (/^[a-z0-9-]{1,60}$/.test(String(slug || "")) ? ` • Store: ${slug}` : "");
+
+// Returns null for something we don't sell, and { paused: true } when there is no Pi price.
 async function quote(sql, meta, username) {
   const type = meta?.type;
 
-  if (type === "SUBSCRIPTION") {
-    const plan = plans.autoSave.find((p) => p.serviceId === Number(meta.serviceId));
-    return plan ? { pi: plan.piMonthly, cmx: plan.cmxMonthly, orderType: "BUY_GOLD" } : null;
-  }
+  // Store plans are priced in Pi, so they need no rate.
   if (type === "VENDOR_PLAN") {
     const plan = plans.store.find((p) => p.id === Number(meta.serviceId));
     return plan ? { pi: plan.pi, cmx: 0, orderType: null } : null;
   }
-  if (!["BUY_GOLD", "REDEEM_CMX", "DIRECT_ORDER"].includes(type)) return null;
+  if (!["SUBSCRIPTION", "BUY_GOLD", "REDEEM_CMX", "DIRECT_ORDER"].includes(type)) return null;
 
-  const unit = money.unitUsd((await getGoldUsdPerGram()).goldUsdPerGram);
+  const [gold, { piUsd }] = await Promise.all([getGoldUsdPerGram(), getPiUsdRate()]);
+  if (!piUsd) return { paused: true };
+  const unit = money.unitUsd(gold.goldUsdPerGram);
+  const toPi = (usd) => money.piFromUsd(usd, piUsd);
+
+  if (type === "SUBSCRIPTION") {
+    const plan = plans.autoSave.find((p) => p.serviceId === Number(meta.serviceId));
+    if (!plan) return null;
+    return {
+      pi: toPi(plan.cmxMonthly * unit), cmx: plan.cmxMonthly, orderType: "BUY_GOLD", mode: "AUTO_SAVE_VAULT",
+      label: `Auto-Save Plan #${plan.serviceId} (${plan.gramsMonthly}g)${storeTag(meta.vendor_slug)}`
+    };
+  }
 
   if (type === "BUY_GOLD") {
     const cmx = Number(meta.cmx);
     if (!(cmx > 0) || cmx > money.rules.singleTxCmxCap) return null;
-    return { pi: money.piFromUsd(cmx * unit), cmx, orderType: "BUY_GOLD" };
+    return {
+      pi: toPi(cmx * unit), cmx, orderType: "BUY_GOLD", mode: "WALLET_MINT",
+      label: `${(cmx * money.rules.gramsPerCmx).toFixed(3)}g Bullion Buy${storeTag(meta.vendor_slug)}`
+    };
   }
 
   const item = await findItem(sql, String(meta.item || ""));
@@ -42,10 +58,11 @@ async function quote(sql, meta, username) {
   }
   const { chargeUsd, redeemCmx } = money.shopCharge({ mode: type, cmx: item.cmx, fee: item.fee, qty, unit, loyaltyCmx });
   return {
-    pi: money.piFromUsd(chargeUsd),
+    pi: toPi(chargeUsd),
     cmx: item.cmx * qty,
     orderType: type === "REDEEM_CMX" ? "PHYSICAL_CLAIM" : "BUY_GOLD",
-    redeemCmx
+    redeemCmx,
+    label: `${qty} x ${item.name} (${type === "REDEEM_CMX" ? "Redeem" : "Shop"})`
   };
 }
 

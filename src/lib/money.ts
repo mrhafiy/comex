@@ -11,7 +11,7 @@ export function shopCharge(o: { mode: string; cmx: number; fee: number; qty: num
   const loyaltyCmx = o.loyaltyCmx || 0;
   const raw = o.mode === "REDEEM_CMX" ? o.fee * o.qty : o.cmx * o.qty * o.unit + o.fee * o.qty;
   const redeemCmx = loyaltyCmx > 0
-    ? round(Math.min(loyaltyCmx, Math.max(0, raw - rules.minShopChargeUsd) / (o.unit || 1)), 4)
+    ? round(Math.min(loyaltyCmx, rules.maxRedeemCmx, Math.max(0, raw - rules.minShopChargeUsd) / (o.unit || 1)), 4)
     : 0;
   const chargeUsd = Math.max(rules.minShopChargeUsd, round(raw - redeemCmx * o.unit, 2));
   return { chargeUsd, redeemCmx };

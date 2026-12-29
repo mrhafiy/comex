@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 const { rateLimit } = require("./_guard");
-const { getGoldUsdPerGram } = require("./_price");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
 
 // The built-in test seed is public, so it is never used on mainnet.
 const SEED_HEX = process.env.ORACLE_ED25519_SEED_HEX ||
@@ -16,37 +16,9 @@ function getOracleKeyPair() {
   return { privateKey, publicKeyHex: spki.subarray(spki.length - 32).toString("hex") };
 }
 
-async function fetchJson(u) {
-  const r = await fetch(u, { signal: AbortSignal.timeout(2500) });
-  if (!r.ok) throw new Error("bad_status");
-  return r.json();
-}
-
-async function fetchPiMedian() {
-  const feeds = [
-    ["OKX", "https://www.okx.com/api/v5/market/ticker?instId=PI-USDT", (d) => parseFloat(d?.data?.[0]?.last)],
-    ["Bitget", "https://api.bitget.com/api/v2/spot/market/tickers?symbol=PIUSDT", (d) => parseFloat(d?.data?.[0]?.lastPr)],
-    ["Kraken", "https://api.kraken.com/0/public/Ticker?pair=PIUSD", (d) => parseFloat(Object.values(d?.result || {})[0]?.c?.[0])],
-    ["Gate", "https://api.gateio.ws/api/v4/spot/tickers?currency_pair=PI_USDT", (d) => parseFloat(d?.[0]?.last)],
-    ["MEXC", "https://api.mexc.com/api/v3/ticker/price?symbol=PIUSDT", (d) => parseFloat(d?.price)],
-    ["Pionex", "https://api.pionex.com/api/v1/market/tickers?symbol=PI_USDT", (d) => parseFloat(d?.data?.tickers?.[0]?.close)]
-  ];
-  const settled = await Promise.allSettled(feeds.map(async ([name, u, pick]) => {
-    const px = pick(await fetchJson(u));
-    if (!Number.isFinite(px) || px <= 0) throw new Error("bad_px");
-    return { name, px };
-  }));
-  const ok = settled.filter((s) => s.status === "fulfilled").map((s) => s.value).sort((a, b) => a.px - b.px);
-  if (ok.length === 0) return { piUsd: 0.85, sources: [] };
-  const mid = Math.floor(ok.length / 2);
-  const piUsd = ok.length % 2 === 1 ? ok[mid].px : (ok[mid - 1].px + ok[mid].px) / 2;
-  return { piUsd, sources: ok.map((x) => x.name) };
-}
-
 async function fetchLiveRates() {
-  const [goldRes, piAgg] = await Promise.allSettled([getGoldUsdPerGram(), fetchPiMedian()]);
-  const goldUsdPerGram = goldRes.value.goldUsdPerGram;
-  const { piUsd, sources } = piAgg.status === "fulfilled" ? piAgg.value : { piUsd: 0.85, sources: [] };
+  const [{ goldUsdPerGram }, { piUsd, sources }] = await Promise.all([getGoldUsdPerGram(), getPiUsdRate()]);
+  if (!piUsd) return null;
   const piPerCmx = (goldUsdPerGram * 0.01) / piUsd;
   return { goldUsdPerGram, piUsd, piPerCmx, sources };
 }
@@ -55,7 +27,9 @@ module.exports = async function handler(req, res) {
   if (!rateLimit(req, res, { key: "oracle", max: 60, windowMs: 60000 })) return;
   try {
     const nowSec = Math.floor(Date.now() / 1000);
-    const { goldUsdPerGram, piUsd, piPerCmx, sources } = await fetchLiveRates();
+    const rates = await fetchLiveRates();
+    if (!rates) return res.status(503).json({ error: "Pi price isn't available right now. Please try again shortly." });
+    const { goldUsdPerGram, piUsd, piPerCmx, sources } = rates;
     PRICE_HISTORY.push({ ts: nowSec, piPerCmx });
     while (PRICE_HISTORY.length > 0 && nowSec - PRICE_HISTORY[0].ts > 3600) PRICE_HISTORY.shift();
     const recent15m = PRICE_HISTORY.filter((p) => nowSec - p.ts <= 900);

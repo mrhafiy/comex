@@ -155,7 +155,9 @@
         {#if o.status === "AWAITING_PAYMENT_CHECK"}
           <div style="font-size: 0.72rem; color: #b45309; margin-top: 6px;">Payment not confirmed. Check it before handing over gold.</div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;">
-            <button type="button" class="act-btn" style="padding: 7px 8px;" onclick={() => orderStore.updateOrderStatus(o.id, "PENDING")}>Payment OK</button>
+            {#if session.userRole === "OWNER"}
+              <button type="button" class="act-btn" style="padding: 7px 8px;" onclick={() => orderStore.updateOrderStatus(o.id, "PENDING")}>Payment OK</button>
+            {/if}
             <button type="button" class="act-btn" style="background: #e7dec8; color: #44403c; padding: 7px 8px;" onclick={() => orderStore.updateOrderStatus(o.id, "CANCELLED")}>Cancel Order</button>
           </div>
         {:else if activeOrderId !== o.id}

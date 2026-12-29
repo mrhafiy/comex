@@ -1,6 +1,7 @@
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiUser, cleanText } = require("./_auth");
 const { recordAction } = require("./_audit");
+const { rules } = require("./_money");
 
 module.exports = async (req, res) => {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -84,6 +85,11 @@ module.exports = async (req, res) => {
       const crmNotes = typeof req.body?.crm_notes === "string" ? cleanText(req.body.crm_notes, 300) : null;
       const crmTags = typeof req.body?.crm_tags === "string" ? cleanText(req.body.crm_tags, 100) : null;
 
+      if (!Number.isFinite(bonusCmx)) return res.status(400).json({ error: "Please check the reward amount." });
+      if (bonusCmx !== 0 && uname !== OWNER) {
+        if (Math.abs(bonusCmx) > rules.maxBonusCmx) return res.status(400).json({ error: `You can give up to ${rules.maxBonusCmx} CMX at a time.` });
+        if (targetUser.toLowerCase() === uname) return res.status(403).json({ error: "You can't give rewards to yourself." });
+      }
       if ((bonusCmx !== 0 || newTier) && uname !== OWNER) {
         const m = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${uname} AND role = 'MANAGER'`;
         if (!m.length) return res.status(403).json({ error: "Owner or Manager required for tier/bonus changes" });

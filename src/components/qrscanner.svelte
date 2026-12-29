@@ -118,7 +118,7 @@ onDestroy(stopCam);
         <div style="display:flex;align-items:center;gap:10px;">
           <button type="button" class="act-btn" style="padding:4px 11px;background:#e7dec8;color:#1c1917;" onclick={() => (stampQty = Math.max(1, stampQty - 1))}>-</button>
           <strong>{stampQty}</strong>
-          <button type="button" class="act-btn" style="padding:4px 11px;" onclick={() => (stampQty += 1)}>+</button>
+          <button type="button" class="act-btn" style="padding:4px 11px;" onclick={() => (stampQty = Math.min(4, stampQty + 1))}>+</button>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">

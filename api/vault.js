@@ -2,8 +2,8 @@ const { rateLimit } = require("./_guard");
 const { neon } = require("@neondatabase/serverless");
 const { verifyPiUser, cleanText } = require("./_auth");
 const { recordAction } = require("./_audit");
-const { getGoldUsdPerGram } = require("./_price");
-const { unitUsd, piUsdRate } = require("./_money");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
+const { unitUsd } = require("./_money");
 
 const COUNTRY_TO_CCY = {
   MY: "MYR", SG: "SGD", ID: "IDR", PH: "PHP", TH: "THB", VN: "VND",
@@ -20,8 +20,9 @@ module.exports = async (req, res) => {
 
   let fxRate = localCcy === "MYR" ? 4.45 : 1;
 
-  const [{ goldUsdPerGram, liveFeed }, fxRes] = await Promise.all([
+  const [{ goldUsdPerGram, liveFeed }, { piUsd }, fxRes] = await Promise.all([
     getGoldUsdPerGram(),
+    getPiUsdRate(),
     fetch("https://open." + "er-api" + ".com/v6/latest/USD", { signal: AbortSignal.timeout(2500) }).catch(() => null)
   ]);
   try {
@@ -36,7 +37,7 @@ module.exports = async (req, res) => {
   const ADMIN_USER = (process.env.ADMIN_PI_USERNAME || "").toLowerCase();
   const quote = {
     goldUsdPerGram, usdPerToken, localCcy, fxRate, country, liveFeed,
-    piUsdRate: piUsdRate(),
+    piUsdRate: piUsd || 0,
     distributorPublic: process.env.DIST_PUBLIC || undefined
   };
 

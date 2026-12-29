@@ -114,7 +114,6 @@ export interface PioneerProfile {
 export interface AutoSavePlan {
   serviceId: number;
   label: string;
-  piMonthly: number;
   cmxMonthly: number;
   gramsMonthly: number;
   monthsTo1g: number;
