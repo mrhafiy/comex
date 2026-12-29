@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CopyButton from "./CopyButton.svelte";
   import QRCode from "qrcode";
   import { ui } from "../stores/ui.svelte";
   import { session } from "../stores/session.svelte";
@@ -108,7 +109,7 @@
     <label for="p2p-ref">Transfer reference</label>
     <input id="p2p-ref" bind:value={offers.p2pDepositRef} placeholder="Paste reference" />
     <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 10px; word-break: break-all;">
-      First send {offers.p2pQty} CMXGOLD to <strong>{market.escrowAddr}</strong>
+      First send {offers.p2pQty} CMXGOLD to <strong>{market.escrowAddr}</strong> <CopyButton text={market.escrowAddr} />
       {#if offers.depositNote} with the note <strong>{offers.depositNote}</strong>{/if}
     </div>
 

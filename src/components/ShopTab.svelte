@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CopyButton from "./CopyButton.svelte";
   import { session } from "../stores/session.svelte";
   import { market } from "../stores/market.svelte";
   import { offers } from "../stores/offers.svelte";
@@ -205,7 +206,7 @@
       {/if}
       {#if shop.shopPayMode === "REDEEM_CMX"}
         <div style="font-size: 0.72rem; color: #57534e; margin: 10px 0 8px; word-break: break-all;">
-          First send {totalCmx} CMXGOLD to <strong>{market.escrowAddr}</strong>
+          First send {totalCmx} CMXGOLD to <strong>{market.escrowAddr}</strong> <CopyButton text={market.escrowAddr} />
           {#if offers.depositNote} with the note <strong>{offers.depositNote}</strong>{/if}
         </div>
         <label for="redeem-wallet">Your wallet</label>
