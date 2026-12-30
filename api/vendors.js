@@ -1,11 +1,12 @@
 const crypto = require("crypto");
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiSession, cleanText, encryptPII } = require("./_auth");
+const { verifyPiSession, cleanText, encryptPII, decryptPII } = require("./_auth");
 const { recordAction } = require("./_audit");
 const pi = require("./_pi");
-const { claimPayment, releasePayment } = require("./_ledger");
+const { claimPayment } = require("./_ledger");
 const { rules } = require("./_money");
-const { quote } = require("./_checkout");
+const { rateLimit } = require("./_guard");
+const { createStoreOrder, reissuePin, hashPin } = require("./_storeOrder");
 const plans = require("../shared/plans.json");
 
 const VALID_STOCK_STATES = new Set([
@@ -18,10 +19,10 @@ const VALID_STOCK_STATES = new Set([
   "REDEEMED"
 ]);
 
-const hashPin = (pin, salt) =>
-  crypto.createHash("sha256").update(`${String(pin).trim()}:${String(salt)}`).digest("hex");
-
-const UNCONFIRMED = "We couldn't confirm your payment. Please contact the store.";
+const MANAGES = ["VENDOR_OWNER", "BRANCH_MANAGER", "PLATFORM_ADMIN"];
+const OWNS = ["VENDOR_OWNER", "PLATFORM_ADMIN"];
+// Money is settled by hand, so these stay listed until a payment reference is recorded.
+const OWED_STATES = ["PIN_VERIFIED", "RELEASED", "REFUNDED"];
 
 const isPlatformAdmin = (username) => {
   const mainAdmin = (process.env.ADMIN_PI_USERNAME || "mrhafiy").toLowerCase().trim();
@@ -82,6 +83,23 @@ module.exports = async (req, res) => {
       const session = await verifyPiSession(req);
       if (!session) return res.status(401).json({ error: "Pi authentication required" });
 
+      if (mode === "store") {
+        const vendorId = Number(req.query?.vendor_id);
+        const member = Number.isInteger(vendorId) && (await getMembership(vendorId, session.username));
+        if (!member) return res.status(403).json({ error: "This store isn't yours." });
+        const orders = await sql`
+          SELECT o.id, o.order_code, o.escrow_status, o.fulfillment_mode, o.vendor_net_pi, o.buyer_pi_username,
+                 COALESCE(o.a2u_payout_txid, '') <> '' AS paid_out, o.created_at, c.name AS item_name
+          FROM vendor_escrow_orders o JOIN catalog_items c ON c.id = o.item_id
+          WHERE o.vendor_id = ${vendorId}
+          ORDER BY o.created_at DESC LIMIT 50
+        `;
+        const staff = MANAGES.includes(member.role)
+          ? await sql`SELECT pi_username, role FROM vendor_members WHERE vendor_id = ${vendorId} AND is_active = TRUE ORDER BY id`
+          : [];
+        return res.status(200).json({ ok: true, my_role: member.role, orders, staff });
+      }
+
       if (mode === "my_guild") {
         const guilds = await sql`
           SELECT v.*, vm.role AS my_role, vm.branch_id AS my_branch_id
@@ -89,19 +107,32 @@ module.exports = async (req, res) => {
           JOIN vendor_members vm ON vm.vendor_id = v.id
           WHERE LOWER(vm.pi_username) = LOWER(${session.username}) AND vm.is_active = TRUE
         `;
+        for (const g of guilds) { delete g.ssm_reg_encrypted; delete g.whatsapp_encrypted; }
         return res.status(200).json({ ok: true, isAdmin: isPlatformAdmin(session.username), guilds });
       }
 
       if (mode === "admin_queue") {
         if (!isPlatformAdmin(session.username)) return res.status(403).json({ error: "Admin only" });
-        const pendingVendors = await sql`SELECT * FROM vendors WHERE status = 'PENDING' ORDER BY created_at ASC`;
+        const applications = await sql`SELECT * FROM vendors WHERE status = 'PENDING' ORDER BY created_at ASC`;
+        // Opened here only, so the owner can check who is applying.
+        const pendingVendors = applications.map(({ ssm_reg_encrypted, whatsapp_encrypted, ...v }) => ({
+          ...v, registration_no: decryptPII(ssm_reg_encrypted), contact: decryptPII(whatsapp_encrypted)
+        }));
+        const stores = await sql`SELECT id, shop_name, owner_pi_username, status FROM vendors WHERE status IN ('VERIFIED', 'SUSPENDED') ORDER BY shop_name`;
+        const owed = await sql`
+          SELECT o.id, o.order_code, o.escrow_status, o.gross_pi, o.vendor_net_pi, o.buyer_pi_username,
+                 v.shop_name, v.payout_wallet, c.name AS item_name
+          FROM vendor_escrow_orders o JOIN vendors v ON v.id = o.vendor_id JOIN catalog_items c ON c.id = o.item_id
+          WHERE o.escrow_status IN ('PIN_VERIFIED', 'RELEASED', 'REFUNDED') AND COALESCE(o.a2u_payout_txid, '') = ''
+          ORDER BY o.created_at ASC LIMIT 50
+        `;
         const waitingIssuer = await sql`SELECT * FROM catalog_items WHERE stock_state = 'WAITING_ISSUER' ORDER BY updated_at ASC`;
         const openDisputes = await sql`
-          SELECT d.*, o.order_code, o.gross_pi, o.buyer_pi_username, o.packing_video_url, o.unboxing_video_url
+          SELECT d.id, d.reason_code, d.notes, o.order_code, o.gross_pi, o.buyer_pi_username, o.unboxing_video_url
           FROM order_disputes d JOIN vendor_escrow_orders o ON o.id = d.order_id
           WHERE d.resolution = 'OPEN_FROZEN' ORDER BY d.created_at ASC
         `;
-        return res.status(200).json({ ok: true, pendingVendors, waitingIssuer, openDisputes });
+        return res.status(200).json({ ok: true, pendingVendors, waitingIssuer, openDisputes, stores, owed });
       }
 
       if (mode === "my_orders") {
@@ -120,6 +151,7 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: "Unknown GET mode" });
     }
     if (req.method === "POST") {
+      if (!rateLimit(req, res, { key: "vendors", max: 40, windowMs: 60000 })) return;
       const session = await verifyPiSession(req);
       if (!session) return res.status(401).json({ error: "Pi authentication required" });
       const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
@@ -135,6 +167,8 @@ module.exports = async (req, res) => {
         if (!shopName || !/^G[A-Z2-7]{55}$/.test(payoutWallet)) {
           return res.status(400).json({ error: "Valid shop_name and 56-char Pi G-wallet required" });
         }
+        const open = await sql`SELECT 1 AS ok FROM vendors WHERE LOWER(owner_pi_username) = LOWER(${session.username}) AND status = 'PENDING' LIMIT 1`;
+        if (open.length) return res.status(409).json({ error: "We're still checking your last application." });
         const slug = shopName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") + "-" + crypto.randomBytes(2).toString("hex");
         // Lower fees are unlocked by paying for a plan (upgrade_plan), never by asking.
         const commissionBps = vendorType === "BULLION_999" ? 200 : plans.store[0].bps;
@@ -211,28 +245,49 @@ module.exports = async (req, res) => {
         if (!isPlatformAdmin(session.username)) return res.status(403).json({ error: "Admin only" });
         const vendorId = Number(body.vendor_id);
         const nextStatus = cleanText(body.status || "VERIFIED", 20);
-        await sql`UPDATE vendors SET status = ${nextStatus}, verified_by = ${session.username}, updated_at = NOW() WHERE id = ${vendorId}`;
+        if (!["VERIFIED", "REJECTED", "SUSPENDED"].includes(nextStatus)) return res.status(400).json({ error: "Please choose approve, reject or pause." });
+        const changed = await sql`UPDATE vendors SET status = ${nextStatus}, verified_by = ${session.username}, updated_at = NOW() WHERE id = ${vendorId} RETURNING id`;
+        if (!changed.length) return res.status(404).json({ error: "Store not found" });
+        // A paused or rejected store's pieces come off sale with it.
+        await sql`UPDATE catalog_items SET is_active = (${nextStatus} = 'VERIFIED' AND stock_state = 'IN_STOCK'), updated_at = NOW() WHERE vendor_id = ${vendorId}`;
         await logAudit({ vendorId, actor: session.username, role: "PLATFORM_ADMIN", action: "VENDOR_STATUS_" + nextStatus });
         return res.status(200).json({ ok: true });
       }
 
-      if (action === "invite_staff") {
+      if (action === "invite_staff" || action === "remove_staff") {
         const vendorId = Number(body.vendor_id);
         const member = await getMembership(vendorId, session.username);
-        if (!member || !["VENDOR_OWNER", "PLATFORM_ADMIN"].includes(member.role)) {
-          return res.status(403).json({ error: "Only VENDOR_OWNER can manage staff" });
+        if (!member || !OWNS.includes(member.role)) {
+          return res.status(403).json({ error: "Only the store owner can manage staff." });
         }
         const staffUser = cleanText(body.pi_username, 50).replace(/^@/, "");
-        const role = cleanText(body.role || "COUNTER_STAFF", 24);
-        const branchId = body.branch_id ? Number(body.branch_id) : null;
-        if (!staffUser || !["BRANCH_MANAGER", "COUNTER_STAFF"].includes(role)) {
-          return res.status(400).json({ error: "Valid pi_username and role required" });
+        if (!staffUser) return res.status(400).json({ error: "Please enter their Pi username." });
+        const rows = await sql`SELECT role FROM vendor_members WHERE vendor_id = ${vendorId} AND LOWER(pi_username) = LOWER(${staffUser})`;
+        if (rows.some((r) => r.role === "VENDOR_OWNER")) return res.status(400).json({ error: "That's the store owner." });
+
+        if (action === "remove_staff") {
+          const gone = await sql`UPDATE vendor_members SET is_active = FALSE WHERE vendor_id = ${vendorId} AND LOWER(pi_username) = LOWER(${staffUser}) AND is_active = TRUE RETURNING id`;
+          if (!gone.length) return res.status(404).json({ error: "They're not on your team." });
+          await logAudit({ vendorId, actor: session.username, role: member.role, action: "STAFF_REMOVED", target: staffUser });
+          return res.status(200).json({ ok: true });
         }
-        await sql`
-          INSERT INTO vendor_members (vendor_id, branch_id, pi_username, role, is_active, invited_by)
-          VALUES (${vendorId}, ${branchId}, ${staffUser}, ${role}, TRUE, ${session.username})
-          ON CONFLICT (vendor_id, pi_username) DO UPDATE SET branch_id = EXCLUDED.branch_id, role = EXCLUDED.role, is_active = TRUE
-        `;
+
+        const role = cleanText(body.role || "COUNTER_STAFF", 24);
+        if (!["BRANCH_MANAGER", "COUNTER_STAFF"].includes(role)) return res.status(400).json({ error: "Please choose a role." });
+        const branchId = body.branch_id ? Number(body.branch_id) : null;
+        if (branchId !== null) {
+          const branch = await sql`SELECT 1 AS ok FROM vendor_branches WHERE id = ${branchId} AND vendor_id = ${vendorId}`;
+          if (!branch.length) return res.status(400).json({ error: "Please choose one of your branches." });
+        }
+        if (rows.length) {
+          await sql`UPDATE vendor_members SET branch_id = ${branchId}, role = ${role}, is_active = TRUE WHERE vendor_id = ${vendorId} AND LOWER(pi_username) = LOWER(${staffUser})`;
+        } else {
+          await sql`
+            INSERT INTO vendor_members (vendor_id, branch_id, pi_username, role, is_active, invited_by)
+            VALUES (${vendorId}, ${branchId}, ${staffUser}, ${role}, TRUE, ${session.username})
+            ON CONFLICT (vendor_id, pi_username) DO NOTHING
+          `;
+        }
         await logAudit({ vendorId, branchId, actor: session.username, role: member.role, action: "STAFF_ASSIGNED", target: `${staffUser}:${role}` });
         return res.status(200).json({ ok: true });
       }
@@ -241,29 +296,26 @@ module.exports = async (req, res) => {
         const itemId = cleanText(body.item_id, 80);
         const nextState = cleanText(body.stock_state, 32);
         if (!VALID_STOCK_STATES.has(nextState)) return res.status(400).json({ error: "Invalid stock_state" });
-        const items = await sql`SELECT * FROM catalog_items WHERE id = ${itemId}`;
-        const item = items.at(0);
+        const [item] = await sql`SELECT * FROM catalog_items WHERE id = ${itemId}`;
         if (!item) return res.status(404).json({ error: "Item not found" });
 
         const member = await getMembership(item.vendor_id, session.username);
-        if (!member) return res.status(403).json({ error: "Not authorized for this vendor item" });
-        if (member.role === "COUNTER_STAFF" && !["RESERVED_ESCROW", "SOLD_PENDING_HANDOVER"].includes(nextState)) {
-          return res.status(403).json({ error: "Counter staff cannot alter catalog stock states directly" });
-        }
-        if (nextState === "IN_STOCK" && item.stock_state === "WAITING_ISSUER" && !isPlatformAdmin(session.username)) {
-          return res.status(403).json({ error: "WAITING_ISSUER items require COMEX Issuer NFT approval first" });
+        if (!member || !MANAGES.includes(member.role)) return res.status(403).json({ error: "Manager or Owner required" });
+        const admin = isPlatformAdmin(session.username);
+        const awaitingCheck = item.stock_state === "WAITING_ISSUER";
+        if (awaitingCheck && !admin) return res.status(403).json({ error: "COMEX is still checking this piece." });
+        const sold = await sql`SELECT 1 AS ok FROM vendor_escrow_orders WHERE item_id = ${itemId} AND escrow_status IN ('PAID_ESCROW', 'DISPUTED_FROZEN') LIMIT 1`;
+        if (sold.length) return res.status(409).json({ error: "This piece is sold and waiting for its buyer." });
+        if (nextState === "IN_STOCK" && item.vendor_id) {
+          const [vendor] = await sql`SELECT status FROM vendors WHERE id = ${item.vendor_id}`;
+          if (vendor?.status !== "VERIFIED") return res.status(403).json({ error: "Store must be verified before listing products" });
         }
 
-        const nftCode = isPlatformAdmin(session.username) && body.nft_asset_code
-          ? cleanText(body.nft_asset_code, 32)
-          : item.nft_asset_code;
-        const barSerial = isPlatformAdmin(session.username) && body.vault_bar_serial
-          ? cleanText(body.vault_bar_serial, 48)
-          : item.vault_bar_serial;
-
+        const barSerial = admin && body.vault_bar_serial ? cleanText(body.vault_bar_serial, 48) : item.vault_bar_serial;
+        const badge = awaitingCheck && nextState === "IN_STOCK" ? "COMEX APPROVED" : item.badge;
         await sql`
           UPDATE catalog_items
-          SET stock_state = ${nextState}, nft_asset_code = ${nftCode}, vault_bar_serial = ${barSerial},
+          SET stock_state = ${nextState}, badge = ${badge}, vault_bar_serial = ${barSerial},
               is_active = (${nextState} = 'IN_STOCK'), updated_at = NOW()
           WHERE id = ${itemId}
         `;
@@ -274,7 +326,7 @@ module.exports = async (req, res) => {
           role: member.role,
           action: "STOCK_STATE_" + nextState,
           target: itemId,
-          meta: { nftCode, barSerial }
+          meta: { barSerial }
         });
         return res.status(200).json({ ok: true, item_id: itemId, stock_state: nextState });
       }
@@ -333,7 +385,7 @@ module.exports = async (req, res) => {
       if (action === "add_product") {
         const vendorId = Number(body.vendor_id);
         const member = await getMembership(vendorId, session.username);
-        if (!member || !["VENDOR_OWNER", "BRANCH_MANAGER", "PLATFORM_ADMIN"].includes(member.role)) {
+        if (!member || !MANAGES.includes(member.role)) {
           return res.status(403).json({ error: "Manager or Owner required to add products" });
         }
         const vRows = await sql`SELECT status FROM vendors WHERE id = ${vendorId}`;
@@ -351,7 +403,7 @@ module.exports = async (req, res) => {
         const cmx = Math.max(10, Math.round(grams * 100));
         const fee = Math.max(0, Number(body.fee) || 0);
         const stockState = body.request_nft ? "WAITING_ISSUER" : "IN_STOCK";
-        const badge = body.request_nft ? "NFT PENDING" : cleanText(body.badge, 24) || "916 STORE";
+        const badge = body.request_nft ? "AWAITING CHECK" : cleanText(body.badge, 24) || "916 STORE";
         const desc = cleanText(body.description, 180);
         const barSerial = cleanText(body.vault_bar_serial, 48);
 
@@ -364,74 +416,49 @@ module.exports = async (req, res) => {
       }
 
       if (action === "create_escrow_order") {
-        const itemId = cleanText(body.item_id, 80);
-        const paymentId = body.payment_id;
+        const out = await createStoreOrder(sql, { paymentId: body.payment_id, itemId: cleanText(body.item_id, 80), session });
+        return res.status(out.status).json(out.body);
+      }
 
-        const found = await pi.getPayment(paymentId);
-        if (!found.ok || !pi.isSettled(found.data, session.uid) || found.data.metadata?.item !== itemId) {
-          return res.status(400).json({ error: UNCONFIRMED });
-        }
-        // /api/orders must already have checked that this payment covers the price.
-        const checked = await sql`
-          SELECT 1 AS ok FROM used_payments
-          WHERE payment_id = ${paymentId} AND purpose = 'ORDER' AND verified = TRUE AND pi_username = ${session.username}
-        `;
-        if (!checked.length) return res.status(400).json({ error: UNCONFIRMED });
-
-        const items = await sql`SELECT * FROM catalog_items WHERE id = ${itemId}`;
-        const item = items.at(0);
-        if (!item || !item.vendor_id) return res.status(404).json({ error: "Store product not found" });
-        // Delivery only if its fee was part of the payment, whatever the request says.
-        const mode = found.data.metadata.courier ? "DELIVERY" : "COUNTER_PICKUP";
-
-        // The courier fee isn't the store's money, so it comes off before the store's share.
-        // Without a Pi price the fee can't be worked out, so nothing is reserved yet.
-        const paidFor = found.data.metadata?.courier ? await quote(sql, found.data.metadata, session.username) : null;
-        if (paidFor?.paused) return res.status(503).json({ error: "Something went wrong. Please try again." });
-
-        if (!(await claimPayment(sql, paymentId, "ESCROW", session.username))) {
-          return res.status(409).json({ error: "This payment has already been used." });
-        }
-        // One statement, so two buyers cannot both reserve the same piece.
-        const reserved = await sql`
-          UPDATE catalog_items SET stock_state = 'SOLD_PENDING_HANDOVER', is_active = FALSE, updated_at = NOW()
-          WHERE id = ${itemId} AND stock_state = 'IN_STOCK' RETURNING id
-        `;
-        if (!reserved.length) {
-          await releasePayment(sql, paymentId, "ESCROW");
-          return res.status(409).json({ error: "Sorry, this piece has just sold. Please contact the store." });
-        }
-
-        const vRows = await sql`SELECT commission_bps FROM vendors WHERE id = ${item.vendor_id}`;
-        const bps = Number(vRows.at(0)?.commission_bps || 350);
-        const grossPi = Number(Math.max(0, Number(found.data.amount) - (paidFor?.courierPi || 0)).toFixed(6));
-        const feePi = Number(((grossPi * bps) / 10000).toFixed(6));
-        const netPi = Number((grossPi - feePi).toFixed(6));
-        const orderCode = "ESC-" + crypto.randomBytes(3).toString("hex").toUpperCase();
-        const rawPin = String(crypto.randomInt(100000, 999999));
-        const pinHash = hashPin(rawPin, orderCode);
-        const txid = cleanText(found.data.transaction?.txid, 90);
-
-        await sql`
-          INSERT INTO vendor_escrow_orders (order_code, vendor_id, branch_id, item_id, buyer_pi_uid, buyer_pi_username, fulfillment_mode, gross_pi, platform_fee_pi, vendor_net_pi, payment_txid, handover_pin_hash, escrow_status)
-          VALUES (${orderCode}, ${item.vendor_id}, ${item.branch_id}, ${itemId}, ${session.uid || ""}, ${session.username}, ${mode}, ${grossPi}, ${feePi}, ${netPi}, ${txid}, ${pinHash}, 'PAID_ESCROW')
-        `;
-        return res.status(200).json({ ok: true, order_code: orderCode, handover_pin: rawPin, vendor_net_pi: netPi, platform_fee_pi: feePi });
+      if (action === "new_pin") {
+        const orderCode = cleanText(body.order_code, 40);
+        const [ord] = await sql`SELECT buyer_pi_username, escrow_status FROM vendor_escrow_orders WHERE order_code = ${orderCode}`;
+        if (!ord || ord.buyer_pi_username.toLowerCase() !== session.username.toLowerCase()) return res.status(404).json({ error: "Order not found" });
+        if (ord.escrow_status !== "PAID_ESCROW") return res.status(409).json({ error: "This order is already closed." });
+        return res.status(200).json({ ok: true, order_code: orderCode, handover_pin: await reissuePin(sql, orderCode) });
       }
 
       if (action === "resolve_dispute") {
         if (!isPlatformAdmin(session.username)) return res.status(403).json({ error: "Admin only" });
         const disputeId = Number(body.dispute_id);
-        const verdict = cleanText(body.verdict || "RELEASE_VENDOR", 24);
-        const dRows = await sql`SELECT * FROM order_disputes WHERE id = ${disputeId}`;
-        const disp = dRows.at(0);
+        const verdict = cleanText(body.verdict, 24);
+        if (!["RELEASE_VENDOR", "REFUND_BUYER"].includes(verdict)) return res.status(400).json({ error: "Please choose who to pay." });
+        const [disp] = await sql`SELECT * FROM order_disputes WHERE id = ${disputeId}`;
         if (!disp) return res.status(404).json({ error: "Dispute not found" });
         const nextEscrow = verdict === "REFUND_BUYER" ? "REFUNDED" : "RELEASED";
         const closed = await sql`UPDATE order_disputes SET resolution = ${verdict}, arbiter_username = ${session.username}, resolved_at = NOW() WHERE id = ${disputeId} AND resolution = 'OPEN_FROZEN' RETURNING id`;
         if (!closed.length) return res.status(409).json({ error: "This dispute is already closed." });
-        await sql`UPDATE vendor_escrow_orders SET escrow_status = ${nextEscrow}, released_at = NOW() WHERE id = ${disp.order_id}`;
+        const [ord] = await sql`UPDATE vendor_escrow_orders SET escrow_status = ${nextEscrow}, released_at = NOW() WHERE id = ${disp.order_id} RETURNING item_id`;
+        // A refunded piece stays off sale until the store lists it again.
+        if (ord) await sql`UPDATE catalog_items SET stock_state = ${verdict === "REFUND_BUYER" ? "DRAFT" : "OUT_OF_STOCK"}, is_active = FALSE WHERE id = ${ord.item_id}`;
         await recordAction(sql, { actor: session.username, role: "PLATFORM_ADMIN", action: "DISPUTE_RESOLVED", target: String(disputeId), detail: { verdict } });
         return res.status(200).json({ ok: true, dispute_id: disputeId, resolution: verdict });
+      }
+
+      if (action === "record_payout") {
+        if (!isPlatformAdmin(session.username)) return res.status(403).json({ error: "Admin only" });
+        const orderId = Number(body.order_id);
+        const reference = cleanText(body.reference, 90);
+        if (!Number.isInteger(orderId) || reference.length < 6) return res.status(400).json({ error: "Please paste the payment reference." });
+        const [state] = await sql`SELECT escrow_status FROM vendor_escrow_orders WHERE id = ${orderId}`;
+        if (!state || !OWED_STATES.includes(state.escrow_status)) return res.status(409).json({ error: "Nothing is owed on this order." });
+        const saved = await sql`
+          UPDATE vendor_escrow_orders SET a2u_payout_txid = ${reference}
+          WHERE id = ${orderId} AND COALESCE(a2u_payout_txid, '') = '' RETURNING order_code
+        `;
+        if (!saved.length) return res.status(409).json({ error: "This payment is already recorded." });
+        await recordAction(sql, { actor: session.username, role: "PLATFORM_ADMIN", action: "STORE_PAYOUT_RECORDED", target: saved[0].order_code, detail: { reference } });
+        return res.status(200).json({ ok: true, order_code: saved[0].order_code });
       }
 
       return res.status(400).json({ error: "Unknown POST action" });

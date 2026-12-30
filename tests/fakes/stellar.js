@@ -19,6 +19,24 @@ class Server {
   }
 }
 
+// The pass contract. `send` and `result` let a test break an issue part-way.
+const pass = { send: "PENDING", result: "SUCCESS", mints: 0, built: 0, txs: new Map() };
+class RpcServer {
+  async getAccount() { return {}; }
+  async prepareTransaction(tx) {
+    const hash = Buffer.from("pass" + ++pass.built);
+    return { ...tx, sign() {}, hash: () => hash };
+  }
+  async sendTransaction(tx) {
+    if (pass.send === "ERROR") return { status: "ERROR" };
+    const hash = tx.hash().toString("hex");
+    if (pass.result === "SUCCESS") pass.txs.set(hash, { status: "SUCCESS", returnValue: ++pass.mints });
+    if (pass.result === "FAILED") pass.txs.set(hash, { status: "FAILED" });
+    return { status: "PENDING", hash };
+  }
+  async getTransaction(hash) { return pass.txs.get(hash) || { status: "NOT_FOUND" }; }
+}
+
 // One assignment per name, so both require() and import() see every export.
 exports.sent = sent;
 exports.BASE_FEE = "100";
@@ -32,4 +50,5 @@ exports.Contract = class { call() { return {}; } };
 exports.Address = class { toScVal() { return {}; } };
 exports.nativeToScVal = (v) => v;
 exports.scValToNative = (v) => v;
-exports.rpc = { Server: class {}, Api: { isSimulationSuccess: () => false } };
+exports.rpc = { Server: RpcServer, Api: { isSimulationSuccess: () => false } };
+exports.pass = pass;

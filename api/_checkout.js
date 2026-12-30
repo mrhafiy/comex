@@ -5,8 +5,8 @@ const money = require("./_money");
 const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
 
 async function findItem(sql, id) {
-  const rows = sql ? await sql`SELECT cmx, fee, is_active, name FROM catalog_items WHERE id = ${id}` : [];
-  if (rows.length) return rows[0].is_active === false ? null : { cmx: Number(rows[0].cmx), fee: Number(rows[0].fee), name: rows[0].name };
+  const rows = sql ? await sql`SELECT cmx, fee, is_active, name, vendor_id FROM catalog_items WHERE id = ${id}` : [];
+  if (rows.length) return rows[0].is_active === false ? null : { cmx: Number(rows[0].cmx), fee: Number(rows[0].fee), name: rows[0].name, onlyOne: Boolean(rows[0].vendor_id) };
   return builtIn.find((i) => i.id === id) || null;
 }
 
@@ -49,7 +49,8 @@ async function quote(sql, meta, username) {
 
   const item = await findItem(sql, String(meta.item || ""));
   const qty = Number(meta.qty);
-  if (!item || !Number.isInteger(qty) || qty < 1 || qty > 100) return null;
+  // A store lists one actual piece, so it can't be bought twice over.
+  if (!item || !Number.isInteger(qty) || qty < 1 || qty > (item.onlyOne ? 1 : 100)) return null;
 
   // Delivery is only what the customer paid for: no courier on the payment means shop pickup.
   const courier = meta.courier ? money.couriers.find((c) => c.id === meta.courier) : null;

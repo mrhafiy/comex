@@ -7,6 +7,6 @@
   "store": [
     { "id": 663, "name": "Starter", "pi": 1.2, "bps": 450, "feePct": "4.5%", "desc": "Standard store" },
     { "id": 664, "name": "Pro", "pi": 6, "bps": 300, "feePct": "3.0%", "desc": "Priority + QR" },
-    { "id": 665, "name": "Guild NFT", "pi": 12, "bps": 150, "feePct": "1.5%", "desc": "Vault NFT mint" }
+    { "id": 665, "name": "Guild", "pi": 12, "bps": 150, "feePct": "1.5%", "desc": "Lowest fee" }
   ]
 }

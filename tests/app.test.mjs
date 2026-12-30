@@ -193,10 +193,7 @@ test("an order held for checking is never called confirmed", async () => {
 });
 
 test("a partner store pickup PIN is kept on the customer's device", async () => {
-  server = (method, path) =>
-    path === "/api/vendors" && method === "POST"
-      ? [200, { handover_pin: "482913", order_code: "ESC-1" }]
-      : [200, { order_code: "CMX-1", status: "created", orders: [] }];
+  server = () => [200, { order_code: "CMX-1", status: "created", orders: [], store_order: { handover_pin: "482913", order_code: "ESC-1" } }];
   shop.selectedPiece = { id: "ring", name: "Ring", cmx: 10, grams: 0.1, fee: 1, vendor_id: 7 };
   shop.shopPayMode = "DIRECT_ORDER";
   await shop.handleShopCheckout();

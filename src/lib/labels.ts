@@ -57,7 +57,7 @@ const PICKUPS: Record<string, string> = {
   PAID_ESCROW: "Awaiting pickup",
   PIN_VERIFIED: "Collected",
   DISPUTED_FROZEN: "Under review",
-  REFUNDED: "Refunded",
+  REFUNDED: "Refund approved",
   RELEASED: "Closed"
 };
 export const pickupLabel = (status: string): string => PICKUPS[status] || "In progress";
@@ -106,6 +106,8 @@ const TITLES: Record<string, string> = {
   TEAM_REMOVED: "Removed a team member",
   TEAM_PAYMENT_RECORDED: "Recorded a team payment",
   STAFF_ASSIGNED: "Added store staff",
+  STAFF_REMOVED: "Removed store staff",
+  STORE_PAYOUT_RECORDED: "Recorded a store or refund payment",
   BAR_ADDED: "Added a gold bar",
   BARS_RESET: "Changed gold bar weights",
   ITEM_SAVED: "Saved a shop piece",
@@ -163,10 +165,12 @@ export function activityView(row: {
   } else if (action === "STAFF_ASSIGNED") {
     const [name, role] = target.split(":");
     parts = [name && "@" + name, ROLES[role]];
+  } else if (action === "STAFF_REMOVED") {
+    parts = [target && "@" + target];
   } else if (action === "BAR_ADDED") {
     parts = [meta.grams && `${meta.grams}g`, meta.refinery, meta.serial && `serial ${meta.serial}`];
   } else if (action === "DISPUTE_RESOLVED") {
-    parts = [meta.verdict === "REFUND_BUYER" ? "Buyer refunded" : "Paid to the store"];
+    parts = [meta.verdict === "REFUND_BUYER" ? "Refund the buyer" : "Pay the store"];
   } else if (!["BARS_RESET", "BRANCH_PIN_UPDATED", "VENDOR_APPLIED"].includes(action)) {
     parts = [target];
   }

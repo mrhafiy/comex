@@ -66,10 +66,10 @@ class TeamStore {
       ...(opts || {})
     });
     const d = await r.json();
-    if (!r.ok) return ui.notify(d.error || "Failed to assign role");
+    if (!r.ok) return ui.notify(d.error || "Something went wrong. Please try again.");
     this.newStaffUser = "";
     await this.loadStaff();
-    ui.notify("Team role & compensation saved!");
+    ui.notify("Team member saved.");
   }
   async payStaffPi(
     staff_id: number,
@@ -90,8 +90,10 @@ class TeamStore {
     ui.notify(`Recorded ${amount_pi} π to @${d.username}. Make sure you sent it from your Pi Wallet.`);
   }
   async handleRemoveStaff(id: number) {
-    await api.del("/api/staff", { id });
+    const r = await api.del("/api/staff", { id });
+    if (!r.ok) return ui.notify((await r.json()).error || "Something went wrong. Please try again.");
     await this.loadStaff();
+    ui.notify("Removed from the team.");
   }
 }
 export const team = new TeamStore();

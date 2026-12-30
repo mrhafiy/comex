@@ -8,6 +8,7 @@ const { claimDeposit, releaseDeposit } = require("./_deposit");
 const { rules, round, rebateCmx, unitUsd } = require("./_money");
 const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
 const { rateLimit } = require("./_guard");
+const { createStoreOrder } = require("./_storeOrder");
 
 const DESK = ["OWNER", "MANAGER", "STAFF"];
 // The only ways an order may move. Completed and cancelled orders stay that way.
@@ -132,11 +133,13 @@ module.exports = async (req, res) => {
       }
       let price = null;
       let claimed = false;
+      let paidItem = "";
       if (!isSale && pi.validId(payment_id)) {
         const found = await pi.getPayment(payment_id);
         if (found.ok && found.data.user_uid === session.uid) {
           if (pi.isSettled(found.data, session.uid)) {
             price = await quote(sql, found.data.metadata, verifiedUser);
+            paidItem = String(found.data.metadata?.item || "");
             verified = Boolean(price?.orderType) && pi.covers(found.data.amount, price.pi, rules.settleTolerance);
           }
           claimed = await claimPayment(sql, payment_id, "ORDER", verifiedUser, verified);
@@ -219,7 +222,26 @@ module.exports = async (req, res) => {
         await sql`UPDATE pioneer_profiles SET tier = ${nextTier} WHERE pi_username = ${verifiedUser}`;
       }
 
+      // A partner-store piece is reserved here, so closing the app can't lose the sale.
+      let storeOrder;
+      let storeError;
+      if (ready && claimed && paidItem) {
+        try {
+          const [listed] = await sql`SELECT vendor_id FROM catalog_items WHERE id = ${paidItem}`;
+          if (listed?.vendor_id) {
+            const out = await createStoreOrder(sql, { paymentId: payment_id, itemId: paidItem, session });
+            if (out.status === 200) storeOrder = out.body;
+            else storeError = out.body.error;
+          }
+        } catch (err) {
+          console.error("store order", payment_id, err);
+          storeError = "Your piece isn't reserved yet. Please contact the store.";
+        }
+      }
+
       return res.status(200).json({
+        store_order: storeOrder,
+        store_error: storeError,
         status: ready ? "created" : "held",
         order_code,
         loyalty_redeemed: actualRedeemed,

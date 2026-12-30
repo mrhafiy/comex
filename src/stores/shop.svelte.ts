@@ -107,28 +107,19 @@ class ShopStore {
     if (data.order_code) this.redeemRef = "";
     let pinText = "";
     const selVendorId = (this.selectedPiece as any)?.vendor_id;
-    if (selVendorId && data.status === "created") {
-      const er = await api.post("/api/vendors", {
-          action: "create_escrow_order",
-          item_id: this.selectedPiece.id,
-          payment_id: paymentId,
-          fulfillment_mode: this.fulfillMode
-        });
-      if (er.ok) {
-        const ed = await er.json();
-        if (ed.handover_pin) {
-          pinText = ` • Handover PIN: ${ed.handover_pin} (${ed.order_code})`;
-          try {
-            const prev = JSON.parse(localStorage.getItem("cmx_escrow_pins") || "[]");
-            prev.unshift({ order_code: ed.order_code, handover_pin: ed.handover_pin, item_name: this.selectedPiece.name });
-            localStorage.setItem("cmx_escrow_pins", JSON.stringify(prev.slice(0, 20)));
-          } catch {}
-        }
-        await this.loadCatalog();
-      } else {
-        pinText = " • Pickup PIN not issued. Please contact the store.";
-      }
+    // The server reserves a partner-store piece along with the order.
+    if (data.store_order?.handover_pin) {
+      const { order_code, handover_pin } = data.store_order;
+      pinText = ` • Pickup PIN: ${handover_pin} (${order_code})`;
+      try {
+        const prev = JSON.parse(localStorage.getItem("cmx_escrow_pins") || "[]");
+        prev.unshift({ order_code, handover_pin, item_name: this.selectedPiece.name });
+        localStorage.setItem("cmx_escrow_pins", JSON.stringify(prev.slice(0, 20)));
+      } catch {}
+    } else if (data.store_error) {
+      pinText = ` • ${data.store_error}`;
     }
+    if (selVendorId) await this.loadCatalog();
     await orderStore.loadOrders();
     const reb = Number(data.loyalty_earned) > 0 ? ` (+${Number(data.loyalty_earned).toFixed(4)} CMX loyalty)` : "";
     if (data.status === "held") return ui.notify(`Order ${data.order_code} received. We're checking your payment.`);

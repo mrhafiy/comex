@@ -2,20 +2,27 @@
   import { onMount } from "svelte";
   import { session, api } from "../stores/session.svelte";
 
-  let tokenId = $state(1);
+  const WENT_WRONG = "Something went wrong. Please try again.";
+
   let mintPricePi = $state(3.14);
-  let isTestnet = $state(true);
   let busy = $state(false);
   let statusMsg = $state("");
   let statusOk = $state(false);
   let showInfo = $state(false);
   let ownedIds = $state<number[]>([]);
+  let pendingPass = $state(false);
 
-  const serial = $derived(String(Math.min(3140, Math.max(1, Number(tokenId) || 1))).padStart(4, "0"));
+  const padded = (id: number) => String(id).padStart(4, "0");
+  const serial = $derived(ownedIds.length ? padded(ownedIds[0]) : "----");
 
   function validWallet() {
     const w = session.wallet.trim();
     return /^G[A-Z2-7]{55}$/.test(w) ? w : "";
+  }
+
+  function say(ok: boolean, message: string) {
+    statusOk = ok;
+    statusMsg = message;
   }
 
   $effect(() => {
@@ -23,14 +30,16 @@
     if (!w) { ownedIds = []; return; }
     api.get("/api/perks?wallet=" + encodeURIComponent(w))
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.ownedTokenIds?.length) {
-          ownedIds = d.ownedTokenIds;
-          tokenId = d.ownedTokenIds[0];
-        } else {
-          ownedIds = [];
-        }
-      })
+      .then((d) => { ownedIds = d?.ownedTokenIds || []; })
+      .catch(() => {});
+  });
+
+  // A pass that was paid for but not delivered.
+  $effect(() => {
+    if (!session.pioneer) { pendingPass = false; return; }
+    api.get("/api/perks?due=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { pendingPass = Boolean(d?.pendingPass); })
       .catch(() => {});
   });
 
@@ -40,16 +49,36 @@
       if (r.ok) {
         const cfg = await r.json();
         if (typeof cfg.mintPricePi === "number") mintPricePi = cfg.mintPricePi;
-        if (typeof cfg.isTestnet === "boolean") isTestnet = cfg.isTestnet;
       }
     } catch {}
   });
 
-  async function mintPass() {
+  async function deliver(body: Record<string, unknown>) {
+    try {
+      const res = await api.post("/api/perks", body);
+      const data = await res.json().catch(() => ({ error: WENT_WRONG }));
+      if (!res.ok) {
+        if (data.pending) pendingPass = true;
+        say(false, data.error || WENT_WRONG);
+        return;
+      }
+      const id = Number(data.tokenId);
+      if (id && !ownedIds.includes(id)) ownedIds = [id, ...ownedIds];
+      pendingPass = false;
+      say(true, id ? "Pass NO. " + padded(id) + " is yours." : "Your pass is ready.");
+    } catch {
+      pendingPass = true;
+      say(false, "Your payment is safe. Tap Finish My Pass to get your pass.");
+    } finally {
+      busy = false;
+    }
+  }
+
+  function mintPass() {
     const wallet = validWallet();
-    if (!session.pioneer) { statusOk = false; statusMsg = "Sign in with Pi first."; return; }
-    if (!wallet) { statusOk = false; statusMsg = "Add your wallet under My Details first."; return; }
-    if (!window.Pi) { statusOk = false; statusMsg = "Open inside Pi Browser to pay with Pi."; return; }
+    if (!session.pioneer) return say(false, "Sign in with Pi first.");
+    if (!wallet) return say(false, "Add your wallet under My Details first.");
+    if (!window.Pi) return say(false, "Open inside Pi Browser to pay with Pi.");
 
     busy = true;
     statusMsg = "";
@@ -57,45 +86,26 @@
       { amount: mintPricePi, memo: "COMEX Genesis 3.14K Wafer Pass", metadata: { type: "GENESIS_314K_MINT", userWallet: wallet } },
       {
         onReadyForServerApproval: async (paymentId: string) => {
-          await api.post("/api/perks", { action: "approve", paymentId });
+          try {
+            const r = await api.post("/api/perks", { action: "approve", paymentId });
+            if (!r.ok) { busy = false; say(false, (await r.json()).error || WENT_WRONG); }
+          } catch {
+            busy = false;
+            say(false, WENT_WRONG);
+          }
         },
-        onReadyForServerCompletion: async (paymentId: string, txid: string) => {
-          const res = await api.post("/api/perks", { action: "complete", paymentId, txid, userWallet: wallet });
-          const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
-          busy = false;
-          if (!res.ok) { statusOk = false; statusMsg = data.error || "Something went wrong. Please try again."; return; }
-          const mintedId = Number(data.tokenId) || tokenId;
-          tokenId = mintedId;
-          if (!ownedIds.includes(mintedId)) ownedIds = [...ownedIds, mintedId];
-          statusOk = true;
-          statusMsg = "Pass NO. " + String(mintedId).padStart(4, "0") + " is now in your Pi wallet!";
-        },
-        onCancel: () => { busy = false; statusOk = false; statusMsg = "Payment cancelled."; },
-        onError: () => { busy = false; statusOk = false; statusMsg = "Something went wrong. Please try again."; }
+        onReadyForServerCompletion: (paymentId: string, txid: string) =>
+          deliver({ action: "complete", paymentId, txid, userWallet: wallet }),
+        onCancel: () => { busy = false; say(false, "Payment cancelled."); },
+        onError: () => { busy = false; say(false, WENT_WRONG); }
       }
     );
   }
 
-  async function claimPerk() {
-    const id = Math.min(3140, Math.max(1, Math.floor(Number(tokenId) || 1)));
-    const wallet = validWallet();
-    if (!session.pioneer) { statusOk = false; statusMsg = "Sign in with Pi first."; return; }
-    if (!wallet) { statusOk = false; statusMsg = "Add your wallet under My Details first."; return; }
+  function finishPass() {
     busy = true;
     statusMsg = "";
-    try {
-      const res = await api.post("/api/perks", { action: "claim", eventId: "GENESIS-314K-LAUNCH", tokenId: id, walletPublicKey: wallet });
-      const data = await res.json().catch(() => ({ error: "Something went wrong. Please try again." }));
-      statusOk = res.ok;
-      statusMsg = res.ok
-        ? "Unlocked! " + (data.perk?.title || "Zero-Spread Gold Pass") + " activated for NO. " + serial
-        : (data.error || "Claim rejected");
-    } catch {
-      statusOk = false;
-      statusMsg = "Something went wrong. Please try again.";
-    } finally {
-      busy = false;
-    }
+    deliver({ action: "finish", userWallet: validWallet() });
   }
 </script>
 
@@ -112,7 +122,7 @@
   </div>
   {#if showInfo}
     <div style="font-size: 0.68rem; color: #fde68a; background: rgba(2, 44, 34, 0.85); border: 1px solid rgba(217, 119, 6, 0.5); border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; line-height: 1.4;">
-      Limited 3,140-edition pass on Pi Network. Separate from 1:1 physical CMXGOLD bullion.
+      A limited-edition pass. It is not gold, and your gold is counted separately.
     </div>
   {/if}
   <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
@@ -131,17 +141,18 @@
     </svg>
     <div style="flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 8px;">
       <div style="font-size: 0.76rem; font-weight: 600; color: #fde68a;">
-        Launch Perk: Zero-Spread Gold Pass
+        Pay no COMEX fee when you sell your gold to a member.
         {#if ownedIds.length > 0}
-          <span style="margin-left: 6px; font-size: 0.65rem; background: rgba(16,185,129,0.25); color: #a7f3d0; padding: 2px 6px; border-radius: 4px;">OWNED ({ownedIds.map((id) => "#" + String(id).padStart(4, "0")).join(", ")})</span>
+          <span style="margin-left: 6px; font-size: 0.65rem; background: rgba(16,185,129,0.25); color: #a7f3d0; padding: 2px 6px; border-radius: 4px;">YOURS ({ownedIds.map((id) => "#" + padded(id)).join(", ")})</span>
         {/if}
       </div>
-      <button onclick={mintPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Loading..." : "Get Pass"}</button>
-      <div style="display: flex; gap: 6px; align-items: center;">
-        <label for="wafer-id" style="font-size: 0.7rem; color: #fde68a;">Wafer #</label>
-        <input id="wafer-id" type="number" min="1" max="3140" bind:value={tokenId} style="width: 72px; padding: 5px 8px; border-radius: 6px; border: 1px solid #b45309; background: #022c22; color: #fff; font-size: 0.8rem;" />
-        <button onclick={claimPerk} disabled={busy} style="flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid #10b981; background: rgba(16, 185, 129, 0.2); color: #a7f3d0; font-weight: 700; font-size: 0.72rem; cursor: pointer;">Claim Perk</button>
-      </div>
+      {#if pendingPass}
+        <div style="font-size: 0.7rem; color: #fde68a;">You've paid for a pass that isn't ready yet.</div>
+        <button type="button" onclick={finishPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Loading..." : "Finish My Pass"}</button>
+      {:else}
+        <div style="font-size: 0.7rem; color: #fde68a;">{mintPricePi.toLocaleString()} π, paid once</div>
+        <button type="button" onclick={mintPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Loading..." : "Get Pass"}</button>
+      {/if}
       {#if statusMsg}
         <div style="font-size: 0.72rem; padding: 6px 8px; border-radius: 6px; background: {statusOk ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}; color: {statusOk ? '#a7f3d0' : '#fecaca'}; border: 1px solid {statusOk ? '#10b981' : '#ef4444'};">{statusMsg}</div>
       {/if}

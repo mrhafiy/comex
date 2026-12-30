@@ -9,7 +9,6 @@
   import { STORE_PLANS } from "../lib/comexCatalog";
   import { pickupLabel, whenText } from "../lib/labels";
   import ShowroomMap from "./ShowroomMap.svelte";
-  import PopUpDropEvent from "./PopUpDropEvent.svelte";
 
   let subTab = $state<"stores" | "orders" | "seller" | "review">("stores");
   let applyModal = $state(false);
@@ -21,11 +20,19 @@
   let stores = $state<any[]>([]);
   let myStores = $state<any[]>([]);
   let isAdmin = $state(false);
-  let adminQueue = $state<{ pendingVendors: any[]; waitingIssuer: any[]; openDisputes: any[] }>({
-    pendingVendors: [],
-    waitingIssuer: [],
-    openDisputes: []
-  });
+  const EMPTY_QUEUE = { pendingVendors: [], waitingIssuer: [], openDisputes: [], stores: [], owed: [] };
+  let adminQueue = $state<{ pendingVendors: any[]; waitingIssuer: any[]; openDisputes: any[]; stores: any[]; owed: any[] }>(EMPTY_QUEUE);
+  let storeData = $state<{ my_role: string; orders: any[]; staff: any[] }>({ my_role: "", orders: [], staff: [] });
+  let serials = $state<Record<string, string>>({});
+  let payRefs = $state<Record<number, string>>({});
+
+  const manages = $derived(["VENDOR_OWNER", "BRANCH_MANAGER", "PLATFORM_ADMIN"].includes(storeData.my_role));
+  const owns = $derived(["VENDOR_OWNER", "PLATFORM_ADMIN"].includes(storeData.my_role));
+
+  const STORE_STATE: Record<string, string> = { PENDING: "Being checked", VERIFIED: "Approved", REJECTED: "Not approved", SUSPENDED: "Paused" };
+  const STAFF_ROLE: Record<string, string> = { VENDOR_OWNER: "Owner", BRANCH_MANAGER: "Branch Manager", COUNTER_STAFF: "Counter Staff" };
+  const STORE_TYPE: Record<string, string> = { GOLDSMITH_916: "Goldsmith / Jeweller", BULLION_999: "Bullion Dealer", POPUP_PARTNER: "Pop-Up Event Vendor" };
+  const WEB_LINK = /^https:\/\//i;
 
   let shopName = $state("");
   let vendorType = $state("GOLDSMITH_916");
@@ -52,10 +59,6 @@
   let prodFee = $state(25);
   let prodSerial = $state("");
   let prodReqNft = $state(false);
-
-  let nftItemId = $state("");
-  let nftCode = $state("");
-  let barSerial = $state("");
 
   async function loadAll() {
     try {
@@ -85,17 +88,40 @@
         } catch {}
         if (isAdmin || session.isOwner) {
           const aq = await api.get("/api/vendors?mode=admin_queue");
-          if (aq.ok) {
-            const ad = await aq.json();
-            adminQueue = {
-              pendingVendors: ad.pendingVendors || [],
-              waitingIssuer: ad.waitingIssuer || [],
-              openDisputes: ad.openDisputes || []
-            };
-          }
+          if (aq.ok) adminQueue = { ...EMPTY_QUEUE, ...(await aq.json()) };
         }
       }
     } catch {}
+  }
+
+  async function loadStore(id: number) {
+    if (!id || !session.pioneer) return;
+    try {
+      const r = await api.get("/api/vendors?mode=store&vendor_id=" + id);
+      if (r.ok) storeData = await r.json();
+    } catch {}
+  }
+
+  $effect(() => {
+    if (subTab === "seller" && activeVendorId) {
+      storeData = { my_role: "", orders: [], staff: [] };
+      loadStore(activeVendorId);
+    }
+  });
+
+  async function newPin(code: string) {
+    const d = await postVendor({ action: "new_pin", order_code: code }, "Here's your new PIN.");
+    if (!d?.handover_pin) return;
+    savedPins = { ...savedPins, [code]: d.handover_pin };
+    try {
+      const prev = JSON.parse(localStorage.getItem("cmx_escrow_pins") || "[]").filter((x: any) => x.order_code !== code);
+      prev.unshift({ order_code: code, handover_pin: d.handover_pin });
+      localStorage.setItem("cmx_escrow_pins", JSON.stringify(prev.slice(0, 20)));
+    } catch {}
+  }
+
+  async function settle(disputeId: number, verdict: string, question: string) {
+    if (confirm(question)) await postVendor({ action: "resolve_dispute", dispute_id: disputeId, verdict }, "Dispute settled.");
   }
 
   async function postVendor(payload: Record<string, unknown>, okMsg: string) {
@@ -109,6 +135,7 @@
     }
     ui.notify(okMsg);
     await loadAll();
+    if (subTab === "seller") await loadStore(activeVendorId);
     return d;
   }
 
@@ -222,10 +249,13 @@
             <div style="font-size:0.7rem; opacity:0.65;">{whenText(o.created_at)}</div>
             {#if savedPins[o.order_code] && o.escrow_status === "PAID_ESCROW"}
               <div style="padding:8px; border-radius:8px; background:rgba(16,185,129,0.15); font-size:0.8rem; font-weight:700; color:#6ee7b7;">
-                Handover PIN: {savedPins[o.order_code]}
+                Pickup PIN: {savedPins[o.order_code]}
               </div>
             {/if}
             {#if o.escrow_status === "PAID_ESCROW"}
+              <button type="button" class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => newPin(o.order_code)}>
+                New PIN
+              </button>
               <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => (disputeCode = o.order_code)}>
                 Report Issue
               </button>
@@ -258,8 +288,33 @@
       </div>
     {:else}
       <div style="display:grid; gap:12px;">
-        <SelectSheet title="Active Store" bind:value={activeVendorId} options={myStores.map((v: any) => ({ value: v.id, label: v.shop_name, sub: v.status }))} />
+        <SelectSheet title="Active Store" bind:value={activeVendorId} options={myStores.map((v: any) => ({ value: v.id, label: v.shop_name, sub: STORE_STATE[v.status] || "" }))} />
 
+        <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
+          <div style="font-weight:700; font-size:0.86rem;">Store Orders</div>
+          {#each storeData.orders as o}
+            <div style="padding:8px 0; border-top:1px solid #d6cbb5; font-size:0.76rem; display:grid; gap:3px;">
+              <div style="display:flex; justify-content:space-between; gap:8px;">
+                <b>{o.item_name}</b>
+                <span>{o.fulfillment_mode === "DELIVERY" && o.escrow_status === "PAID_ESCROW" ? "Paid · delivery" : pickupLabel(o.escrow_status)}</span>
+              </div>
+              <div>{o.order_code} • @{o.buyer_pi_username} • {whenText(o.created_at)}</div>
+              <div>
+                Your share {Number(o.vendor_net_pi).toFixed(4)} π
+                {#if o.escrow_status === "PIN_VERIFIED" || o.escrow_status === "RELEASED"}
+                  • <b>{o.paid_out ? "Paid to you" : "Payment due"}</b>
+                {/if}
+              </div>
+              {#if o.escrow_status === "PAID_ESCROW"}
+                <button type="button" class="act-btn" style="justify-self:start; padding:4px 10px; font-size:0.7rem;" onclick={() => (pinOrderCode = o.order_code)}>Hand Over</button>
+              {/if}
+            </div>
+          {:else}
+            <div style="font-size:0.76rem; opacity:0.75;">No records yet.</div>
+          {/each}
+        </div>
+
+        {#if manages}
         <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
           <div style="font-weight:700; font-size:0.86rem;">Add Product</div>
           <input class="input" placeholder="Item Name (e.g. 2g 916 Ring)" bind:value={prodName} />
@@ -269,11 +324,11 @@
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
             <input class="input" type="number" step="0.1" placeholder="Weight (g)" bind:value={prodGrams} />
-            <input class="input" type="number" step="1" placeholder="Making Fee (USD)" bind:value={prodFee} />
+            <input class="input" type="number" step="1" placeholder="Workmanship (USD)" bind:value={prodFee} />
           </div>
           <input class="input" placeholder="Bar Serial (optional)" bind:value={prodSerial} />
           <label style="font-size:0.76rem; display:flex; align-items:center; gap:6px;">
-            <input type="checkbox" bind:checked={prodReqNft} /> Mint Vault NFT (Issuer Approval)
+            <input type="checkbox" bind:checked={prodReqNft} /> Ask COMEX to check it first
           </label>
           <button
             class="auth-btn"
@@ -289,37 +344,28 @@
                 fee: prodFee,
                 vault_bar_serial: prodSerial,
                 request_nft: prodReqNft
-              }, prodReqNft ? "Sent for NFT approval!" : "Product listed!");
+              }, prodReqNft ? "Sent to COMEX for checking." : "Product listed!");
               if (r) { prodName = ""; prodSerial = ""; await shop.loadCatalog(); }
             }}
           >
             List Item
           </button>
         </div>
+        {/if}
 
         <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
-          <div style="font-weight:700; font-size:0.86rem;">Verify Handover PIN</div>
-          <input class="input" placeholder="Order Code (e.g. ORD-1024)" bind:value={pinOrderCode} />
+          <div style="font-weight:700; font-size:0.86rem;">Verify Pickup PIN</div>
+          <input class="input" placeholder="Order Code (e.g. ESC-1A2B3C)" bind:value={pinOrderCode} />
           <input class="input" placeholder="6-Digit Buyer PIN" maxlength="6" bind:value={pinDigits} />
           <button
             class="auth-btn"
-            onclick={() => postVendor({ action: "verify_handover_pin", order_code: pinOrderCode, pin: pinDigits }, "Handover PIN verified!")}
+            onclick={() => postVendor({ action: "verify_handover_pin", order_code: pinOrderCode, pin: pinDigits }, "Pickup confirmed!")}
           >
             Confirm Handover
           </button>
         </div>
 
-        {#each myStores.filter((g) => g.id === activeVendorId) as curStore}
-          <PopUpDropEvent
-            mode="vendor"
-            vendorId={curStore.id}
-            vendorSlug={curStore.slug}
-            vendorName={curStore.shop_name}
-            activeEventTitle={shop.verifiedVendors.find((v) => v.id === curStore.id)?.active_event_title || null}
-            onUpdated={loadAll}
-          />
-        {/each}
-
+        {#if owns}
         <div style="padding:12px; border:1px solid #d6cbb5; border-radius:10px; display:grid; gap:8px;">
           <div style="font-weight:700; font-size:0.86rem;">Store Plan (Lower Fee)</div>
           <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
@@ -331,7 +377,7 @@
               >
                 <div style="font-weight:700; font-size:0.75rem;">{sp.name}</div>
                 <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{sp.pi} π/mo</div>
-                <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} • #{sp.id}</div>
+                <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee</div>
               </button>
             {/each}
           </div>
@@ -349,7 +395,7 @@
                 } else {
                   ({ paymentId } = await requestPiPayment(
                     chosen.pi * (market.piUsdRate || 1),
-                    `COMEX Store Plan #${chosen.id} (${chosen.name})`,
+                    `COMEX Store Plan (${chosen.name})`,
                     { type: "VENDOR_PLAN", serviceId: chosen.id, vendor_id: activeVendorId }
                   ));
                 }
@@ -359,59 +405,119 @@
               }
             }}
           >
-            Activate Plan #{sellerPlanId}
+            Choose Plan
           </button>
         </div>
 
+        {/if}
+
+        {#if manages}
         <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
-          <div style="font-weight:700; font-size:0.86rem;">Add Staff Member</div>
-          <input class="input" placeholder="Staff Pi Username (@user)" bind:value={staffUser} />
-          <SelectSheet title="Store Staff Role" bind:value={staffRole} options={[{ value: "COUNTER_STAFF", label: "Counter Staff" }, { value: "BRANCH_MANAGER", label: "Branch Manager" }]} />
-          <button
-            class="auth-btn"
-            onclick={() => postVendor({ action: "invite_staff", vendor_id: activeVendorId, pi_username: staffUser, role: staffRole }, "Staff added!")}
-          >
-            Save Staff
-          </button>
+          <div style="font-weight:700; font-size:0.86rem;">Store Team</div>
+          {#each storeData.staff as m}
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem;">
+              <span>@{m.pi_username} • {STAFF_ROLE[m.role] || "Team"}</span>
+              {#if owns && m.role !== "VENDOR_OWNER"}
+                <button
+                  type="button"
+                  class="act-btn"
+                  style="padding:4px 10px; font-size:0.7rem;"
+                  onclick={() => { if (confirm(`Remove @${m.pi_username} from this store?`)) postVendor({ action: "remove_staff", vendor_id: activeVendorId, pi_username: m.pi_username }, "Removed from your store."); }}
+                >
+                  Remove
+                </button>
+              {/if}
+            </div>
+          {/each}
+          {#if owns}
+            <input class="input" placeholder="Staff Pi Username (@user)" bind:value={staffUser} />
+            <SelectSheet title="Store Staff Role" bind:value={staffRole} options={[{ value: "COUNTER_STAFF", label: "Counter Staff" }, { value: "BRANCH_MANAGER", label: "Branch Manager" }]} />
+            <button
+              class="auth-btn"
+              onclick={async () => { if (await postVendor({ action: "invite_staff", vendor_id: activeVendorId, pi_username: staffUser, role: staffRole }, "Staff saved!")) staffUser = ""; }}
+            >
+              Save Staff
+            </button>
+          {/if}
         </div>
+        {/if}
       </div>
     {/if}
   {:else if subTab === "review" && (isAdmin || session.isOwner)}
     <div style="display:grid; gap:12px;">
-      <div style="font-weight:700; font-size:0.86rem;">Pending Store Approvals ({adminQueue.pendingVendors.length})</div>
+      <div style="font-weight:700; font-size:0.86rem;">New Stores ({adminQueue.pendingVendors.length})</div>
       {#each adminQueue.pendingVendors as pv}
-        <div style="padding:10px; border:1px solid rgba(255,255,255,0.14); border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <div style="font-weight:700;">{pv.shop_name}</div>
-            <div style="font-size:0.72rem; opacity:0.75;">@{pv.owner_pi_username} • {pv.vendor_type}</div>
+        <div style="padding:10px; border:1px solid #d6cbb5; border-radius:8px; display:grid; gap:4px; font-size:0.74rem;">
+          <b style="font-size:0.84rem;">{pv.shop_name}</b>
+          <div>@{pv.owner_pi_username} • {STORE_TYPE[pv.vendor_type] || "Store"}</div>
+          <div>Registration no: {pv.registration_no || "Not given"}</div>
+          <div>Contact: {pv.contact || "Not given"}</div>
+          <div style="word-break:break-all;">Wallet: {pv.payout_wallet}</div>
+          <div style="display:flex; gap:6px;">
+            <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => postVendor({ action: "approve_vendor", vendor_id: pv.id, status: "VERIFIED" }, "Store approved!")}>Approve</button>
+            <button class="act-btn" style="padding:5px 10px; font-size:0.72rem; background:#e7dec8; color:#1c1917;" onclick={() => { if (confirm(`Turn down ${pv.shop_name}?`)) postVendor({ action: "approve_vendor", vendor_id: pv.id, status: "REJECTED" }, "Application turned down."); }}>Reject</button>
           </div>
-          <button
-            class="auth-btn"
-            style="padding:5px 10px; font-size:0.72rem;"
-            onclick={() => postVendor({ action: "approve_vendor", vendor_id: pv.id, status: "VERIFIED" }, "Store approved!")}
-          >
-            Approve
-          </button>
         </div>
       {/each}
 
-      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">Mint Vault NFT (`WAITING_ISSUER`: {adminQueue.waitingIssuer.length})</div>
-      <div style="display:grid; gap:6px;">
-        <input class="input" placeholder="Item ID" bind:value={nftItemId} />
-        <input class="input" placeholder="NFT Asset Code (e.g. CMXBAR01)" bind:value={nftCode} />
-        <input class="input" placeholder="Vault Bar Serial" bind:value={barSerial} />
-        <button
-          class="auth-btn"
-          onclick={() => postVendor({ action: "set_stock_state", item_id: nftItemId, stock_state: "IN_STOCK", nft_asset_code: nftCode, vault_bar_serial: barSerial }, "NFT minted & live!")}
-        >
-          Approve & List
-        </button>
-      </div>
+      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">Pieces to Check ({adminQueue.waitingIssuer.length})</div>
+      {#each adminQueue.waitingIssuer as it}
+        <div style="padding:10px; border:1px solid #d6cbb5; border-radius:8px; display:grid; gap:6px; font-size:0.74rem;">
+          <div><b style="font-size:0.84rem;">{it.name}</b> • {Number(it.grams)}g • {it.purity}</div>
+          <input class="input" placeholder={it.vault_bar_serial || "Bar serial (optional)"} bind:value={serials[it.id]} />
+          <div style="display:flex; gap:6px;">
+            <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => postVendor({ action: "set_stock_state", item_id: it.id, stock_state: "IN_STOCK", vault_bar_serial: serials[it.id] || "" }, "Approved and on sale.")}>Approve</button>
+            <button class="act-btn" style="padding:5px 10px; font-size:0.72rem; background:#e7dec8; color:#1c1917;" onclick={() => postVendor({ action: "set_stock_state", item_id: it.id, stock_state: "DRAFT" }, "Kept off sale.")}>Reject</button>
+          </div>
+        </div>
+      {/each}
 
-      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">Open Disputes ({adminQueue.openDisputes.length})</div>
+      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">Disputes ({adminQueue.openDisputes.length})</div>
       {#each adminQueue.openDisputes as od}
-        <div style="padding:10px; border:1px solid rgba(239,68,68,0.4); border-radius:8px; font-size:0.76rem;">
-          <b>{od.order_code}</b> • @{od.buyer_pi_username} ({od.reason_code})
+        <div style="padding:10px; border:1px solid rgba(239,68,68,0.4); border-radius:8px; font-size:0.76rem; display:grid; gap:4px;">
+          <div><b>{od.order_code}</b> • @{od.buyer_pi_username} • {Number(od.gross_pi).toFixed(4)} π</div>
+          <div>{od.notes || "No note given."}</div>
+          {#if WEB_LINK.test(od.unboxing_video_url || "")}
+            <a href={od.unboxing_video_url} target="_blank" rel="noopener noreferrer">Watch video</a>
+          {:else if od.unboxing_video_url}
+            <div style="word-break:break-all;">{od.unboxing_video_url}</div>
+          {/if}
+          <div style="display:flex; gap:6px;">
+            <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => settle(od.id, "RELEASE_VENDOR", `Pay the store for ${od.order_code}?`)}>Pay Store</button>
+            <button class="act-btn" style="padding:5px 10px; font-size:0.72rem; background:#e7dec8; color:#1c1917;" onclick={() => settle(od.id, "REFUND_BUYER", `Refund the buyer for ${od.order_code}?`)}>Refund Buyer</button>
+          </div>
+        </div>
+      {/each}
+
+      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">To Pay ({adminQueue.owed.length})</div>
+      {#each adminQueue.owed as ow}
+        <div style="padding:10px; border:1px solid #d6cbb5; border-radius:8px; font-size:0.74rem; display:grid; gap:4px;">
+          {#if ow.escrow_status === "REFUNDED"}
+            <div><b>Refund @{ow.buyer_pi_username}: {Number(ow.gross_pi).toFixed(4)} π</b></div>
+          {:else}
+            <div><b>{ow.shop_name}: {Number(ow.vendor_net_pi).toFixed(4)} π</b></div>
+            <div style="word-break:break-all;">{ow.payout_wallet}</div>
+          {/if}
+          <div>{ow.order_code} • {ow.item_name}</div>
+          <input class="input" placeholder="Payment reference" bind:value={payRefs[ow.id]} />
+          <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => postVendor({ action: "record_payout", order_id: ow.id, reference: payRefs[ow.id] || "" }, "Payment recorded.")}>Mark Paid</button>
+        </div>
+      {:else}
+        <div style="font-size:0.76rem; opacity:0.75;">No records yet.</div>
+      {/each}
+
+      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">Stores ({adminQueue.stores.length})</div>
+      {#each adminQueue.stores as st}
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem;">
+          <span>{st.shop_name} • {STORE_STATE[st.status] || ""}</span>
+          <button
+            type="button"
+            class="act-btn"
+            style="padding:4px 10px; font-size:0.7rem;"
+            onclick={() => { const pause = st.status === "VERIFIED"; if (confirm(`${pause ? "Pause" : "Reopen"} ${st.shop_name}?`)) postVendor({ action: "approve_vendor", vendor_id: st.id, status: pause ? "SUSPENDED" : "VERIFIED" }, pause ? "Store paused." : "Store reopened."); }}
+          >
+            {st.status === "VERIFIED" ? "Pause" : "Reopen"}
+          </button>
         </div>
       {/each}
     </div>
@@ -434,7 +540,7 @@
         <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
         <input class="input" placeholder="Showroom Address" bind:value={branchAddr} />
         <ShowroomMap pickerMode={true} bind:lat={branchLat} bind:lng={branchLng} height="165px" />
-        <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Select Store Plan (Pi Sub)</div>
+        <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Select Store Plan</div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
           {#each SELLER_PLANS as sp}
             <button
@@ -444,7 +550,7 @@
             >
               <div style="font-weight:700; font-size:0.76rem;">{sp.name}</div>
               <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{sp.pi} π/mo</div>
-              <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee • #{sp.id}</div>
+              <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee</div>
             </button>
           {/each}
         </div>

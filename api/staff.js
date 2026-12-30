@@ -39,7 +39,9 @@ module.exports = async (req, res) => {
 
     if (req.method === "GET") {
       if (callerRole === "OWNER" || callerRole === "MANAGER" || isAccountant) {
-        const staff = await sql`SELECT * FROM shop_staff ORDER BY CASE WHEN role = 'MANAGER' THEN 1 WHEN role = 'ACCOUNTANT' THEN 2 ELSE 3 END, created_at DESC`;
+        let staff = await sql`SELECT * FROM shop_staff ORDER BY CASE WHEN role = 'MANAGER' THEN 1 WHEN role = 'ACCOUNTANT' THEN 2 ELSE 3 END, created_at DESC`;
+        // Managers run the team, but only the owner and accountant see what people are paid.
+        if (callerRole !== "OWNER" && !isAccountant) staff = staff.map(({ id, pi_username, role, created_at }) => ({ id, pi_username, role, created_at }));
         const payouts = (callerRole === "OWNER" || isAccountant) ? await sql`SELECT * FROM staff_payouts ORDER BY created_at DESC LIMIT 25` : [];
         return res.status(200).json({ role: callerRole, isAccountant, staff, payouts });
       }
@@ -73,16 +75,25 @@ module.exports = async (req, res) => {
       const requestedRole = ["STAFF", "MANAGER", "ACCOUNTANT"].includes(req.body?.role) ? req.body.role : "STAFF";
       if (callerRole === "MANAGER" && requestedRole !== "STAFF") return res.status(403).json({ error: "Only Owner can appoint Managers or Accountants" });
 
-      if (callerRole === "MANAGER") {
-        const current = await sql`SELECT role FROM shop_staff WHERE LOWER(pi_username) = ${target.toLowerCase()}`;
-        if (current.length && current[0].role !== "STAFF") return res.status(403).json({ error: "Only the Owner can change this person's role." });
+      // One person, however their name is capitalised.
+      const [current] = await sql`SELECT role, is_accountant, profit_share_pct, salary_pi FROM shop_staff WHERE LOWER(pi_username) = ${target.toLowerCase()} ORDER BY id LIMIT 1`;
+      if (callerRole === "MANAGER" && current && current.role !== "STAFF") return res.status(403).json({ error: "Only the Owner can change this person's role." });
+
+      // Pay details only change when someone allowed to set them sends them; otherwise they stay.
+      const sent = (name) => Number.isFinite(Number(req.body?.[name])) && req.body?.[name] !== null && req.body?.[name] !== "";
+      const isAccFlag = requestedRole === "ACCOUNTANT" || (callerRole === "OWNER" ? Boolean(req.body?.is_accountant) : Boolean(current?.is_accountant));
+      const sharePct = callerRole === "OWNER" && sent("profit_share_pct")
+        ? Math.min(50, Math.max(0, Number(req.body.profit_share_pct)))
+        : Number(current?.profit_share_pct || 0);
+      const salaryPi = (callerRole === "OWNER" || isAccountant) && sent("salary_pi")
+        ? Math.max(0, Number(req.body.salary_pi))
+        : Number(current?.salary_pi || 0);
+
+      if (current) {
+        await sql`UPDATE shop_staff SET role = ${requestedRole}, is_accountant = ${isAccFlag}, profit_share_pct = ${sharePct}, salary_pi = ${salaryPi}, added_by = ${verifiedUser} WHERE LOWER(pi_username) = ${target.toLowerCase()}`;
+      } else {
+        await sql`INSERT INTO shop_staff (pi_username, role, is_accountant, profit_share_pct, salary_pi, added_by) VALUES (${target}, ${requestedRole}, ${isAccFlag}, ${sharePct}, ${salaryPi}, ${verifiedUser}) ON CONFLICT (pi_username) DO NOTHING`;
       }
-
-      const isAccFlag = requestedRole === "ACCOUNTANT" || Boolean(req.body?.is_accountant && callerRole === "OWNER");
-      const sharePct = callerRole === "OWNER" ? Math.min(50, Math.max(0, Number(req.body?.profit_share_pct) || 0)) : 0;
-      const salaryPi = (callerRole === "OWNER" || isAccountant) ? Math.max(0, Number(req.body?.salary_pi) || 0) : 0;
-
-      await sql`INSERT INTO shop_staff (pi_username, role, is_accountant, profit_share_pct, salary_pi, added_by) VALUES (${target}, ${requestedRole}, ${isAccFlag}, ${sharePct}, ${salaryPi}, ${verifiedUser}) ON CONFLICT (pi_username) DO UPDATE SET role = ${requestedRole}, is_accountant = ${isAccFlag}, profit_share_pct = ${sharePct}, salary_pi = ${salaryPi}, added_by = ${verifiedUser}`;
       await recordAction(sql, { actor: verifiedUser, role: callerRole, action: "TEAM_SAVED", target, detail: { role: requestedRole, isAccountant: isAccFlag, salaryPi, sharePct } });
       return res.status(200).json({ status: "saved", role: requestedRole, isAccountant: isAccFlag });
     }
@@ -94,7 +105,8 @@ module.exports = async (req, res) => {
         const targetRow = await sql`SELECT role FROM shop_staff WHERE id = ${id}`;
         if (!targetRow.length || targetRow[0].role !== "STAFF") return res.status(403).json({ error: "Managers can only remove Staff accounts" });
       }
-      const gone = await sql`DELETE FROM shop_staff WHERE id = ${id} RETURNING pi_username, role`;
+      // Every spelling of the name goes, so no access is left behind.
+      const gone = await sql`DELETE FROM shop_staff WHERE LOWER(pi_username) = (SELECT LOWER(pi_username) FROM shop_staff WHERE id = ${id}) RETURNING pi_username, role`;
       if (gone.length) await recordAction(sql, { actor: verifiedUser, role: callerRole, action: "TEAM_REMOVED", target: gone[0].pi_username, detail: { role: gone[0].role } });
       return res.status(200).json({ status: "removed" });
     }
