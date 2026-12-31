@@ -2,7 +2,29 @@
 // The customer approves the plan in their Pi Wallet. The owner collects renewals from their own
 // wallet in Pi Browser, so no wallet secret is kept here. We only read the contract, and give
 // gold (or a lower store fee) for periods the contract shows as paid.
+const crypto = require("node:crypto");
 const plans = require("../shared/plans.json");
+const {
+  GRACE_SEC,
+  DEFAULT_CACHE_TTL_MS,
+  MAX_PAID_PERIODS,
+  INTENT_BEFORE_SEC,
+  INTENT_AFTER_SEC,
+  MAX_WALLETS_PER_USER,
+  COLLECT_CONCURRENCY,
+  isWallet,
+  stroopsToPi,
+  getContractId,
+  getContractTag,
+  encodeSubOwnerKey,
+  encodeSubPeriodKey,
+  encodeSubIntentKey,
+  parseSubIntentKey,
+  encodeSubAtPurpose,
+  parseSubAtPurpose
+} = require("../shared/subs-config");
+const { u64, address, readContract } = require("../shared/subs-rpc");
+const { ORDER_TRANSITIONS, assertTransition } = require("../shared/state-machines");
 const { verifyPiSession } = require("./_auth");
 const { claimPayment, releasePayment } = require("./_ledger");
 const { rules, round, unitUsd, rebateCmx, computeTier } = require("./_money");
@@ -11,11 +33,35 @@ const { NET_PASS, IS_TESTNET, RPC_URL, isHolder } = require("./_holder");
 const { sendGold } = require("./_sendGold");
 const { setStorePlan } = require("./_vendorPlan");
 
-const contractId = () => process.env.PI_SUB_CONTRACT_ID || "CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV";
-const merchant = () => (process.env.PI_SUB_MERCHANT || "").trim();
-const isWallet = (w) => /^G[A-Z2-7]{55}$/.test(String(w || ""));
-const GRACE_SEC = 3 * 86400; // a store keeps its fee this long while a renewal waits to be collected
 const BUSY = "Something went wrong. Please try again.";
+const merchant = () => (process.env.PI_SUB_MERCHANT || "").trim();
+
+const apiError = (code, message, retryable = false) => ({
+  code,
+  message,
+  retryable,
+  error: message // backward compatibility for existing UI callers & tests
+});
+
+// Runs a DB transaction when the driver exposes sql.begin; otherwise executes inline (e.g., mock test harness).
+async function runInTx(sql, fn) {
+  if (typeof sql.begin === "function") return sql.begin(fn);
+  return fn(sql);
+}
+
+// Runs async work over items with bounded concurrency to stay within serverless time budgets.
+async function mapWithConcurrency(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
 
 // Service IDs come from the Pi Developer Portal; env settings override the ones in plans.json.
 function offered() {
@@ -28,59 +74,68 @@ function offered() {
   ].filter((o) => o.serviceId > 0);
 }
 
-// Runs a read on the contract without signing anything. Tries each method name in turn.
-async function read(names, args, source) {
-  const { rpc, Contract, TransactionBuilder, scValToNative } = require("@stellar/stellar-sdk");
-  const server = new rpc.Server(RPC_URL);
-  const account = { accountId: () => source, sequenceNumber: () => "0", incrementSequenceNumber: () => {} };
-  for (const name of names) {
-    const tx = new TransactionBuilder(account, { fee: "100", networkPassphrase: NET_PASS })
-      .addOperation(new Contract(contractId()).call(name, ...args()))
-      .setTimeout(30).build();
-    let timer;
-    const late = new Promise((resolve) => { timer = setTimeout(resolve, 5000, null); });
-    const sim = await Promise.race([server.simulateTransaction(tx), late]).finally(() => clearTimeout(timer));
-    if (sim && rpc.Api.isSimulationSuccess(sim) && sim.result) return scValToNative(sim.result.retval);
-  }
-  throw new Error("contract read failed: " + names[0]);
-}
+const read = (names, args, source) =>
+  readContract({
+    contractId: getContractId(),
+    rpcUrl: RPC_URL,
+    networkPassphrase: NET_PASS,
+    names,
+    args,
+    source
+  });
 
-const u64 = (n) => require("@stellar/stellar-sdk").nativeToScVal(BigInt(n), { type: "u64" });
-const address = (w) => new (require("@stellar/stellar-sdk").Address)(w).toScVal();
+const subsOfWallet = (wallet) =>
+  read(["get_subscriber_subs", "get_subscriber_subscriptions"], () => [address(wallet)], wallet);
 
-const subsOfWallet = (wallet) => read(["get_subscriber_subs", "get_subscriber_subscriptions"], () => [address(wallet)], wallet);
-const subsOfService = (serviceId) => read(["get_merchant_subs", "get_merchant_subscriptions"], () => [address(merchant()), u64(serviceId)], merchant());
+const subsOfService = (serviceId) =>
+  read(["get_merchant_subs", "get_merchant_subscriptions"], () => [address(merchant()), u64(serviceId)], merchant());
 
 const services = new Map();
+function pruneServiceCache(now, ttl) {
+  for (const [key, entry] of services) {
+    if (now - entry.at >= ttl) services.delete(key);
+  }
+}
+
 async function serviceOnChain(serviceId) {
-  const key = contractId() + ":" + serviceId;
+  const ttl = Number(process.env.SUB_CACHE_MS ?? DEFAULT_CACHE_TTL_MS);
+  const now = Date.now();
+  const key = `${getContractId()}:${serviceId}`;
   const cached = services.get(key);
-  if (cached && Date.now() - cached.at < Number(process.env.SUB_CACHE_MS ?? 300000)) return cached.svc;
+  if (cached && now - cached.at < ttl) return cached.svc;
+  if (services.size > 64) pruneServiceCache(now, ttl);
   const svc = await read(["get_service"], () => [u64(serviceId)], merchant());
-  services.set(key, { at: Date.now(), svc });
+  services.set(key, { at: now, svc });
   return svc;
 }
 
 // The plans we can really sell: the service must exist, be open, and pay the owner's wallet.
 async function liveOffers() {
-  if (!IS_TESTNET || !merchant()) return [];
-  if (!isWallet(merchant())) {
-    console.error(`PI_SUB_MERCHANT is not a wallet address: it should be G plus 55 characters, but has ${merchant().length}.`);
+  const merch = merchant();
+  if (!IS_TESTNET || !merch) return [];
+  if (!isWallet(merch)) {
+    console.error(`PI_SUB_MERCHANT is not a wallet address: it should be G plus 55 characters, but has ${merch.length}.`);
     return [];
   }
-  const found = await Promise.all(offered().map(async (o) => {
-    try {
-      const svc = await serviceOnChain(o.serviceId);
-      if (svc.merchant !== merchant() || !svc.is_active) {
-        console.error("subscription service", o.serviceId, svc.is_active ? "pays " + svc.merchant + ", not PI_SUB_MERCHANT" : "is closed");
+  const found = await Promise.all(
+    offered().map(async (o) => {
+      try {
+        const svc = await serviceOnChain(o.serviceId);
+        if (svc.merchant !== merch || !svc.is_active) {
+          console.error(
+            "subscription service",
+            o.serviceId,
+            svc.is_active ? "pays " + svc.merchant + ", not PI_SUB_MERCHANT" : "is closed"
+          );
+          return null;
+        }
+        return { ...o, pricePi: stroopsToPi(svc.price), periodSec: Number(svc.period_secs) };
+      } catch (err) {
+        console.error("subscription service", o.serviceId, err.message);
         return null;
       }
-      return { ...o, pricePi: Number(svc.price) / 1e7, periodSec: Number(svc.period_secs) };
-    } catch (err) {
-      console.error("subscription service", o.serviceId, err.message);
-      return null;
-    }
-  }));
+    })
+  );
   return found.filter(Boolean);
 }
 
@@ -90,70 +145,150 @@ function paidPeriods(sub) {
   const base = Number(sub.trial_end_ts) || Number(sub.created_at);
   const end = Number(sub.service_end_ts);
   const next = Number(sub.next_charge_ts) || end;
-  return period > 0 ? Math.max(0, Math.min(200, Math.floor((Math.min(end, next) - base) / period))) : 0;
+  if (!(period > 0)) return 0;
+  return Math.max(0, Math.min(MAX_PAID_PERIODS, Math.floor((Math.min(end, next) - base) / period)));
 }
+
+const generateOrderCode = () => "CMX-" + crypto.randomInt(100000, 1000000);
 
 // Gold worth what was actually paid, at today's price.
 async function addSaving(sql, { sub, n, username, uid, wallet, piUsd, unit }) {
-  const cmx = round(((Number(sub.price) / 1e7) * piUsd) / unit, 4);
+  const cmx = round((stroopsToPi(sub.price) * piUsd) / unit, 4);
   if (!(cmx > 0)) return;
   const grams = round(cmx * rules.gramsPerCmx, 4);
-  const code = "CMX-" + Math.floor(100000 + Math.random() * 900000);
+  const code = generateOrderCode();
   const ref = `SUB-${Number(sub.sub_id)}-${n}`;
   const label = `Auto-Save payment ${n} (${grams}g)`;
-  await sql`
-    INSERT INTO orders (order_code, pi_username, wallet_address, order_type, cmxgold_amount, item_label, fulfillment_mode, tx_hash, status)
-    VALUES (${code}, ${username}, ${wallet}, ${"BUY_GOLD"}, ${cmx}, ${label}, ${"AUTO_SAVE_VAULT"}, ${ref}, ${"PENDING"})
-  `;
-  const holder = uid ? await isHolder(sql, uid) : false;
-  const rebate = rebateCmx(cmx, holder ? rules.holderRewardTimes : 1);
-  await sql`INSERT INTO pioneer_profiles (pi_username) VALUES (${username}) ON CONFLICT (pi_username) DO NOTHING`;
-  const saved = await sql`
-    UPDATE pioneer_profiles
-    SET loyalty_cmx = loyalty_cmx + ${rebate}, total_orders = total_orders + 1, total_grams = total_grams + ${grams}, updated_at = NOW()
-    WHERE pi_username = ${username}
-    RETURNING total_grams
-  `;
-  await sql`UPDATE pioneer_profiles SET tier = ${computeTier(Number(saved[0]?.total_grams || 0))} WHERE pi_username = ${username}`;
+
+  // Keep order insert + profile/loyalty/tier updates atomic so a partial failure never creates duplicate orders on retry.
+  await runInTx(sql, async (tx) => {
+    await tx`
+      INSERT INTO orders (order_code, pi_username, wallet_address, order_type, cmxgold_amount, item_label, fulfillment_mode, tx_hash, status)
+      VALUES (${code}, ${username}, ${wallet}, ${"BUY_GOLD"}, ${cmx}, ${label}, ${"AUTO_SAVE_VAULT"}, ${ref}, ${"PENDING"})
+    `;
+    const holder = uid ? await isHolder(tx, uid) : false;
+    const rebate = rebateCmx(cmx, holder ? rules.holderRewardTimes : 1);
+    await tx`INSERT INTO pioneer_profiles (pi_username) VALUES (${username}) ON CONFLICT (pi_username) DO NOTHING`;
+    const saved = await tx`
+      UPDATE pioneer_profiles
+      SET loyalty_cmx = loyalty_cmx + ${rebate}, total_orders = total_orders + 1, total_grams = total_grams + ${grams}, updated_at = NOW()
+      WHERE pi_username = ${username}
+      RETURNING total_grams
+    `;
+    await tx`UPDATE pioneer_profiles SET tier = ${computeTier(Number(saved[0]?.total_grams || 0))} WHERE pi_username = ${username}`;
+  });
 
   if (!process.env.DIST_SECRET || !process.env.ISSUER_PUBLIC) return;
   try {
     const hash = await sendGold(wallet, cmx);
-    if (hash) await sql`UPDATE orders SET status = 'COMPLETED', tx_hash = ${hash} WHERE order_code = ${code}`;
+    if (hash) {
+      const nextStatus = assertTransition(ORDER_TRANSITIONS, "PENDING", "COMPLETED", "order");
+      await sql`UPDATE orders SET status = ${nextStatus}, tx_hash = ${hash} WHERE order_code = ${code}`;
+    }
   } catch (err) {
     console.error("subscription gold delivery", ref, err);
-    await sql`UPDATE orders SET status = 'AWAITING_PAYMENT_CHECK', item_label = ${"[Check wallet first] " + label} WHERE order_code = ${code}`;
+    const nextStatus = assertTransition(ORDER_TRANSITIONS, "PENDING", "AWAITING_PAYMENT_CHECK", "order");
+    try {
+      await sql`UPDATE orders SET status = ${nextStatus}, review_reason = ${"CHECK_WALLET_FIRST"} WHERE order_code = ${code}`;
+    } catch {
+      await sql`UPDATE orders SET status = ${nextStatus}, item_label = ${"[Check wallet first] " + label} WHERE order_code = ${code}`;
+    }
   }
 }
 
-const tag = () => contractId().slice(0, 8);
+async function readOwnership(sql, subKey) {
+  const claimed = await sql`
+    SELECT pi_username, purpose FROM used_payments
+    WHERE payment_id = ${subKey}
+    ORDER BY purpose
+  `;
+  const main = claimed.find((r) => r.purpose === "SUB");
+  if (!main) return null;
+  const extra = claimed.find((r) => r.purpose.startsWith("SUB_AT:"));
+  const parsed = extra ? parseSubAtPurpose(extra.purpose) : null;
+  return {
+    username: main.pi_username,
+    vendorId: parsed?.vendorId || 0,
+    uid: parsed?.uid || "",
+    hasMeta: Boolean(parsed)
+  };
+}
 
 // Who a subscription belongs to. The app records the request just before the wallet asks the customer
 // to approve, so an account can only claim a plan that started right after its own request. Two
 // accounts asking for the same wallet means neither gets it until the owner has looked.
 async function ownerOf(sql, sub, o, wallet) {
-  const subKey = `subown:${tag()}:${Number(sub.sub_id)}`;
-  const claimed = await sql`SELECT pi_username, purpose FROM used_payments WHERE payment_id = ${subKey} ORDER BY purpose`;
-  const main = claimed.find((r) => r.purpose === "SUB");
-  if (main) {
-    const extra = claimed.find((r) => r.purpose.startsWith("SUB_AT:"));
-    const [, , vendorId, uid] = (extra?.purpose || "").split(":");
-    return { username: main.pi_username, vendorId: Number(vendorId) || 0, uid: uid || "" };
+  const tag = getContractTag();
+  const subKey = encodeSubOwnerKey(sub.sub_id, tag);
+
+  // Bounded retry loop (max 2 reads) prevents infinite recursion if claimPayment contends.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const existing = await readOwnership(sql, subKey);
+    if (existing) {
+      if (existing.hasMeta) {
+        return { username: existing.username, vendorId: existing.vendorId, uid: existing.uid };
+      }
+      // Recover partial claim if SUB was written without SUB_AT metadata.
+      const repaired = await findSingleIntent(sql, sub, o, wallet, tag);
+      if (repaired && repaired.username === existing.username) {
+        const meta = encodeSubAtPurpose(o.serviceId, repaired.vendorId, repaired.uid, wallet);
+        await claimPayment(sql, subKey, meta, existing.username);
+        return { username: existing.username, vendorId: repaired.vendorId, uid: repaired.uid };
+      }
+      return { username: existing.username, vendorId: existing.vendorId, uid: existing.uid };
+    }
+
+    const match = await findSingleIntent(sql, sub, o, wallet, tag);
+    if (!match) return null;
+
+    const meta = encodeSubAtPurpose(o.serviceId, match.vendorId, match.uid, wallet);
+    const won = await runInTx(sql, async (tx) => {
+      const ok = await claimPayment(tx, subKey, "SUB", match.username);
+      if (!ok) return false;
+      await claimPayment(tx, subKey, meta, match.username);
+      return true;
+    });
+    if (won) return { username: match.username, vendorId: match.vendorId, uid: match.uid };
   }
-  const prefix = `subint:${tag()}:${wallet}:${o.serviceId}:%`;
+  return null;
+}
+
+async function findSingleIntent(sql, sub, o, wallet, tag) {
+  const prefix = `subint:${tag}:${wallet}:${o.serviceId}:%`;
   const started = Number(sub.created_at);
   const asks = await sql`
     SELECT payment_id, pi_username FROM used_payments
     WHERE purpose = 'SUB_INTENT' AND payment_id LIKE ${prefix}
-      AND EXTRACT(EPOCH FROM created_at) BETWEEN ${started - 3600} AND ${started + 120}
+      AND EXTRACT(EPOCH FROM created_at) BETWEEN ${started - INTENT_BEFORE_SEC} AND ${started + INTENT_AFTER_SEC}
     ORDER BY created_at DESC
   `;
   if (new Set(asks.map((a) => a.pi_username)).size !== 1) return null;
-  const [, , , , uid, vendorId] = asks[0].payment_id.split(":");
-  const username = asks[0].pi_username;
-  if (!(await claimPayment(sql, subKey, "SUB", username))) return ownerOf(sql, sub, o, wallet);
-  await claimPayment(sql, subKey, `SUB_AT:${o.serviceId}:${Number(vendorId) || 0}:${uid}:${wallet}`, username);
-  return { username, vendorId: Number(vendorId) || 0, uid };
+  const parsed = parseSubIntentKey(asks[0].payment_id);
+  return {
+    username: asks[0].pi_username,
+    vendorId: parsed?.vendorId || 0,
+    uid: parsed?.uid || ""
+  };
+}
+
+// Prefetches already-settled period numbers for a subscription in one query (avoids N+1 checks).
+async function settledPeriods(sql, subId, tag) {
+  const prefix = `sub:${tag}:${Number(subId)}:%`;
+  const rows = await sql`
+    SELECT payment_id FROM used_payments
+    WHERE purpose = 'SUB_PERIOD' AND payment_id LIKE ${prefix}
+  `;
+  return new Set(rows.map((r) => r.payment_id));
+}
+
+// Tracks the strongest store plan seen per vendor during a settlement pass so a worse sub never downgrades a better one.
+function shouldApplyStorePlan(bestPlans, vendorId, bps, end) {
+  const prev = bestPlans.get(vendorId);
+  if (!prev || bps < prev.bps || (bps === prev.bps && end > prev.end)) {
+    bestPlans.set(vendorId, { bps, end });
+    return true;
+  }
+  return false;
 }
 
 // Gives what the paid periods are worth, once each.
@@ -162,19 +297,31 @@ async function settle(sql, sub, o, owner, ctx) {
   if (o.kind === "store") {
     const plan = plans.store.find((p) => p.id === o.planId);
     const end = Number(sub.service_end_ts) + (sub.auto_renew ? GRACE_SEC : 0);
-    if (plan && owner.vendorId && paid > 0 && end > Date.now() / 1000) await setStorePlan(sql, owner.vendorId, plan.bps, end);
+    if (
+      plan &&
+      owner.vendorId &&
+      paid > 0 &&
+      end > Date.now() / 1000 &&
+      shouldApplyStorePlan(ctx.bestStorePlans, owner.vendorId, plan.bps, end)
+    ) {
+      await setStorePlan(sql, owner.vendorId, plan.bps, end);
+    }
     return 0;
   }
+
+  const tag = getContractTag();
+  const doneKeys = await settledPeriods(sql, sub.sub_id, tag);
   let added = 0;
+
   for (let n = 1; n <= paid; n++) {
-    const key = `sub:${tag()}:${Number(sub.sub_id)}:${n}`;
-    const done = await sql`SELECT 1 AS ok FROM used_payments WHERE payment_id = ${key} AND purpose = 'SUB_PERIOD'`;
-    if (done.length) continue;
+    const key = encodeSubPeriodKey(sub.sub_id, n, tag);
+    if (doneKeys.has(key)) continue;
     const price = await ctx.price();
     if (!price) break; // no trusted price right now; it is added next time
     if (!(await claimPayment(sql, key, "SUB_PERIOD", owner.username))) continue;
     try {
       await addSaving(sql, { sub, n, username: owner.username, uid: owner.uid, wallet: sub.subscriber, ...price });
+      doneKeys.add(key);
       added++;
     } catch (err) {
       await releasePayment(sql, key, "SUB_PERIOD");
@@ -184,21 +331,25 @@ async function settle(sql, sub, o, owner, ctx) {
   return added;
 }
 
-function pricer(breaker) {
-  let found;
-  return () => (found ||= (async () => {
-    const [guard, gold, { piUsd }] = await Promise.all([breaker(), getGoldUsdPerGram(), getPiUsdRate()]);
-    return guard.safe && piUsd ? { piUsd, unit: unitUsd(gold.goldUsdPerGram) } : null;
-  })());
+function createSettleContext(breaker) {
+  let cachedPrice;
+  return {
+    bestStorePlans: new Map(),
+    price: () =>
+      (cachedPrice ||= (async () => {
+        const [guard, gold, { piUsd }] = await Promise.all([breaker(), getGoldUsdPerGram(), getPiUsdRate()]);
+        return guard.safe && piUsd ? { piUsd, unit: unitUsd(gold.goldUsdPerGram) } : null;
+      })())
+  };
 }
 
-const view = (sub, o) => ({
+const toPlanView = (sub, o) => ({
   kind: o.kind,
   planId: o.planId,
   serviceId: o.serviceId,
   subId: String(sub.sub_id),
   wallet: sub.subscriber,
-  pricePi: Number(sub.price) / 1e7,
+  pricePi: stroopsToPi(sub.price),
   autoRenew: Boolean(sub.auto_renew),
   createdAt: Number(sub.created_at),
   periodSec: Number(sub.period_secs),
@@ -207,27 +358,41 @@ const view = (sub, o) => ({
 
 // The signed-in customer's plans, settled as we go.
 async function myPlans(sql, offers, session, breaker) {
+  const tag = getContractTag();
   const rows = await sql`
     SELECT payment_id FROM used_payments
-    WHERE pi_username = ${session.username} AND purpose = 'SUB_INTENT' AND payment_id LIKE ${`subint:${tag()}:%`}
+    WHERE pi_username = ${session.username} AND purpose = 'SUB_INTENT' AND payment_id LIKE ${`subint:${tag}:%`}
   `;
   const mine = await sql`
-    SELECT purpose FROM used_payments WHERE pi_username = ${session.username} AND purpose LIKE 'SUB_AT:%' AND payment_id LIKE ${`subown:${tag()}:%`}
+    SELECT purpose FROM used_payments
+    WHERE pi_username = ${session.username} AND purpose LIKE 'SUB_AT:%' AND payment_id LIKE ${`subown:${tag}:%`}
   `;
-  const wallets = [...new Set([...rows.map((r) => r.payment_id.split(":")[2]), ...mine.map((r) => r.purpose.split(":")[4])])].filter(isWallet).slice(0, 4);
-  const ctx = { price: pricer(breaker) };
+  const wallets = [
+    ...new Set([
+      ...rows.map((r) => parseSubIntentKey(r.payment_id)?.wallet),
+      ...mine.map((r) => parseSubAtPurpose(r.purpose)?.wallet)
+    ])
+  ]
+    .filter(isWallet)
+    .slice(0, MAX_WALLETS_PER_USER);
+
+  const ctx = createSettleContext(breaker);
   const list = [];
   let added = 0;
   let waiting = false;
+
   for (const wallet of wallets) {
     for (const sub of await subsOfWallet(wallet)) {
       const o = offers.find((x) => x.serviceId === Number(sub.service_id));
       if (!o) continue;
       const owner = await ownerOf(sql, sub, o, wallet);
-      if (!owner) { waiting = true; continue; }
+      if (!owner) {
+        waiting = true;
+        continue;
+      }
       if (owner.username !== session.username) continue;
       added += await settle(sql, sub, o, owner, ctx);
-      list.push({ ...view(sub, o), vendorId: owner.vendorId });
+      list.push({ ...toPlanView(sub, o), vendorId: owner.vendorId });
     }
   }
   return { list, added, waiting };
@@ -235,11 +400,11 @@ async function myPlans(sql, offers, session, breaker) {
 
 // Owner only: how many renewals are due, and settle everything already collected.
 async function allPlans(sql, offers, breaker) {
-  const ctx = { price: pricer(breaker) };
+  const ctx = createSettleContext(breaker);
   const now = Date.now() / 1000;
-  const out = [];
   let added = 0;
-  for (const o of offers) {
+
+  const out = await mapWithConcurrency(offers, COLLECT_CONCURRENCY, async (o) => {
     const subs = await subsOfService(o.serviceId);
     let due = 0;
     for (const sub of subs) {
@@ -247,51 +412,79 @@ async function allPlans(sql, offers, breaker) {
       const owner = await ownerOf(sql, sub, o, sub.subscriber);
       if (owner) added += await settle(sql, sub, o, owner, ctx);
     }
-    out.push({ serviceId: o.serviceId, kind: o.kind, total: subs.length, due });
-  }
+    return { serviceId: o.serviceId, kind: o.kind, total: subs.length, due };
+  });
+
   return { services: out, added };
 }
 
 async function handle(req, res, sql, breaker) {
-  const { action } = req.body;
+  const { action } = req.body || {};
   const offers = await liveOffers();
   const session = await verifyPiSession(req);
 
   if (action === "subs") {
-    const shown = offers.map(({ kind, planId, serviceId, pricePi, periodSec }) => ({ kind, planId, serviceId, pricePi, periodSec }));
-    if (!session || !sql || !offers.length) return res.status(200).json({ offers: shown, mine: [] });
+    const shown = offers.map(({ kind, planId, serviceId, pricePi, periodSec }) => ({
+      kind,
+      planId,
+      serviceId,
+      pricePi,
+      periodSec
+    }));
+    if (!session || !sql || !offers.length) {
+      return res.status(200).json({ offers: shown, mine: [] });
+    }
     try {
       const { list, added, waiting } = await myPlans(sql, offers, session, breaker);
       return res.status(200).json({ offers: shown, mine: list, added, waiting });
     } catch (err) {
       console.error("subscriptions", err);
-      return res.status(200).json({ offers: shown, mine: [], unread: true });
+      return res.status(200).json({
+        offers: shown,
+        mine: [],
+        unread: true,
+        ...apiError("SUBS_READ_FAILED", "Couldn't read your plans right now.", true)
+      });
     }
   }
 
-  if (!session) return res.status(401).json({ error: "Please sign in again." });
-  if (!sql) return res.status(503).json({ error: BUSY });
+  if (!session) return res.status(401).json(apiError("UNAUTHENTICATED", "Please sign in again."));
+  if (!sql) return res.status(503).json(apiError("DB_UNAVAILABLE", BUSY, true));
 
   if (action === "sub_start") {
     const serviceId = Number(req.body.serviceId);
     const o = offers.find((x) => x.serviceId === serviceId);
     const wallet = String(req.body.wallet || "").trim();
-    if (!o) return res.status(400).json({ error: "This plan isn't available right now." });
-    if (!isWallet(wallet)) return res.status(400).json({ error: "Add your wallet address first." });
+    if (!o) return res.status(400).json(apiError("PLAN_UNAVAILABLE", "This plan isn't available right now."));
+    if (!isWallet(wallet)) return res.status(400).json(apiError("WALLET_REQUIRED", "Add your wallet address first."));
+
     let vendorId = 0;
     if (o.kind === "store") {
       vendorId = Number(req.body.vendor_id) || 0;
-      const owns = await sql`SELECT 1 AS ok FROM vendor_members WHERE vendor_id = ${vendorId} AND LOWER(pi_username) = ${session.username.toLowerCase()} AND role = 'VENDOR_OWNER'`;
-      if (!owns.length) return res.status(403).json({ error: "Only the store owner can choose a plan." });
+      const owns = await sql`
+        SELECT 1 AS ok FROM vendor_members
+        WHERE vendor_id = ${vendorId} AND LOWER(pi_username) = ${session.username.toLowerCase()} AND role = 'VENDOR_OWNER'
+      `;
+      if (!owns.length) return res.status(403).json(apiError("FORBIDDEN", "Only the store owner can choose a plan."));
     }
-    const key = `subint:${tag()}:${wallet}:${serviceId}:${session.uid}:${vendorId}`;
-    await sql`DELETE FROM used_payments WHERE payment_id = ${key} AND purpose = 'SUB_INTENT' AND created_at < NOW() - INTERVAL '50 minutes'`;
+
+    const key = encodeSubIntentKey(wallet, serviceId, session.uid, vendorId);
+    await sql`
+      DELETE FROM used_payments
+      WHERE payment_id = ${key} AND purpose = 'SUB_INTENT' AND created_at < NOW() - INTERVAL '50 minutes'
+    `;
     await claimPayment(sql, key, "SUB_INTENT", session.username);
     return res.status(200).json({ ok: true, serviceId });
   }
 
+  if (action !== "sub_collect") {
+    return res.status(400).json(apiError("INVALID_ACTION", "Unknown subscription action."));
+  }
+
   const owner = (process.env.ADMIN_PI_USERNAME || "").toLowerCase();
-  if (session.username.toLowerCase() !== owner) return res.status(403).json({ error: "Owner access only" });
+  if (session.username.toLowerCase() !== owner) {
+    return res.status(403).json(apiError("FORBIDDEN", "Owner access only"));
+  }
   const { services: list, added } = await allPlans(sql, offers, breaker);
   return res.status(200).json({ merchant: merchant(), services: list, added });
 }

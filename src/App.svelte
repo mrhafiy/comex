@@ -1,51 +1,85 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Component } from "svelte";
   import { ui } from "./stores/ui.svelte";
   import { session } from "./stores/session.svelte";
   import { orderStore } from "./stores/orders.svelte";
   import { offers } from "./stores/offers.svelte";
   import { startApp } from "./stores/app";
-  import BuyTab from "./components/BuyTab.svelte";
-  import ShopTab from "./components/ShopTab.svelte";
-  import P2PTab from "./components/P2PTab.svelte";
-  import VaultTab from "./components/VaultTab.svelte";
   import VaultProofStrip from "./components/VaultProofStrip.svelte";
   import HelpSheet from "./components/HelpSheet.svelte";
   import Welcome from "./components/Welcome.svelte";
+
+  const NAV_ITEMS = [
+    { id: "buy", label: "Buy", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' },
+    { id: "shop", label: "Shop", icon: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
+    { id: "p2p", label: "P2P", icon: '<path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>' },
+    { id: "vault", label: "Vault", icon: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
+    { id: "desk", label: "Admin", adminOnly: true, icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' }
+  ] as const;
+
+  type ScreenId = (typeof NAV_ITEMS)[number]["id"];
+  const SCREEN_IDS = NAV_ITEMS.map((item) => item.id) as readonly ScreenId[];
+  const TAB_LOADERS = {
+    buy: () => import("./components/BuyTab.svelte"),
+    shop: () => import("./components/ShopTab.svelte"),
+    p2p: () => import("./components/P2PTab.svelte"),
+    vault: () => import("./components/VaultTab.svelte"),
+    desk: () => import("./components/AdminTab.svelte")
+  } satisfies Record<ScreenId, () => Promise<{ default: Component }>>;
+
+  const scrollByTab = new Map<ScreenId, number>();
+  let retryTick = $state(0);
+
+  function parseRoute(hash: string): { tab: ScreenId; param?: string } | null {
+    const clean = hash.replace(/^#\/?/, "");
+    if (clean === "") return { tab: "buy" };
+    const [rawTab, ...rest] = clean.split("/");
+    const mapped = rawTab === "stores" ? "shop" : rawTab;
+    const tab = SCREEN_IDS.find((s) => s === mapped);
+    if (!tab) return null;
+    return { tab, param: rest.length ? rest.join("/") : undefined };
+  }
+
+  /** Fetch what a screen shows, however the person got there. */
+  function refresh(tab: ScreenId) {
+    if (tab === "p2p") offers.loadP2p();
+    if (tab === "vault" || tab === "desk") orderStore.loadOrders();
+  }
+
+  // Tapping the screen you're already on refreshes it.
+  function open(tab: ScreenId) {
+    if (parseRoute(window.location.hash)?.tab === tab) refresh(tab);
+    else ui.go(tab);
+  }
+
+  function retryLoad() {
+    retryTick += 1;
+  }
 
   onMount(() => {
     ui.loadPrefs();
     startApp();
     const sync = () => {
-      const h = window.location.hash.replace(/^#\/?/, "");
-      // No address means the first screen, which is where Back should end up.
-      const next = h === "" ? "buy" : h === "stores" ? "shop" : SCREENS.find((s) => s === h);
-      if (!next) return;
-      if (next !== ui.tab) window.scrollTo(0, 0);
-      ui.tab = next;
-      refresh(next);
+      const route = parseRoute(window.location.hash);
+      if (!route) return;
+      if (route.tab !== ui.tab) {
+        scrollByTab.set(ui.tab as ScreenId, window.scrollY);
+        ui.tab = route.tab;
+        const savedY = scrollByTab.get(route.tab) ?? 0;
+        requestAnimationFrame(() => window.scrollTo(0, savedY));
+      }
+      refresh(route.tab);
     };
-    sync(); window.addEventListener("hashchange", sync);
+    sync();
+    window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   });
-
-  const SCREENS = ["buy", "shop", "p2p", "vault", "desk"] as const;
-  /** Fetch what a screen shows, however the person got there. */
-  function refresh(tab: string) {
-    if (tab === "p2p") offers.loadP2p();
-    if (tab === "vault" || tab === "desk") orderStore.loadOrders();
-  }
-  // Tapping the screen you're already on refreshes it.
-  function open(tab: (typeof SCREENS)[number]) {
-    if (window.location.hash === "#/" + tab) refresh(tab);
-    else ui.go(tab);
-  }
 </script>
 
 <div class="shell">
   <div class="topbar">
     <div class="brand">
-      <div class="crest"><img src="/icon-192.png" alt="COMEX" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;" /></div>
+      <div class="crest"><img class="crest-img" src="/icon-192.png" alt="COMEX" /></div>
       <div>
         <div class="brand-name">COMEX Jewellers</div>
         <div class="brand-tag">999 Gold • 916 Jewellery</div>
@@ -55,33 +89,21 @@
     {#if session.pioneer}
       <span class="user-pill">● @{session.pioneer}</span>
     {:else}
-      <button class="auth-btn" onclick={() => session.handleLogin()}><span style="display:inline-flex;align-items:center;gap:5px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Pi Login</span></span></button>
+      <button type="button" class="auth-btn" onclick={() => session.handleLogin()}>
+        <span class="auth-btn-inner">
+          <svg class="auth-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Pi Login</span>
+        </span>
+      </button>
     {/if}
   </div>
 
   <VaultProofStrip />
 
   <!-- A screen that fails shows a retry button instead of blanking the app. Changing tabs starts afresh. -->
-  {#key ui.tab}
+  {#key `${ui.tab}:${retryTick}`}
     <svelte:boundary onerror={(e) => console.error("screen", e)}>
-      {#if ui.tab === "buy"}
-        <BuyTab />
-      {:else if ui.tab === "shop"}
-        <ShopTab />
-      {:else if ui.tab === "p2p"}
-        <P2PTab />
-      {:else if ui.tab === "vault"}
-        <VaultTab />
-      {:else if ui.tab === "desk" && session.isAdmin}
-        <!-- Loaded only for the team, so customers don't download the admin desk. -->
-        {#await import("./components/AdminTab.svelte")}
-          <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Loading...</div>
-        {:then { default: AdminTab }}
-          <AdminTab />
-        {:catch}
-          <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Something went wrong. Please try again.</div>
-        {/await}
-      {:else if ui.tab === "desk"}
+      {#if ui.tab === "desk" && !session.isAdmin}
         <div class="panel">
           <div class="panel-head">Team Area</div>
           {#if session.pioneer}
@@ -92,6 +114,17 @@
             <button type="button" class="cta-gold" onclick={() => session.handleLogin()}>Sign In</button>
           {/if}
         </div>
+      {:else if SCREEN_IDS.includes(ui.tab as ScreenId)}
+        {#await TAB_LOADERS[ui.tab as ScreenId]()}
+          <div class="screen-status">Loading...</div>
+        {:then { default: ActiveTab }}
+          <ActiveTab />
+        {:catch}
+          <div class="panel">
+            <p class="note">Something went wrong. Please try again.</p>
+            <button type="button" class="cta-gold" onclick={retryLoad}>Try Again</button>
+          </div>
+        {/await}
       {/if}
 
       {#snippet failed(_error, reset)}
@@ -104,18 +137,12 @@
   {/key}
 
   {#if ui.notice}
-    <div class="boutique-toast-wrap">
+    <div class="boutique-toast-wrap" role="status" aria-live="polite">
       <div class="boutique-toast">
-        <div style="font-size: 0.82rem; line-height: 1.4; letter-spacing: 0.01em;">
-          <span style="color: #fde68a; font-weight: 700; margin-right: 6px;">✦</span>{ui.notice}
+        <div class="toast-body">
+          <span class="toast-star" aria-hidden="true">✦</span>{ui.notice}
         </div>
-        <button
-          type="button"
-          onclick={() => (ui.notice = "")}
-          style="background: rgba(254, 243, 199, 0.16); border: 1px solid #d97706; color: #fef3c7; border-radius: 4px; padding: 5px 10px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; flex-shrink: 0;"
-        >
-          OK
-        </button>
+        <button type="button" class="toast-ok" onclick={() => (ui.notice = "")}>OK</button>
       </div>
     </div>
   {/if}
@@ -124,29 +151,66 @@
   <Welcome />
 
   <div class="dock-wrap">
-    <nav class="dock">
-      <button class="dock-tab {ui.tab === 'buy' ? 'active' : ''}" onclick={() => open("buy")}>
-        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-        Buy
-      </button>
-      <button class="dock-tab {ui.tab === 'shop' ? 'active' : ''}" onclick={() => open("shop")}>
-        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-        Shop
-      </button>
-      <button class="dock-tab {ui.tab === 'p2p' ? 'active' : ''}" onclick={() => open("p2p")}>
-        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-        P2P
-      </button>
-      <button class="dock-tab {ui.tab === 'vault' ? 'active' : ''}" onclick={() => open("vault")}>
-        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        Vault
-      </button>
-      {#if session.isAdmin}
-        <button class="dock-tab {ui.tab === 'desk' ? 'active' : ''}" onclick={() => open("desk")}>
-          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-          Admin
-        </button>
-      {/if}
+    <nav class="dock" aria-label="Main navigation">
+      {#each NAV_ITEMS as item (item.id)}
+        {#if !("adminOnly" in item && item.adminOnly) || session.isAdmin}
+          <button
+            type="button"
+            class="dock-tab {ui.tab === item.id ? 'active' : ''}"
+            aria-current={ui.tab === item.id ? "page" : undefined}
+            onclick={() => open(item.id)}
+          >
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">{@html item.icon}</svg>
+            {item.label}
+          </button>
+        {/if}
+      {/each}
     </nav>
   </div>
 </div>
+
+<style>
+  .crest-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+    display: block;
+  }
+  .auth-btn-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .auth-icon {
+    flex-shrink: 0;
+  }
+  .screen-status {
+    padding: 24px 0;
+    text-align: center;
+    color: #78716c;
+    font-size: 0.82rem;
+  }
+  .toast-body {
+    font-size: 0.82rem;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+  }
+  .toast-star {
+    color: #fde68a;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+  .toast-ok {
+    background: rgba(254, 243, 199, 0.16);
+    border: 1px solid #d97706;
+    color: #fef3c7;
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+</style>
