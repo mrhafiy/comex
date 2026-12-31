@@ -3,6 +3,8 @@
   import * as THREE from "three";
 
   let container!: HTMLDivElement;
+  // Some phones and browsers can't draw 3D; they get a still picture instead of an empty box.
+  let flat = $state(false);
 
   onMount(() => {
     const width = container.clientWidth || 320;
@@ -13,7 +15,18 @@
     camera.position.set(0, 1.8, 5.05);
     camera.lookAt(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const start = () => {
+      try {
+        return new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      } catch {
+        return null;
+      }
+    };
+    const renderer = start();
+    if (!renderer) {
+      flat = true;
+      return;
+    }
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -125,6 +138,10 @@
     const onUp = () => { isDragging = false; };
 
     const dom = renderer.domElement;
+    const lost = () => (flat = true);
+    const restored = () => (flat = false);
+    dom.addEventListener("webglcontextlost", lost);
+    dom.addEventListener("webglcontextrestored", restored);
     dom.addEventListener("mousedown", onDown);
     dom.addEventListener("touchstart", onDown, { passive: true });
     window.addEventListener("mousemove", onMove);
@@ -152,11 +169,23 @@
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("mouseup", onUp);
       window.removeEventListener("touchend", onUp);
+      dom.removeEventListener("webglcontextlost", lost);
+      dom.removeEventListener("webglcontextrestored", restored);
       renderer.dispose();
+      // Hand the graphics memory back, so switching tabs never runs the phone out.
+      renderer.forceContextLoss();
     };
   });
 </script>
 
 <div style="position: relative; width: 100%; height: 180px; cursor: grab;">
-  <div bind:this={container} style="width: 100%; height: 100%;"></div>
+  <div bind:this={container} style="width: 100%; height: 100%; display: {flat ? 'none' : 'block'};"></div>
+  {#if flat}
+    <svg viewBox="0 0 360 180" role="img" aria-label="999.9 gold bar" style="width: 100%; height: 100%;">
+      <path d="M118 62h124l26 46H92z" fill="#fbbf24" />
+      <path d="M92 108h176v20H92z" fill="#d97706" />
+      <path d="M128 70h104l17 30H111z" fill="#f59e0b" stroke="#fef9c3" stroke-width="2" />
+      <text x="180" y="90" text-anchor="middle" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#fef9c3">COMEX 999.9</text>
+    </svg>
+  {/if}
 </div>

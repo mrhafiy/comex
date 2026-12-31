@@ -42,7 +42,8 @@ async function main() {
   }
   try {
     const client = await StellarSdk.contract.Client.from({ contractId, rpcUrl, networkPassphrase });
-    console.log("\nContract methods: " + client.spec.funcs().map((f) => f.name().toString()).join(", "));
+    const text = (n) => (n instanceof Uint8Array ? Buffer.from(n).toString() : String(n));
+    console.log("\nContract methods: " + client.spec.funcs().map((f) => text(typeof f.name === "function" ? f.name() : f.name)).join(", "));
   } catch (err) {
     console.log("\nCouldn't list the contract methods: " + err.message);
   }

@@ -29,6 +29,16 @@ test("plans are offered only when they pay the owner's wallet", async () => {
   assert.deepEqual(r.body.offers, []);
 });
 
+test("plans show before sign-in, and a wrong wallet setting hides them", async () => {
+  let r = await call("payment", { body: { action: "subs" } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.offers.map((o) => o.planId), [663]);
+  process.env.PI_SUB_MERCHANT = "x".repeat(64);
+  r = await call("payment", { body: { action: "subs" } });
+  process.env.PI_SUB_MERCHANT = MERCHANT;
+  assert.deepEqual(r.body.offers, []);
+});
+
 test("each paid month adds gold once", async () => {
   await pay("alice", "sub_start", { serviceId: 663, wallet: ALICE });
   subs.list = [subscription(1)];

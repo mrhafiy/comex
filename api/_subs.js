@@ -12,7 +12,7 @@ const { sendGold } = require("./_sendGold");
 const { setStorePlan } = require("./_vendorPlan");
 
 const contractId = () => process.env.PI_SUB_CONTRACT_ID || "CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV";
-const merchant = () => process.env.PI_SUB_MERCHANT || "";
+const merchant = () => (process.env.PI_SUB_MERCHANT || "").trim();
 const isWallet = (w) => /^G[A-Z2-7]{55}$/.test(String(w || ""));
 const GRACE_SEC = 3 * 86400; // a store keeps its fee this long while a renewal waits to be collected
 const BUSY = "Something went wrong. Please try again.";
@@ -63,11 +63,18 @@ async function serviceOnChain(serviceId) {
 
 // The plans we can really sell: the service must exist, be open, and pay the owner's wallet.
 async function liveOffers() {
-  if (!IS_TESTNET || !isWallet(merchant())) return [];
+  if (!IS_TESTNET || !merchant()) return [];
+  if (!isWallet(merchant())) {
+    console.error(`PI_SUB_MERCHANT is not a wallet address: it should be G plus 55 characters, but has ${merchant().length}.`);
+    return [];
+  }
   const found = await Promise.all(offered().map(async (o) => {
     try {
       const svc = await serviceOnChain(o.serviceId);
-      if (svc.merchant !== merchant() || !svc.is_active) return null;
+      if (svc.merchant !== merchant() || !svc.is_active) {
+        console.error("subscription service", o.serviceId, svc.is_active ? "pays " + svc.merchant + ", not PI_SUB_MERCHANT" : "is closed");
+        return null;
+      }
       return { ...o, pricePi: Number(svc.price) / 1e7, periodSec: Number(svc.period_secs) };
     } catch (err) {
       console.error("subscription service", o.serviceId, err.message);

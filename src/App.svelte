@@ -61,35 +61,47 @@
 
   <VaultProofStrip />
 
-  {#if ui.tab === "buy"}
-    <BuyTab />
-  {:else if ui.tab === "shop"}
-    <ShopTab />
-  {:else if ui.tab === "p2p"}
-    <P2PTab />
-  {:else if ui.tab === "vault"}
-    <VaultTab />
-  {:else if ui.tab === "desk" && session.isAdmin}
-    <!-- Loaded only for the team, so customers don't download the admin desk. -->
-    {#await import("./components/AdminTab.svelte")}
-      <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Loading...</div>
-    {:then { default: AdminTab }}
-      <AdminTab />
-    {:catch}
-      <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Something went wrong. Please try again.</div>
-    {/await}
-  {:else if ui.tab === "desk"}
-    <div class="panel">
-      <div class="panel-head">Team Area</div>
-      {#if session.pioneer}
-        <p class="note">This page is for the shop team.</p>
-        <button type="button" class="cta-gold" onclick={() => ui.go("buy")}>Buy Gold</button>
-      {:else}
-        <p class="note">Sign in to continue.</p>
-        <button type="button" class="cta-gold" onclick={() => session.handleLogin()}>Sign In</button>
+  <!-- A screen that fails shows a retry button instead of blanking the app. Changing tabs starts afresh. -->
+  {#key ui.tab}
+    <svelte:boundary onerror={(e) => console.error("screen", e)}>
+      {#if ui.tab === "buy"}
+        <BuyTab />
+      {:else if ui.tab === "shop"}
+        <ShopTab />
+      {:else if ui.tab === "p2p"}
+        <P2PTab />
+      {:else if ui.tab === "vault"}
+        <VaultTab />
+      {:else if ui.tab === "desk" && session.isAdmin}
+        <!-- Loaded only for the team, so customers don't download the admin desk. -->
+        {#await import("./components/AdminTab.svelte")}
+          <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Loading...</div>
+        {:then { default: AdminTab }}
+          <AdminTab />
+        {:catch}
+          <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Something went wrong. Please try again.</div>
+        {/await}
+      {:else if ui.tab === "desk"}
+        <div class="panel">
+          <div class="panel-head">Team Area</div>
+          {#if session.pioneer}
+            <p class="note">This page is for the shop team.</p>
+            <button type="button" class="cta-gold" onclick={() => ui.go("buy")}>Buy Gold</button>
+          {:else}
+            <p class="note">Sign in to continue.</p>
+            <button type="button" class="cta-gold" onclick={() => session.handleLogin()}>Sign In</button>
+          {/if}
+        </div>
       {/if}
-    </div>
-  {/if}
+
+      {#snippet failed(_error, reset)}
+        <div class="panel">
+          <p class="note">Something went wrong. Please try again.</p>
+          <button type="button" class="cta-gold" onclick={reset}>Try Again</button>
+        </div>
+      {/snippet}
+    </svelte:boundary>
+  {/key}
 
   {#if ui.notice}
     <div class="boutique-toast-wrap">
