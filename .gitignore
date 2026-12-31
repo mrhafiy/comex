@@ -17,3 +17,9 @@ target/
 # Local audit snapshots
 comex-*-secured/
 *.zip
+
+test-results/
+playwright-report/
+
+test-results/
+playwright-report/

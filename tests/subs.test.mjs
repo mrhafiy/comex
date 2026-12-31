@@ -137,7 +137,7 @@ test("only the owner can collect renewals", async () => {
 });
 
 test("unknown subscription actions return 400 instead of falling through", async () => {
-  const r = await pay("boss", "sub_typo");
+  const r = await pay("boss", "sub_settle");
   assert.equal(r.status, 400);
   assert.equal(r.body.code, "INVALID_ACTION");
   assert.equal(r.body.retryable, false);
