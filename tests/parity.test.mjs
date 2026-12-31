@@ -36,3 +36,8 @@ test("app and server charge the same delivery fee", () => {
         assert.equal(app.courierUsd(courier, parcel), server.courierUsd(courier, parcel));
       }
 });
+
+test("app and server give the same pass discount", () => {
+  for (const fee of [0, 12, 28, 45.55])
+    for (const holder of [true, false]) assert.equal(app.holderFee(fee, holder), server.holderFee(fee, holder));
+});

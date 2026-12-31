@@ -11,6 +11,9 @@
   import { trade } from "../stores/trade.svelte";
   import { AUTOSAVE_PLANS } from "../lib/comexCatalog";
   import { piFromUsd } from "../lib/money";
+  import { untrack } from "svelte";
+  import { subs } from "../stores/subs.svelte";
+  import SavingsPlan from "./SavingsPlan.svelte";
 
   let tradeModal = $state(false);
   let subModal = $state(false);
@@ -20,6 +23,12 @@
   const estTotal = $derived(trade.buyQty * unitRate);
   const goalPct = $derived(Math.min(100, Math.round((orderStore.mySavedGrams / trade.goalGrams) * 100)));
   const activePlan = $derived(AUTOSAVE_PLANS.find((p) => p.serviceId === trade.selectedPlanId) || AUTOSAVE_PLANS[1]);
+  // Monthly plans show only when the owner has set them up; sign-in loads the customer's own.
+  $effect(() => {
+    void session.pioneer;
+    untrack(() => subs.load());
+  });
+  const hasMonthly = $derived(subs.offers.some((o) => o.kind === "save"));
   const inPi = (usd: number) => (market.piUsdRate ? piFromUsd(usd, market.piUsdRate).toFixed(2) + " π" : "… π");
 </script>
 
@@ -88,13 +97,16 @@
   {/if}
 </div>
 
+{#if hasMonthly}
+  <SavingsPlan />
+{:else}
 <div class="panel">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-    <div class="panel-head" style="margin-bottom: 0;">Monthly Gold Savings</div>
-    <span class="tag-verified">MONTHLY</span>
+    <div class="panel-head" style="margin-bottom: 0;">Gold Savings</div>
+    <span class="tag-verified">ONE PAYMENT</span>
   </div>
   <div style="font-size: 0.74rem; color: #57534e; margin-bottom: 12px; line-height: 1.4;">
-    Add to your 999 gold savings a little each month.
+    Add to your 999 gold savings whenever you like.
   </div>
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
     {#each AUTOSAVE_PLANS as plan (plan.serviceId)}
@@ -111,8 +123,8 @@
   </div>
 
   <div class="quote-strip" style="margin-bottom: 12px;">
-    <span>1g Milestone: <strong>{activePlan.monthsTo1g} months</strong></span>
-    <span>Monthly: <strong>{inPi(activePlan.cmxMonthly * market.unitUsd)}</strong></span>
+    <span>1g Milestone: <strong>{activePlan.monthsTo1g} saves</strong></span>
+    <span>You pay: <strong>{inPi(activePlan.cmxMonthly * market.unitUsd)}</strong></span>
   </div>
 
   <button
@@ -124,6 +136,7 @@
     {trade.activeSubServiceId === activePlan.serviceId ? "✓ Saved" : "Save Now"}
   </button>
 </div>
+{/if}
 
 <div class="panel">
   <div class="seg-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 14px;">
@@ -208,7 +221,7 @@
   <div class="modal-backdrop" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) subModal = false; }}>
     <div class="modal-sheet">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <div class="panel-head" style="margin-bottom: 0;">Monthly Gold Savings</div>
+        <div class="panel-head" style="margin-bottom: 0;">Gold Savings</div>
         <button type="button" class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (subModal = false)}>Close</button>
       </div>
       <div style="margin-bottom: 12px;">

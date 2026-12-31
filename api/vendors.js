@@ -8,6 +8,7 @@ const { rules } = require("./_money");
 const { rateLimit } = require("./_guard");
 const { createStoreOrder, reissuePin, hashPin } = require("./_storeOrder");
 const plans = require("../shared/plans.json");
+const { setStorePlan, expireStorePlans } = require("./_vendorPlan");
 
 const VALID_STOCK_STATES = new Set([
   "DRAFT",
@@ -64,6 +65,7 @@ module.exports = async (req, res) => {
   try {
     if (req.method === "GET") {
       const mode = cleanText(req.query?.mode || "directory", 32);
+      await expireStorePlans(sql);
       if (mode === "directory") {
         const vendors = await sql`
           SELECT v.id, v.slug, v.shop_name, v.vendor_type, v.owner_pi_username, v.commission_bps,
@@ -215,7 +217,8 @@ module.exports = async (req, res) => {
           return res.status(409).json({ error: "This payment has already been used." });
         }
         const nextBps = plan.bps;
-        await sql`UPDATE vendors SET commission_bps = ${nextBps}, updated_at = NOW() WHERE id = ${vendorId}`;
+        // One payment buys 30 days. Monthly plans that renew are handled in _subs.js.
+        await setStorePlan(sql, vendorId, nextBps, Math.floor(Date.now() / 1000) + 30 * 86400);
         await logAudit({ vendorId, actor: session.username, role: member.role, action: "PLAN_UPGRADED_" + planId, target: paymentId, meta: { nextBps } });
         return res.status(200).json({ ok: true, plan_service_id: planId, commission_bps: nextBps });
       }

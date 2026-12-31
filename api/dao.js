@@ -1,5 +1,7 @@
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiUser, cleanText } = require("./_auth");
+const { verifyPiUser, verifyPiSession, cleanText } = require("./_auth");
+const { isHolder } = require("./_holder");
+const { rules } = require("./_money");
 const { rateLimit } = require("./_guard");
 
 module.exports = async function handler(req, res) {
@@ -29,7 +31,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === "POST") {
-      const user = ((await verifyPiUser(req)) || "").toLowerCase();
+      const session = await verifyPiSession(req);
+      const user = (session?.username || "").toLowerCase();
       if (!user) return res.status(401).json({ error: "Please sign in again." });
       const action = String(req.body?.action || "vote");
 
@@ -60,8 +63,9 @@ module.exports = async function handler(req, res) {
         FROM orders
         WHERE LOWER(pi_username) = ${user} AND order_type IN ('BUY_GOLD', 'SELL_GOLD', 'PHYSICAL_CLAIM') AND status IN ('PENDING', 'COMPLETED', 'SHIPPED')
       `;
-      const weight = Math.max(0, Number(held[0]?.cmx || 0));
-      if (weight <= 0) return res.status(400).json({ error: "Hold CMXGOLD to vote (1 CMX = 1 Vote)" });
+      const gold = Math.max(0, Number(held[0]?.cmx || 0));
+      if (gold <= 0) return res.status(400).json({ error: "Hold CMXGOLD to vote (1 CMX = 1 Vote)" });
+      const weight = gold * ((await isHolder(sql, session.uid)) ? rules.holderVoteTimes : 1);
 
       await sql`INSERT INTO dao_votes (proposal_id, pi_username, option_idx, weight_cmx, updated_at) VALUES (${proposalId}, ${user}, ${optionIdx}, ${weight}, NOW()) ON CONFLICT (proposal_id, pi_username) DO UPDATE SET option_idx = EXCLUDED.option_idx, weight_cmx = EXCLUDED.weight_cmx, updated_at = NOW()`;
       return res.status(200).json({ status: "voted", weight });

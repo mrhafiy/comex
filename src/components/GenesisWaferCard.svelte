@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { session, api } from "../stores/session.svelte";
+  import { RULES } from "../lib/money";
 
   const WENT_WRONG = "Something went wrong. Please try again.";
 
@@ -9,8 +10,15 @@
   let statusMsg = $state("");
   let statusOk = $state(false);
   let showInfo = $state(false);
-  let ownedIds = $state<number[]>([]);
-  let pendingPass = $state(false);
+  const ownedIds = $derived(session.passes);
+  const times = (n: number) => (n === 2 ? "Double" : `${n}×`);
+  const perks = [
+    "No COMEX fee when you sell gold to a member",
+    `${Math.round(RULES.holderFeeDiscount * 100)}% off workmanship on COMEX pieces`,
+    "Pieces made for pass holders only",
+    `${times(RULES.holderRewardTimes)} reward points`,
+    `${times(RULES.holderVoteTimes)} voting power`
+  ];
 
   const padded = (id: number) => String(id).padStart(4, "0");
   const serial = $derived(ownedIds.length ? padded(ownedIds[0]) : "----");
@@ -24,24 +32,6 @@
     statusOk = ok;
     statusMsg = message;
   }
-
-  $effect(() => {
-    const w = validWallet();
-    if (!w) { ownedIds = []; return; }
-    api.get("/api/perks?wallet=" + encodeURIComponent(w))
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { ownedIds = d?.ownedTokenIds || []; })
-      .catch(() => {});
-  });
-
-  // A pass that was paid for but not delivered.
-  $effect(() => {
-    if (!session.pioneer) { pendingPass = false; return; }
-    api.get("/api/perks?due=1")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { pendingPass = Boolean(d?.pendingPass); })
-      .catch(() => {});
-  });
 
   onMount(async () => {
     try {
@@ -58,16 +48,17 @@
       const res = await api.post("/api/perks", body);
       const data = await res.json().catch(() => ({ error: WENT_WRONG }));
       if (!res.ok) {
-        if (data.pending) pendingPass = true;
+        if (data.pending) session.passPending = true;
         say(false, data.error || WENT_WRONG);
         return;
       }
       const id = Number(data.tokenId);
-      if (id && !ownedIds.includes(id)) ownedIds = [id, ...ownedIds];
-      pendingPass = false;
+      if (id && !session.passes.includes(id)) session.passes = [id, ...session.passes];
+      session.passPending = false;
+      session.loadPerks();
       say(true, id ? "Pass NO. " + padded(id) + " is yours." : "Your pass is ready.");
     } catch {
-      pendingPass = true;
+      session.passPending = true;
       say(false, "Your payment is safe. Tap Finish My Pass to get your pass.");
     } finally {
       busy = false;
@@ -122,7 +113,7 @@
   </div>
   {#if showInfo}
     <div style="font-size: 0.68rem; color: #fde68a; background: rgba(2, 44, 34, 0.85); border: 1px solid rgba(217, 119, 6, 0.5); border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; line-height: 1.4;">
-      A limited-edition pass. It is not gold, and your gold is counted separately.
+      Your key to member perks. It is not gold or an investment, and perks stay while the pass is in your wallet.
     </div>
   {/if}
   <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
@@ -141,12 +132,15 @@
     </svg>
     <div style="flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 8px;">
       <div style="font-size: 0.76rem; font-weight: 600; color: #fde68a;">
-        Pay no COMEX fee when you sell your gold to a member.
+        {ownedIds.length ? "Your member perks" : "Unlock member perks"}
         {#if ownedIds.length > 0}
           <span style="margin-left: 6px; font-size: 0.65rem; background: rgba(16,185,129,0.25); color: #a7f3d0; padding: 2px 6px; border-radius: 4px;">YOURS ({ownedIds.map((id) => "#" + padded(id)).join(", ")})</span>
         {/if}
       </div>
-      {#if pendingPass}
+      <ul style="margin: 0; padding-left: 16px; font-size: 0.7rem; line-height: 1.5; color: #fef3c7;">
+        {#each perks as perk}<li>{perk}</li>{/each}
+      </ul>
+      {#if session.passPending}
         <div style="font-size: 0.7rem; color: #fde68a;">You've paid for a pass that isn't ready yet.</div>
         <button type="button" onclick={finishPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Loading..." : "Finish My Pass"}</button>
       {:else}

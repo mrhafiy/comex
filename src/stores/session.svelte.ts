@@ -13,6 +13,10 @@ class SessionStore {
   custName = $state("");
   custPhone = $state("");
   custAddr = $state("");
+  // Genesis pass numbers this person holds.
+  passes = $state<number[]>([]);
+  passPending = $state(false);
+  holder = $derived(this.passes.length > 0);
   trustInfo = $state<Record<string, unknown> | null>(null);
   isOwner = $derived(this.userRole === "OWNER");
   isManager = $derived(this.userRole === "OWNER" || this.userRole === "MANAGER");
@@ -65,10 +69,20 @@ class SessionStore {
         this.wallet = auth.user.wallet_address;
         this.saveMyProfile({ wallet_pubkey: auth.user.wallet_address });
       }
-      await Promise.all(this.afterSignIn.map((load) => load()));
+      await Promise.all([this.loadPerks(), ...this.afterSignIn.map((load) => load())]);
     } catch {
       ui.notify("Sign-in cancelled.");
     }
+  }
+  async loadPerks() {
+    if (!this.pioneer) return;
+    try {
+      const r = await api.get("/api/perks?me=1");
+      if (!r.ok) return;
+      const d = await r.json();
+      this.passes = d.passes || [];
+      this.passPending = Boolean(d.pendingPass);
+    } catch {}
   }
   async loadMyProfile() {
     if (!this.pioneer) return;

@@ -1,6 +1,6 @@
 // Catalogue, partner stores and boutique checkout.
 import type { FulfillMode, CatalogItem } from "../types/comex";
-import { shopCharge, courierUsd, COURIERS } from "../lib/money";
+import { shopCharge, courierUsd, COURIERS, holderFee, HOLDERS_ONLY } from "../lib/money";
 import { CATALOG } from "../lib/comexCatalog";
 import { mergeCatalog } from "../lib/catalogMerge";
 import { ui } from "./ui.svelte";
@@ -51,9 +51,17 @@ class ShopStore {
     const r = await api.del("/api/catalog", { id });
     if (r.ok) { await this.loadCatalog(); ui.notify("Removed custom item."); }
   }
+  // Workmanship after the pass discount, which covers COMEX's own pieces (the server checks the same).
+  get pieceFee() {
+    return holderFee(this.selectedPiece.fee, session.holder && !(this.selectedPiece as any).vendor_id);
+  }
+  get passOnly() {
+    return this.selectedPiece.badge === HOLDERS_ONLY && !session.holder;
+  }
   async handleShopCheckout() {
     if (!session.pioneer) await session.handleLogin();
     if (!session.pioneer) return;
+    if (this.passOnly) return ui.notify("This piece is for Genesis pass holders only.");
     if (this.fulfillMode === "DELIVERY" && (!session.custName || !session.custPhone || !session.custAddr)) return ui.notify("Enter Name, Phone, and Delivery Address.");
     const courier = this.fulfillMode === "DELIVERY" ? COURIERS.find((c) => c.id === this.courierId) : undefined;
     if (this.fulfillMode === "DELIVERY" && !courier) return ui.notify("Please choose a courier.");
@@ -66,7 +74,7 @@ class ShopStore {
     const { chargeUsd, redeemCmx } = shopCharge({
       mode: this.shopPayMode,
       cmx: this.selectedPiece.cmx,
-      fee: this.selectedPiece.fee,
+      fee: this.pieceFee,
       qty: this.pieceQty,
       unit: market.unitUsd,
       loyaltyCmx: this.useLoyaltyDiscount ? Number(session.profile?.loyalty_cmx || 0) : 0

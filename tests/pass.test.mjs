@@ -9,7 +9,7 @@ const buyPass = (id = "g1", user = "alice") => addPayment(id, user, 3.14, { type
 const perks = (user, action, extra = {}) => call("perks", { user, body: { action, ...extra } });
 const complete = (id = "g1", user = "alice") => perks(user, "complete", { paymentId: id, txid: "tx-" + id, userWallet: ALICE });
 const passes = async () => (await sql`SELECT token_id, wallet_pubkey FROM genesis_mints`);
-const pending = async (user = "alice") => (await call("perks", { method: "GET", user, query: { due: "1" } })).body.pendingPass;
+const pending = async (user = "alice") => (await call("perks", { method: "GET", user, query: { me: "1" } })).body.pendingPass;
 const longAgo = () => sql`UPDATE used_payments SET created_at = NOW() - INTERVAL '10 minutes'`;
 
 test("a paid pass is issued once, however often it is asked for", async () => {

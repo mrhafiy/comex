@@ -1,20 +1,17 @@
 const { neon } = require("@neondatabase/serverless");
 const {
   Contract, Keypair, TransactionBuilder, Address,
-  nativeToScVal, scValToNative, rpc
+  scValToNative, rpc
 } = require("@stellar/stellar-sdk");
 const { verifyPiSession, cleanText } = require("./_auth");
 const pi = require("./_pi");
 const { claimPayment, releasePayment } = require("./_ledger");
 const { rateLimit } = require("./_guard");
+const { NET_PASS, IS_TESTNET, RPC_URL, passesOf } = require("./_holder");
 
 const MAX_SUPPLY_314K = 3140;
-const NET_PASS = process.env.PI_NETWORK_PASSPHRASE || "Pi Testnet";
-const IS_TESTNET = NET_PASS !== "Pi Network";
 const MINT_PRICE_PI = IS_TESTNET ? 3.14 : 3140;
-const RPC_URL = IS_TESTNET
-  ? "https://" + ["rpc", "testnet", "minepi", "com"].join(".")
-  : "https://" + ["rpc", "mainnet", "minepi", "com"].join(".");
+
 const PASS_TYPE = "GENESIS_314K_MINT";
 const LOCK = "PASS_ISSUING";
 const SENT = "PASS_TX:";
@@ -32,18 +29,6 @@ const notIssued = (code) => Object.assign(new Error(code), { safeToRetry: true }
 
 function getContractClient(contractId) {
   return { server: new rpc.Server(RPC_URL), contract: new Contract(contractId) };
-}
-
-async function fetchOnChainOwner(contractId, tokenId) {
-  const { server, contract } = getContractClient(contractId);
-  const dummy = Keypair.random().publicKey();
-  const acct = { accountId: () => dummy, sequenceNumber: () => "0", incrementSequenceNumber: () => {} };
-  const tx = new TransactionBuilder(acct, { fee: "100", networkPassphrase: NET_PASS })
-    .addOperation(contract.call("owner_of", nativeToScVal(tokenId, { type: "u32" })))
-    .setTimeout(30).build();
-  const sim = await server.simulateTransaction(tx);
-  if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) return null;
-  return String(scValToNative(sim.result.retval));
 }
 
 // onSigned records the transaction before it is sent, so an interrupted attempt can always be checked.
@@ -149,42 +134,30 @@ async function duePayment(sql, uid, username) {
 
 module.exports = async function handler(req, res) {
   if (req.method === "GET") {
-    const wallet = cleanText(req.query.wallet || "", 64);
     const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-    const contractId = process.env.GENESIS_314K_CONTRACT_ID;
-    let ownedTokenIds = [];
-    if (/^G[A-Z2-7]{55}$/.test(wallet) && dbUrl && contractId) {
-      try {
-        const sql = neon(dbUrl);
-        const rows = await sql`SELECT DISTINCT token_id FROM genesis_mints WHERE wallet_pubkey = ${wallet} ORDER BY token_id ASC LIMIT 20`;
-        const ids = rows.map(r => Number(r.token_id));
-        for (const id of ids) {
-          const owner = await fetchOnChainOwner(contractId, id);
-          if (owner === wallet) ownedTokenIds.push(id);
-        }
-      } catch {}
-    }
+    let passes = [];
     let pendingPass = false;
-    if (req.query.due && dbUrl) {
+    // Only the signed-in person's own passes are reported.
+    if (req.query.me && dbUrl) {
       try {
         const auth = await verifyPiSession(req);
-        if (auth?.uid) pendingPass = Boolean(await duePayment(neon(dbUrl), auth.uid, auth.username));
+        if (auth?.uid) {
+          const sql = neon(dbUrl);
+          passes = await passesOf(sql, auth.uid);
+          pendingPass = Boolean(await duePayment(sql, auth.uid, auth.username));
+        }
       } catch (err) {
-        console.error("pass due", err);
+        console.error("pass status", err);
       }
     }
-    const tokenId = Math.min(MAX_SUPPLY_314K, Math.max(1, Number(req.query.tokenId || 1)));
     return res.status(200).json({
       collection: "COMEX Genesis 3.14K Edition",
       network: NET_PASS,
       isTestnet: IS_TESTNET,
       mintPricePi: MINT_PRICE_PI,
-      mintPriceLabel: IS_TESTNET ? "3.14 π (Testnet)" : "3,140 π (3.14K)",
       maxSupply: MAX_SUPPLY_314K,
       backedByBullion: false,
-      tokenId,
-      serial: "NO. " + String(tokenId).padStart(4, "0"),
-      ownedTokenIds,
+      passes,
       pendingPass
     });
   }
@@ -207,7 +180,8 @@ module.exports = async function handler(req, res) {
     const paymentId = cleanText(req.body?.paymentId, 128);
     const userWallet = cleanText(req.body?.userWallet, 64);
     const buyer = { uid: auth.uid, username: auth.username };
-    const walletFor = (payment) => (isWallet(payment.metadata?.userWallet) ? payment.metadata.userWallet : userWallet);
+    // The pass goes to the wallet that paid for it: that one is proven to be the buyer's.
+    const walletFor = (payment) => [payment.from_address, payment.metadata?.userWallet, userWallet].find(isWallet) || "";
 
     if (action === "approve") {
       const found = await pi.getPayment(paymentId);

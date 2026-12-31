@@ -13,6 +13,9 @@ function courierUsd(courier, { cmx, fee, qty, unit }) {
   return round(courier.feeUsd + (cmx * unit + fee) * qty * courier.insuranceRate, 2);
 }
 
+// Genesis pass holders pay less workmanship on COMEX's own pieces.
+const holderFee = (fee, holder) => (holder ? round(fee * (1 - rules.holderFeeDiscount), 2) : fee);
+
 function shopCharge({ mode, cmx, fee, qty, unit, loyaltyCmx = 0 }) {
   const raw = mode === "REDEEM_CMX" ? fee * qty : cmx * qty * unit + fee * qty;
   const redeemCmx = loyaltyCmx > 0
@@ -22,8 +25,16 @@ function shopCharge({ mode, cmx, fee, qty, unit, loyaltyCmx = 0 }) {
   return { chargeUsd, redeemCmx };
 }
 
-const rebateCmx = (cmx) => Math.max(rules.loyaltyMinCmx, round(cmx * rules.loyaltyRate, 4));
+const rebateCmx = (cmx, times = 1) => Math.max(rules.loyaltyMinCmx, round(cmx * rules.loyaltyRate * times, 4));
+
+// Savings tier by total grams bought.
+function computeTier(grams) {
+  if (grams >= 20) return "SOVEREIGN";
+  if (grams >= 5) return "GOLD";
+  if (grams >= 1) return "SILVER";
+  return "MEMBER";
+}
 
 const couriers = require("../shared/couriers.json");
 
-module.exports = { rules, couriers, round, unitUsd, piFromUsd, shopCharge, courierUsd, rebateCmx };
+module.exports = { rules, couriers, round, unitUsd, piFromUsd, holderFee, shopCharge, courierUsd, rebateCmx, computeTier };

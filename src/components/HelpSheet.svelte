@@ -34,6 +34,16 @@
         <p>Shop pieces add workmanship, shown before you pay.</p>
       </details>
       <details>
+        <summary>What does the Genesis pass give me?</summary>
+        <p>10% off workmanship on COMEX pieces, double reward points and votes, and pieces made for holders.</p>
+        <p>Selling your gold to a member has no COMEX fee.</p>
+      </details>
+      <details>
+        <summary>How do monthly plans work?</summary>
+        <p>You approve the plan in your Pi Wallet, and each payment adds gold worth what you paid.</p>
+        <p>Stop anytime; your plan stays until the date shown.</p>
+      </details>
+      <details>
         <summary>How do I buy gold?</summary>
         <p>Pick an amount on Buy, confirm in Pi, and it shows in your Vault.</p>
         {#if market.piUsdRate}<p>1g is about {gramInPi} today. Gold prices go up and down.</p>{/if}

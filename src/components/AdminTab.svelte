@@ -2,6 +2,9 @@
   import { whenText } from "../lib/labels";
   import { onMount } from "svelte";
   import { session } from "../stores/session.svelte";
+  import { subs } from "../stores/subs.svelte";
+  import { HOLDERS_ONLY } from "../lib/money";
+  import { untrack } from "svelte";
   import { market } from "../stores/market.svelte";
   import { orderStore } from "../stores/orders.svelte";
   import { team } from "../stores/team.svelte";
@@ -86,6 +89,9 @@
     });
     if (ok) resetForm();
   }
+  $effect(() => {
+    if (session.isOwner) untrack(() => subs.load());
+  });
 </script>
 
 <QrScanner />
@@ -251,6 +257,10 @@
       <div><label for="prod-fee">Workmanship (USD)</label><input id="prod-fee" type="number" step="1" min="0" bind:value={prodFee} /></div>
       <div><label for="prod-badge">Tag Badge</label><input id="prod-badge" bind:value={prodBadge} placeholder="916 NEW" /></div>
     </div>
+    <label style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 0.74rem;">
+      <input type="checkbox" style="width: auto; margin: 0;" checked={prodBadge === HOLDERS_ONLY} onchange={(e) => (prodBadge = e.currentTarget.checked ? HOLDERS_ONLY : "916 ARTISAN")} />
+      For Genesis pass holders only
+    </label>
     <label for="prod-desc">Craftsmanship & Hallmark Notes</label>
     <input id="prod-desc" bind:value={prodDesc} placeholder="Solid 22K 916 hallmarked piece" />
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding: 10px; border: 1px dashed #d97706; border-radius: 10px; background: #faf6ee;">
@@ -356,6 +366,15 @@
 {/if}
 {#if deskSection === "VAULT"}
   {#if session.isOwner}
+    <div class="panel">
+      <div class="panel-head">Monthly Plans</div>
+      {#if subs.offers.length}
+        <div style="font-size: 0.74rem; color: #57534e; margin-bottom: 10px;">Collect once a week. A plan collected too late stops renewing.</div>
+        <button type="button" class="cta-gold" disabled={subs.busy} onclick={() => subs.collect()}>{subs.busy ? "Loading..." : "Collect Renewals"}</button>
+      {:else}
+        <div style="font-size: 0.74rem; color: #57534e;">Monthly plans aren't set up yet.</div>
+      {/if}
+    </div>
     <ActivityLog />
   {/if}
   <TeamVaultPanel />

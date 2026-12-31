@@ -20,7 +20,10 @@ class Server {
 }
 
 // The pass contract. `send` and `result` let a test break an issue part-way.
-const pass = { send: "PENDING", result: "SUCCESS", mints: 0, built: 0, txs: new Map() };
+// `balance` is what the chain says a wallet holds; null means the chain can't be read.
+const pass = { send: "PENDING", result: "SUCCESS", mints: 0, built: 0, balance: null, txs: new Map() };
+// The subscription contract: services by ID, and every subscription.
+const subs = { services: {}, list: [] };
 class RpcServer {
   async getAccount() { return {}; }
   async prepareTransaction(tx) {
@@ -34,6 +37,14 @@ class RpcServer {
     if (pass.result === "FAILED") pass.txs.set(hash, { status: "FAILED" });
     return { status: "PENDING", hash };
   }
+  async simulateTransaction(tx) {
+    const op = tx.ops?.[0];
+    const answer = (v) => (v === undefined ? {} : { ok: true, result: { retval: v } });
+    if (op?.fn === "get_service") return answer(subs.services[Number(op.args[0])]);
+    if (op?.fn === "get_subscriber_subs") return answer(subs.list.filter((s) => s.subscriber === op.args[0]));
+    if (op?.fn === "get_merchant_subs") return answer(subs.list.filter((s) => s.service_id === Number(op.args[1])));
+    return pass.balance === null ? {} : { ok: true, result: { retval: pass.balance } };
+  }
   async getTransaction(hash) { return pass.txs.get(hash) || { status: "NOT_FOUND" }; }
 }
 
@@ -46,9 +57,10 @@ exports.Keypair = { fromSecret: () => ({ publicKey: () => "GDIST" }), random: ()
 exports.Asset = class { constructor(code, issuer) { this.code = code; this.issuer = issuer; } };
 exports.Operation = { payment: (o) => o };
 exports.Memo = { text: (t) => t };
-exports.Contract = class { call() { return {}; } };
-exports.Address = class { toScVal() { return {}; } };
+exports.Contract = class { call(fn, ...args) { return { fn, args }; } };
+exports.Address = class { constructor(a) { this.a = a; } toScVal() { return this.a; } };
 exports.nativeToScVal = (v) => v;
 exports.scValToNative = (v) => v;
-exports.rpc = { Server: RpcServer, Api: { isSimulationSuccess: () => false } };
+exports.rpc = { Server: RpcServer, Api: { isSimulationSuccess: (s) => Boolean(s?.ok) } };
 exports.pass = pass;
+exports.subs = subs;

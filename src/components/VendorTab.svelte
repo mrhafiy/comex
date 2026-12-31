@@ -1,6 +1,7 @@
 <script lang="ts">
   import SelectSheet from "./SelectSheet.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { subs, everyText, dayText } from "../stores/subs.svelte";
   import { ui } from "../stores/ui.svelte";
   import { session, api } from "../stores/session.svelte";
   import { market } from "../stores/market.svelte";
@@ -161,6 +162,40 @@
       subTab = "seller";
     }
   }
+
+  const planPrice = (sp: { id: number; pi: number }) => {
+    const offer = subs.offer("store", sp.id);
+    return offer ? `${offer.pricePi} π ${everyText(offer.periodSec)}` : `${sp.pi} π / 30 days`;
+  };
+  // The running monthly plan for this store, if any.
+  const storePlan = $derived(subs.mine.find((p) => p.kind === "store" && p.vendorId === activeVendorId && (p.autoRenew || p.endsAt * 1000 > Date.now())));
+  const paidUntil = $derived(Date.parse((myStores as any[]).find((v) => v.id === activeVendorId)?.plan_until || "") || 0);
+
+  async function choosePlan() {
+    const chosen = SELLER_PLANS.find((p) => p.id === sellerPlanId) || SELLER_PLANS[1];
+    if (!session.pioneer) await session.handleLogin();
+    if (!session.pioneer) return;
+    const offer = subs.offer("store", chosen.id);
+    if (offer) {
+      if (await subs.subscribe(offer, activeVendorId)) await loadAll();
+      return;
+    }
+    try {
+      const { paymentId } = await requestPiPayment(
+        chosen.pi * (market.piUsdRate || 1),
+        `COMEX Store Plan (${chosen.name})`,
+        { type: "VENDOR_PLAN", serviceId: chosen.id, vendor_id: activeVendorId }
+      );
+      await postVendor({ action: "upgrade_plan", vendor_id: activeVendorId, plan_service_id: chosen.id, payment_id: paymentId }, `${chosen.name} plan is on (${chosen.feePct} fee) for 30 days.`);
+    } catch (e: any) {
+      ui.notify(e?.message || "Payment cancelled.");
+    }
+  }
+
+  $effect(() => {
+    void session.pioneer;
+    untrack(() => subs.load());
+  });
 
   $effect(() => {
     if (session.wallet && !payoutWallet) payoutWallet = session.wallet;
@@ -376,37 +411,30 @@
                 style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? '#d97706' : '#d6cbb5'}; background:{sellerPlanId === sp.id ? '#fef3c7' : '#faf6ee'}; color:#1c1917;"
               >
                 <div style="font-weight:700; font-size:0.75rem;">{sp.name}</div>
-                <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{sp.pi} π/mo</div>
+                <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{planPrice(sp)}</div>
                 <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee</div>
               </button>
             {/each}
           </div>
-          <button
-            class="auth-btn"
-            onclick={async () => {
-              const chosen = SELLER_PLANS.find((p) => p.id === sellerPlanId) || SELLER_PLANS[1];
-              if (!session.pioneer) await session.handleLogin();
-              if (!session.pioneer) return;
-              try {
-                let paymentId = "";
-                if ((window.Pi as any)?.createSubscription) {
-                  const sr = await (window.Pi as any).createSubscription({ serviceId: chosen.id, autoRenew: true });
-                  paymentId = sr?.paymentId || "";
-                } else {
-                  ({ paymentId } = await requestPiPayment(
-                    chosen.pi * (market.piUsdRate || 1),
-                    `COMEX Store Plan (${chosen.name})`,
-                    { type: "VENDOR_PLAN", serviceId: chosen.id, vendor_id: activeVendorId }
-                  ));
-                }
-                await postVendor({ action: "upgrade_plan", vendor_id: activeVendorId, plan_service_id: chosen.id, payment_id: paymentId }, `Plan upgraded to ${chosen.name} (${chosen.feePct} fee)!`);
-              } catch (e: any) {
-                ui.notify(e?.message || "Plan payment cancelled.");
-              }
-            }}
-          >
-            Choose Plan
-          </button>
+          {#if storePlan}
+            <div style="font-size:0.76rem;">
+              {storePlan.pricePi} π plan •
+              {#if storePlan.endsAt * 1000 <= Date.now()}Renewal due{:else if storePlan.autoRenew}Renews {dayText(storePlan.endsAt)}{:else}Ends {dayText(storePlan.endsAt)}{/if}
+            </div>
+            {#if storePlan.autoRenew}
+              {#if Date.now() / 1000 - storePlan.createdAt > 4 * storePlan.periodSec}
+                <button class="auth-btn" disabled={subs.busy} onclick={() => storePlan && subs.extend(storePlan)}>Extend Plan</button>
+              {/if}
+              <button class="auth-btn" disabled={subs.busy} onclick={() => storePlan && subs.stop(storePlan)}>{subs.busy ? "Loading..." : "Stop Plan"}</button>
+            {:else}
+              <button class="auth-btn" disabled={subs.busy} onclick={() => storePlan && subs.resume(storePlan)}>{subs.busy ? "Loading..." : "Turn On"}</button>
+            {/if}
+          {:else}
+            {#if paidUntil > Date.now()}
+              <div style="font-size:0.76rem;">Lower fee until {dayText(paidUntil / 1000)}</div>
+            {/if}
+            <button class="auth-btn" disabled={subs.busy} onclick={choosePlan}>{subs.busy ? "Loading..." : "Choose Plan"}</button>
+          {/if}
         </div>
 
         {/if}
@@ -540,7 +568,7 @@
         <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
         <input class="input" placeholder="Showroom Address" bind:value={branchAddr} />
         <ShowroomMap pickerMode={true} bind:lat={branchLat} bind:lng={branchLng} height="165px" />
-        <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Select Store Plan</div>
+        <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Store Plans (choose after approval)</div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
           {#each SELLER_PLANS as sp}
             <button
@@ -549,7 +577,7 @@
               style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? '#d97706' : '#d6cbb5'}; background:{sellerPlanId === sp.id ? '#fef3c7' : '#faf6ee'}; color:#1c1917;"
             >
               <div style="font-weight:700; font-size:0.76rem;">{sp.name}</div>
-              <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{sp.pi} π/mo</div>
+              <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{planPrice(sp)}</div>
               <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee</div>
             </button>
           {/each}

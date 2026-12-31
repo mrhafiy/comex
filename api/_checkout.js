@@ -3,10 +3,14 @@ const plans = require("../shared/plans.json");
 const builtIn = require("../shared/catalog.json");
 const money = require("./_money");
 const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
+const { isHolder } = require("./_holder");
+
+// A piece tagged like this is sold to Genesis pass holders only.
+const HOLDERS_ONLY = "GENESIS ONLY";
 
 async function findItem(sql, id) {
-  const rows = sql ? await sql`SELECT cmx, fee, is_active, name, vendor_id FROM catalog_items WHERE id = ${id}` : [];
-  if (rows.length) return rows[0].is_active === false ? null : { cmx: Number(rows[0].cmx), fee: Number(rows[0].fee), name: rows[0].name, onlyOne: Boolean(rows[0].vendor_id) };
+  const rows = sql ? await sql`SELECT cmx, fee, is_active, name, vendor_id, badge FROM catalog_items WHERE id = ${id}` : [];
+  if (rows.length) return rows[0].is_active === false ? null : { cmx: Number(rows[0].cmx), fee: Number(rows[0].fee), name: rows[0].name, onlyOne: Boolean(rows[0].vendor_id), holdersOnly: rows[0].badge === HOLDERS_ONLY };
   return builtIn.find((i) => i.id === id) || null;
 }
 
@@ -14,7 +18,7 @@ async function findItem(sql, id) {
 const storeTag = (slug) => (/^[a-z0-9-]{1,60}$/.test(String(slug || "")) ? ` • Store: ${slug}` : "");
 
 // Returns null for something we don't sell, and { paused: true } when there is no Pi price.
-async function quote(sql, meta, username) {
+async function quote(sql, meta, username, uid) {
   const type = meta?.type;
 
   // Store plans are priced in Pi, so they need no rate.
@@ -61,7 +65,11 @@ async function quote(sql, meta, username) {
     const p = await sql`SELECT loyalty_cmx FROM pioneer_profiles WHERE pi_username = ${username}`;
     loyaltyCmx = Math.min(Number(p[0]?.loyalty_cmx || 0), Number(meta.redeem_cmx));
   }
-  const { chargeUsd, redeemCmx } = money.shopCharge({ mode: type, cmx: item.cmx, fee: item.fee, qty, unit, loyaltyCmx });
+  // A store's workmanship is the store's money, so the pass discount covers COMEX's own pieces.
+  const holder = (item.holdersOnly || !item.onlyOne) && (await isHolder(sql, uid));
+  if (item.holdersOnly && !holder) return null;
+  const fee = money.holderFee(item.fee, holder && !item.onlyOne);
+  const { chargeUsd, redeemCmx } = money.shopCharge({ mode: type, cmx: item.cmx, fee, qty, unit, loyaltyCmx });
   const deliveryUsd = courier ? money.courierUsd(courier, { cmx: item.cmx, fee: item.fee, qty, unit }) : 0;
   return {
     pi: toPi(money.round(chargeUsd + deliveryUsd, 2)),

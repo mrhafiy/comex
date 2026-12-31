@@ -1,4 +1,5 @@
 const { neon } = require("@neondatabase/serverless");
+const { walletHoldsPass } = require("./_holder");
 const { verifyPiUser, cleanText, depositNote } = require("./_auth");
 const { recordAction } = require("./_audit");
 const { claimDeposit, releaseDeposit, holdsGold, findPiPayment } = require("./_deposit");
@@ -86,8 +87,7 @@ module.exports = async (req, res) => {
   // Genesis pass holders pay no COMEX fee. Judged by the wallet the gold was sent from.
   const holdsPass = async (wallet) => {
     try {
-      const rows = await sql`SELECT 1 AS ok FROM genesis_mints WHERE wallet_pubkey = ${wallet} LIMIT 1`;
-      return rows.length > 0;
+      return await walletHoldsPass(sql, wallet);
     } catch {
       return false;
     }

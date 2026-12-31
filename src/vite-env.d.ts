@@ -7,8 +7,17 @@ interface PiPaymentCallbacks {
   onCancel: (paymentId: string) => void;
   onError: (error: Error, payment?: unknown) => void;
 }
+// Pi's Subscription contract (Testnet). Whole numbers are passed as text.
+interface PiSubscriptionSdk {
+  subscribe: (subscriber: string, serviceId: string, autoRenew: boolean, periods: string) => Promise<unknown>;
+  cancel: (subscriber: string, subscriptionId: string) => Promise<unknown>;
+  toggleAutoRenew: (subscriber: string, subscriptionId: string, periods: string) => Promise<unknown>;
+  extendSubscription: (subscriber: string, subscriptionId: string, periods: string) => Promise<unknown>;
+  process: (merchant: string, serviceId: string, offset: string, limit: string) => Promise<unknown>;
+}
 interface Window {
   Pi?: {
+    SmartContract?: { Subscription?: PiSubscriptionSdk };
     init: (opts: { version: string; sandbox: boolean }) => void;
     authenticate: (scopes: string[], onIncomplete: (p: any) => void) => Promise<any>;
     createPayment: (data: { amount: number; memo: string; metadata: Record<string, unknown> }, callbacks: PiPaymentCallbacks) => void;

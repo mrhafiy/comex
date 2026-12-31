@@ -7,6 +7,8 @@ const { claimPayment } = require("./_ledger");
 const { rules } = require("./_money");
 const { checkDeposit } = require("./_deposit");
 const { rateLimit } = require("./_guard");
+const { sendGold } = require("./_sendGold");
+const subs = require("./_subs");
 
 const MAX_1H_DROP_BPS = 1000;   // 10.00% 1h crash circuit breaker
 const MAX_TWAP_DEV_BPS = 300;   // 3.00% Spot vs 15m-TWAP divergence cap
@@ -60,7 +62,7 @@ async function approve(req, res, sql) {
   if (meta?.type === "BUY_GOLD" && Number(meta.cmx) > rules.singleTxCmxCap) {
     return res.status(400).json({ error: "You can buy up to 1g at a time." });
   }
-  const price = await quote(sql, meta, session.username);
+  const price = await quote(sql, meta, session.username, session.uid);
   if (price?.paused) return res.status(503).json({ error: "Pi price isn't available right now. Please try again shortly." });
   if (!price) return res.status(400).json({ error: "This item isn't available right now." });
   if (!pi.covers(found.data.amount, price.pi, rules.approveTolerance)) {
@@ -116,27 +118,8 @@ async function deliverGold(req, sql, payment) {
 
   // From here the claim is never released: if sending fails part-way, a person must check it.
   try {
-    const StellarSdk = require("@stellar/stellar-sdk");
-    const server = new StellarSdk.Horizon.Server("https://api.testnet." + "minepi" + ".com");
-    const distKeypair = StellarSdk.Keypair.fromSecret(process.env.DIST_SECRET);
-    const cmxGold = new StellarSdk.Asset("CMXGOLD", process.env.ISSUER_PUBLIC);
-
-    let hasTrust = false;
-    try {
-      const destAccount = await server.loadAccount(wallet);
-      hasTrust = (destAccount.balances || []).some(
-        (b) => b.asset_code === "CMXGOLD" && b.asset_issuer === process.env.ISSUER_PUBLIC
-      );
-    } catch {}
-    if (!hasTrust) return { ref: "VAULT_LEDGER_CREDITED", audit };
-
-    const distAccount = await server.loadAccount(distKeypair.publicKey());
-    const tx = new StellarSdk.TransactionBuilder(distAccount, { fee: "100000", networkPassphrase: "Pi Testnet" })
-      .addOperation(StellarSdk.Operation.payment({ destination: wallet, asset: cmxGold, amount: String(price.cmx) }))
-      .setTimeout(30)
-      .build();
-    tx.sign(distKeypair);
-    const hash = (await server.submitTransaction(tx)).hash;
+    const hash = await sendGold(wallet, price.cmx);
+    if (!hash) return { ref: "VAULT_LEDGER_CREDITED", audit };
     await claimPayment(sql, payment.identifier, "SENT", session.username).catch(() => {});
     return { ref: hash, audit };
   } catch (err) {
@@ -167,9 +150,11 @@ module.exports = async function handler(req, res) {
     const sql = dbUrl ? neon(dbUrl) : null;
     const action = req.body?.action;
     // "complete" gets more room: the customer has already paid by then.
-    const limit = action === "complete" ? 60 : 20;
-    if (!rateLimit(req, res, { key: "payment_" + (action === "complete" ? "done" : "start"), max: limit, windowMs: 60000 })) return;
+    // Plan checks happen on every visit, so they don't use up the payment allowance.
+    const kind = action === "complete" ? "done" : String(action).startsWith("sub") ? "plans" : "start";
+    if (!rateLimit(req, res, { key: "payment_" + kind, max: kind === "start" ? 20 : 60, windowMs: 60000 })) return;
 
+    if (["subs", "sub_start", "sub_collect", "sub_settle"].includes(action)) return await subs.handle(req, res, sql, checkOracleCircuitBreaker);
     if (action === "approve") return await approve(req, res, sql);
     if (action === "complete") return await complete(req, res, sql);
     return res.status(400).json({ error: "Something went wrong. Please try again." });

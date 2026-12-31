@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const pi = require("./_pi");
 const { quote } = require("./_checkout");
 const { claimPayment, releasePayment } = require("./_ledger");
+const { expireStorePlans } = require("./_vendorPlan");
 
 const UNCONFIRMED = "We couldn't confirm your payment. Please contact the store.";
 
@@ -63,6 +64,7 @@ async function createStoreOrder(sql, { paymentId, itemId, session }) {
     return refuse(409, "Sorry, this piece has just sold. Please contact the store.");
   }
 
+  await expireStorePlans(sql);
   const [vendor] = await sql`SELECT commission_bps FROM vendors WHERE id = ${item.vendor_id}`;
   const bps = Number(vendor?.commission_bps || 350);
   const grossPi = Number(Math.max(0, Number(found.data.amount) - (paidFor?.courierPi || 0)).toFixed(6));

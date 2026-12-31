@@ -5,10 +5,11 @@ const pi = require("./_pi");
 const { quote } = require("./_checkout");
 const { claimPayment, releasePayment } = require("./_ledger");
 const { claimDeposit, releaseDeposit } = require("./_deposit");
-const { rules, round, rebateCmx, unitUsd } = require("./_money");
+const { rules, round, rebateCmx, unitUsd, computeTier } = require("./_money");
 const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
 const { rateLimit } = require("./_guard");
 const { createStoreOrder } = require("./_storeOrder");
+const { isHolder } = require("./_holder");
 
 const DESK = ["OWNER", "MANAGER", "STAFF"];
 // The only ways an order may move. Completed and cancelled orders stay that way.
@@ -25,13 +26,6 @@ async function payoutTag(cmx) {
   const inPi = piUsd ? ` = ${round(usd / piUsd, 4)} π` : "";
   // Without a live price the amount needs a second look before it is paid.
   return `[Payout US$${usd.toFixed(2)}${inPi}${gold.liveFeed ? "" : ", check price"}]`;
-}
-
-function computeTier(grams) {
-  if (grams >= 20) return "SOVEREIGN";
-  if (grams >= 5) return "GOLD";
-  if (grams >= 1) return "SILVER";
-  return "MEMBER";
 }
 
 module.exports = async (req, res) => {
@@ -138,7 +132,7 @@ module.exports = async (req, res) => {
         const found = await pi.getPayment(payment_id);
         if (found.ok && found.data.user_uid === session.uid) {
           if (pi.isSettled(found.data, session.uid)) {
-            price = await quote(sql, found.data.metadata, verifiedUser);
+            price = await quote(sql, found.data.metadata, verifiedUser, session.uid);
             paidItem = String(found.data.metadata?.item || "");
             verified = Boolean(price?.orderType) && pi.covers(found.data.amount, price.pi, rules.settleTolerance);
           }
@@ -201,7 +195,8 @@ module.exports = async (req, res) => {
       }
 
       const bought = verified && safeType === "BUY_GOLD";
-      const earnedRebate = bought ? rebateCmx(amt) : 0;
+      const holder = bought && (await isHolder(sql, session.uid));
+      const earnedRebate = bought ? rebateCmx(amt, holder ? rules.holderRewardTimes : 1) : 0;
       const addedGrams = bought ? round(amt * rules.gramsPerCmx, 3) : 0;
       let nextLoyalty = currentLoyalty;
       let nextTier = computeTier(Number(existing.total_grams || 0));

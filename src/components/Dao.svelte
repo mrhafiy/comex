@@ -70,7 +70,7 @@
 <div class="panel">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
     <div class="panel-head" style="margin:0;">Genesis DAO Governance</div>
-    <span style="font-size:0.66rem;font-weight:700;color:#065f46;background:#ecfdf5;padding:2px 7px;border-radius:6px;">1 CMX = 1 Vote</span>
+    <span style="font-size:0.66rem;font-weight:700;color:#065f46;background:#ecfdf5;padding:2px 7px;border-radius:6px;">1 CMX = 1 Vote • Pass holders ×2</span>
   </div>
   <div style="font-size:0.72rem;color:#57534e;margin-bottom:8px;">
     Vote on marketplace perks, Pop-Up Event drops, and new features. Tradeable anytime via P2P.

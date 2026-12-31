@@ -37,13 +37,14 @@
   const totalFeeUsd = $derived(shop.selectedPiece.fee * shop.pieceQty);
   const availLoyaltyCmx = $derived(Number(session.profile?.loyalty_cmx || 0));
   const price = (loyaltyCmx: number) =>
-    shopCharge({ mode: shop.shopPayMode, cmx: shop.selectedPiece.cmx, fee: shop.selectedPiece.fee, qty: shop.pieceQty, unit: market.unitUsd, loyaltyCmx });
+    shopCharge({ mode: shop.shopPayMode, cmx: shop.selectedPiece.cmx, fee: shop.pieceFee, qty: shop.pieceQty, unit: market.unitUsd, loyaltyCmx });
   const usableLoyaltyCmx = $derived(price(availLoyaltyCmx).redeemCmx);
   const loyaltyDiscountUsd = $derived(shop.useLoyaltyDiscount ? usableLoyaltyCmx * market.unitUsd : 0);
   const finalPayableUsd = $derived(price(shop.useLoyaltyDiscount ? availLoyaltyCmx : 0).chargeUsd);
   const couriers = $derived(COURIERS.map((c) => ({ ...c, usd: courierUsd(c, { cmx: shop.selectedPiece.cmx, fee: shop.selectedPiece.fee, qty: shop.pieceQty, unit: market.unitUsd }) })));
   const deliveryUsd = $derived(shop.fulfillMode === "DELIVERY" ? (couriers.find((c) => c.id === shop.courierId)?.usd ?? 0) : 0);
   const totalUsd = $derived(finalPayableUsd + deliveryUsd);
+  const passSavingUsd = $derived((shop.selectedPiece.fee - shop.pieceFee) * shop.pieceQty);
   function openCheckout(item: CatalogItem) {
     shop.selectedPiece = item;
     shop.pieceQty = 1;
@@ -224,9 +225,15 @@
         {#if deliveryUsd > 0}
           <div><span>Delivery</span><span>{market.fmtPi(deliveryUsd)}</span></div>
         {/if}
+        {#if passSavingUsd > 0}
+          <div><span>Pass discount</span><span>{market.fmtPi(passSavingUsd)} off</span></div>
+        {/if}
         <div class="total"><span>Total</span><span>{market.fmtPi(totalUsd)} <small>≈ ${totalUsd.toFixed(2)} {market.fmtLocal(totalUsd)}</small></span></div>
       </div>
-      <button class="cta-gold" onclick={() => { checkoutOpen = false; shop.handleShopCheckout(); }}>
+      {#if session.pioneer && shop.passOnly}
+        <div style="font-size: 0.74rem; color: #b45309; margin-bottom: 8px;">For Genesis pass holders only.</div>
+      {/if}
+      <button class="cta-gold" disabled={Boolean(session.pioneer) && shop.passOnly} onclick={() => { checkoutOpen = false; shop.handleShopCheckout(); }}>
         {!session.pioneer ? "Sign In" : shop.shopPayMode === "REDEEM_CMX" ? "Redeem" : "Pay Now"}
       </button>
     </div>

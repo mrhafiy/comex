@@ -17,7 +17,9 @@ Object.assign(process.env, {
   DIST_PUBLIC: "GDIST",
   ENCRYPTION_SECRET: "test-secret",
   GENESIS_314K_CONTRACT_ID: "CCONTRACT",
-  SOROBAN_POLL_MS: "1"
+  SOROBAN_POLL_MS: "1",
+  HOLDER_CACHE_MS: "0",
+  SUB_CACHE_MS: "0"
 });
 // A fixed Pi rate, so prices in these tests don't depend on exchanges.
 process.env.PI_USD_RATE = "1";
@@ -36,6 +38,7 @@ const require = createRequire(import.meta.url);
 const db = require("./fakes/neon.js");
 export const sent = require("./fakes/stellar.js").sent;
 export const pass = require("./fakes/stellar.js").pass;
+export const subs = require("./fakes/stellar.js").subs;
 
 // ---- outside world -------------------------------------------------------
 export const GOLD_USD_PER_GRAM = 117.05;
@@ -123,8 +126,10 @@ export function resetDb() {
   );
   db.run(files.map((f) => readFileSync(f, "utf8")).join("\n"));
   sent.length = 0;
-  Object.assign(pass, { send: "PENDING", result: "SUCCESS", mints: 0, built: 0 });
+  Object.assign(pass, { send: "PENDING", result: "SUCCESS", mints: 0, built: 0, balance: null });
   pass.txs.clear();
+  subs.services = {};
+  subs.list = [];
   payments.clear();
   deposits.clear();
   chain.down = false;
