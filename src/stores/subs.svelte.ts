@@ -7,6 +7,7 @@ export interface PlanOffer { kind: "save" | "store"; planId: number; serviceId: 
 export interface MyPlan extends PlanOffer { subId: string; wallet: string; autoRenew: boolean; createdAt: number; endsAt: number; vendorId: number }
 
 const WENT_WRONG = "Something went wrong. Please try again.";
+const CONFIRMING = "We're still confirming this. Please check again in a minute.";
 const isWallet = (w: string) => /^G[A-Z2-7]{55}$/.test(w);
 // Pi lets an approval run for a little under 180 days.
 const periodsFor = (periodSec: number) => String(Math.max(1, Math.floor((170 * 86400) / periodSec)));
@@ -51,15 +52,31 @@ class SubStore {
     return sdk;
   }
 
+  // The wallet answers as soon as a request is sent, so wait until it has really gone through.
+  // False means it is still waiting; a request that failed throws.
+  private async confirmed(sent: unknown) {
+    const { hash, status } = (sent || {}) as { hash?: string; status?: string };
+    if (status === "ERROR") throw new Error("request not accepted");
+    if (!hash) return false;
+    let result: { status?: string } | undefined;
+    try {
+      result = await window.Pi?.SmartContract?.pollTransaction?.(hash);
+    } catch (e) {
+      console.error("plan check", e);
+    }
+    if (result?.status === "FAILED") throw new Error("request did not go through");
+    return result?.status === "SUCCESS";
+  }
+
   private async run(work: (sdk: PiSubscriptionSdk) => Promise<unknown>, done: string) {
     const sdk = this.wallet();
     if (!sdk || this.busy) return false;
     this.busy = true;
     try {
-      await work(sdk);
+      const ok = await this.confirmed(await work(sdk));
       await this.load();
-      ui.notify(done);
-      return true;
+      ui.notify(ok ? done : CONFIRMING);
+      return ok;
     } catch (e) {
       console.error("plan", e);
       ui.notify(WENT_WRONG);
@@ -77,7 +94,7 @@ class SubStore {
     return this.run(async (sdk) => {
       const r = await api.post("/api/payment", { action: "sub_start", serviceId: offer.serviceId, wallet, vendor_id: vendorId });
       if (!r.ok) throw new Error((await r.json()).error || WENT_WRONG);
-      await sdk.subscribe(wallet, String(offer.serviceId), true, periodsFor(offer.periodSec));
+      return sdk.subscribe(wallet, String(offer.serviceId), true, periodsFor(offer.periodSec));
     }, "You're subscribed.");
   }
 
@@ -107,13 +124,14 @@ class SubStore {
     try {
       const before = await ask();
       const due = before.services.filter((s) => s.due > 0);
+      let waiting = false;
       for (const s of due) {
         for (let offset = 0; offset < s.total; offset += 20) {
-          await sdk.process(before.merchant, String(s.serviceId), String(offset), "20");
+          if (!(await this.confirmed(await sdk.process(before.merchant, String(s.serviceId), String(offset), "20")))) waiting = true;
         }
       }
       const added = before.added + (due.length ? (await ask()).added : 0);
-      ui.notify(due.length || added ? `Renewals collected. Payments added: ${added}.` : "No renewals are due.");
+      ui.notify(waiting ? CONFIRMING : due.length || added ? `Renewals collected. Payments added: ${added}.` : "No renewals are due.");
     } catch (e) {
       console.error("collect", e);
       ui.notify("Collecting didn't finish. Use the Pi Wallet that receives your plan payments.");

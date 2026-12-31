@@ -27,8 +27,8 @@ const getContractTag = () => getContractId().slice(0, 8);
 const encodeSubOwnerKey = (subId, tag = getContractTag()) =>
   `subown:${tag}:${Number(subId)}`;
 
-const encodeSubPeriodKey = (subId, periodNum, tag = getContractTag()) =>
-  `sub:${tag}:${Number(subId)}:${Number(periodNum)}`;
+const encodeSubPeriodKey = (subId, startedAt, periodNum, tag = getContractTag()) =>
+  `sub:${tag}:${Number(subId)}:${Number(startedAt)}:${Number(periodNum)}`;
 
 const encodeSubIntentKey = (wallet, serviceId, uid, vendorId = 0, tag = getContractTag()) =>
   `subint:${tag}:${wallet}:${Number(serviceId)}:${encodeURIComponent(String(uid || ""))}:${Number(vendorId) || 0}`;

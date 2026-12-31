@@ -82,6 +82,47 @@ test("plans show before sign-in, and a wrong wallet setting hides them", async (
   assert.deepEqual(r.body.offers, []);
 });
 
+test("subscribing again after a plan ends still adds gold", async () => {
+  await pay("alice", "sub_start", { serviceId: 663, wallet: ALICE });
+  const first = subscription(1);
+  subs.list = [first];
+  await pay("alice", "subs");
+  const later = first.created_at + 30;
+  subs.list = [subscription(1, 1, { created_at: later, service_end_ts: later + MONTH, next_charge_ts: later + MONTH })];
+  await pay("alice", "subs");
+  await pay("alice", "subs");
+  assert.equal((await saved()).length, 2);
+});
+
+test("a payment counted before the key changed is not paid again", async () => {
+  await pay("alice", "sub_start", { serviceId: 663, wallet: ALICE });
+  const s = subscription(1);
+  subs.list = [s];
+  await sql`INSERT INTO used_payments (payment_id, purpose, pi_username, verified) VALUES (${"sub:CCUF75B6:1:1"}, ${"SUB_PERIOD"}, ${"alice"}, ${true})`;
+  await pay("alice", "subs");
+  assert.equal((await saved()).length, 0);
+});
+
+test("a failed gold delivery is flagged once and never sent again", async () => {
+  await sql`ALTER TABLE orders DROP COLUMN review_reason`;
+  await pay("alice", "sub_start", { serviceId: 663, wallet: ALICE });
+  subs.list = [subscription(1)];
+  sent.push = () => {
+    throw new Error("send failed");
+  };
+  try {
+    await pay("alice", "subs");
+  } finally {
+    delete sent.push;
+  }
+  await pay("alice", "subs");
+  assert.equal(sent.length, 0);
+  const rows = await sql`SELECT status, item_label FROM orders`;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, "AWAITING_PAYMENT_CHECK");
+  assert.match(rows[0].item_label, /^\[Check wallet first\]/);
+});
+
 test("each paid month adds gold once", async () => {
   await pay("alice", "sub_start", { serviceId: 663, wallet: ALICE });
   subs.list = [subscription(1)];

@@ -160,23 +160,26 @@ async function addSaving(sql, { sub, n, username, uid, wallet, piUsd, unit }) {
   const ref = `SUB-${Number(sub.sub_id)}-${n}`;
   const label = `Auto-Save payment ${n} (${grams}g)`;
 
-  // Keep order insert + profile/loyalty/tier updates atomic so a partial failure never creates duplicate orders on retry.
-  await runInTx(sql, async (tx) => {
-    await tx`
-      INSERT INTO orders (order_code, pi_username, wallet_address, order_type, cmxgold_amount, item_label, fulfillment_mode, tx_hash, status)
-      VALUES (${code}, ${username}, ${wallet}, ${"BUY_GOLD"}, ${cmx}, ${label}, ${"AUTO_SAVE_VAULT"}, ${ref}, ${"PENDING"})
-    `;
-    const holder = uid ? await isHolder(tx, uid) : false;
+  await sql`
+    INSERT INTO orders (order_code, pi_username, wallet_address, order_type, cmxgold_amount, item_label, fulfillment_mode, tx_hash, status)
+    VALUES (${code}, ${username}, ${wallet}, ${"BUY_GOLD"}, ${cmx}, ${label}, ${"AUTO_SAVE_VAULT"}, ${ref}, ${"PENDING"})
+  `;
+
+  // The order now exists, so nothing below may throw: that would add and send this payment again.
+  try {
+    const holder = uid ? await isHolder(sql, uid) : false;
     const rebate = rebateCmx(cmx, holder ? rules.holderRewardTimes : 1);
-    await tx`INSERT INTO pioneer_profiles (pi_username) VALUES (${username}) ON CONFLICT (pi_username) DO NOTHING`;
-    const saved = await tx`
+    await sql`INSERT INTO pioneer_profiles (pi_username) VALUES (${username}) ON CONFLICT (pi_username) DO NOTHING`;
+    const saved = await sql`
       UPDATE pioneer_profiles
       SET loyalty_cmx = loyalty_cmx + ${rebate}, total_orders = total_orders + 1, total_grams = total_grams + ${grams}, updated_at = NOW()
       WHERE pi_username = ${username}
       RETURNING total_grams
     `;
-    await tx`UPDATE pioneer_profiles SET tier = ${computeTier(Number(saved[0]?.total_grams || 0))} WHERE pi_username = ${username}`;
-  });
+    await sql`UPDATE pioneer_profiles SET tier = ${computeTier(Number(saved[0]?.total_grams || 0))} WHERE pi_username = ${username}`;
+  } catch (err) {
+    console.error("subscription reward", ref, err);
+  }
 
   if (!process.env.DIST_SECRET || !process.env.ISSUER_PUBLIC) return;
   try {
@@ -187,8 +190,13 @@ async function addSaving(sql, { sub, n, username, uid, wallet, piUsd, unit }) {
     }
   } catch (err) {
     console.error("subscription gold delivery", ref, err);
-    const nextStatus = assertTransition(ORDER_TRANSITIONS, "PENDING", "AWAITING_PAYMENT_CHECK", "order");
-    await sql`UPDATE orders SET status = ${nextStatus}, review_reason = ${"CHECK_WALLET_FIRST"} WHERE order_code = ${code}`;
+    try {
+      // The label is what staff see, so the warning not to send twice goes there.
+      const nextStatus = assertTransition(ORDER_TRANSITIONS, "PENDING", "AWAITING_PAYMENT_CHECK", "order");
+      await sql`UPDATE orders SET status = ${nextStatus}, item_label = ${"[Check wallet first] " + label} WHERE order_code = ${code}`;
+    } catch (flagErr) {
+      console.error("subscription flag", ref, flagErr);
+    }
   }
 }
 
@@ -267,14 +275,20 @@ async function findSingleIntent(sql, sub, o, wallet, tag) {
   };
 }
 
-// Prefetches already-settled period numbers for a subscription in one query (avoids N+1 checks).
-async function settledPeriods(sql, subId, tag) {
-  const prefix = `sub:${tag}:${Number(subId)}:%`;
+// Payments of this plan already counted. Subscribing again replaces the old record and may keep its
+// number, so the start time is part of the key. Keys written before that count only if they were
+// written after this record started.
+async function settledPeriods(sql, sub, tag) {
+  const prefix = `sub:${tag}:${Number(sub.sub_id)}:%`;
   const rows = await sql`
-    SELECT payment_id FROM used_payments
+    SELECT payment_id, EXTRACT(EPOCH FROM created_at) AS at FROM used_payments
     WHERE purpose = 'SUB_PERIOD' AND payment_id LIKE ${prefix}
   `;
-  return new Set(rows.map((r) => r.payment_id));
+  const done = new Map(rows.map((r) => [r.payment_id, Number(r.at)]));
+  const started = Number(sub.created_at);
+  return (n) =>
+    done.has(encodeSubPeriodKey(sub.sub_id, started, n, tag)) ||
+    done.get(`sub:${tag}:${Number(sub.sub_id)}:${n}`) >= started - 30;
 }
 
 // Tracks the strongest store plan seen per vendor during a settlement pass so a worse sub never downgrades a better one.
@@ -306,18 +320,17 @@ async function settle(sql, sub, o, owner, ctx) {
   }
 
   const tag = getContractTag();
-  const doneKeys = await settledPeriods(sql, sub.sub_id, tag);
+  const isDone = await settledPeriods(sql, sub, tag);
   let added = 0;
 
   for (let n = 1; n <= paid; n++) {
-    const key = encodeSubPeriodKey(sub.sub_id, n, tag);
-    if (doneKeys.has(key)) continue;
+    if (isDone(n)) continue;
+    const key = encodeSubPeriodKey(sub.sub_id, sub.created_at, n, tag);
     const price = await ctx.price();
     if (!price) break; // no trusted price right now; it is added next time
     if (!(await claimPayment(sql, key, "SUB_PERIOD", owner.username))) continue;
     try {
       await addSaving(sql, { sub, n, username: owner.username, uid: owner.uid, wallet: sub.subscriber, ...price });
-      doneKeys.add(key);
       added++;
     } catch (err) {
       await releasePayment(sql, key, "SUB_PERIOD");

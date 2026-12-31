@@ -17,7 +17,10 @@ interface PiSubscriptionSdk {
 }
 interface Window {
   Pi?: {
-    SmartContract?: { Subscription?: PiSubscriptionSdk };
+    SmartContract?: {
+      Subscription?: PiSubscriptionSdk;
+      pollTransaction?: (hash: string) => Promise<{ status: string }>;
+    };
     init: (opts: { version: string; sandbox: boolean }) => void;
     authenticate: (scopes: string[], onIncomplete: (p: any) => void) => Promise<any>;
     createPayment: (data: { amount: number; memo: string; metadata: Record<string, unknown> }, callbacks: PiPaymentCallbacks) => void;
