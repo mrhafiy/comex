@@ -2,9 +2,10 @@
 // Keeps allowed transitions centralized so illegal jumps fail loudly instead of silently corrupting state.
 
 const ORDER_TRANSITIONS = Object.freeze({
-  PENDING: Object.freeze(["PAID_ESCROW", "AWAITING_PAYMENT_CHECK", "COMPLETED", "CANCELLED"]),
-  PAID_ESCROW: Object.freeze(["AWAITING_PAYMENT_CHECK", "COMPLETED", "CANCELLED"]),
-  AWAITING_PAYMENT_CHECK: Object.freeze(["COMPLETED", "CANCELLED"]),
+  PENDING: Object.freeze(["PAID_ESCROW", "AWAITING_PAYMENT_CHECK", "SHIPPED", "COMPLETED", "CANCELLED"]),
+  PAID_ESCROW: Object.freeze(["AWAITING_PAYMENT_CHECK", "SHIPPED", "COMPLETED", "CANCELLED"]),
+  AWAITING_PAYMENT_CHECK: Object.freeze(["PENDING", "COMPLETED", "CANCELLED"]),
+  SHIPPED: Object.freeze(["COMPLETED", "CANCELLED"]),
   COMPLETED: Object.freeze([]),
   CANCELLED: Object.freeze([])
 });
@@ -13,7 +14,7 @@ const P2P_TRANSITIONS = Object.freeze({
   OPEN: Object.freeze(["ESCROW_LOCKED", "CANCELLED"]),
   ESCROW_LOCKED: Object.freeze(["PAID_PENDING_RELEASE", "RELEASING", "DISPUTED", "OPEN", "CANCELLED"]),
   PAID_PENDING_RELEASE: Object.freeze(["RELEASING", "DISPUTED", "ESCROW_LOCKED"]),
-  RELEASING: Object.freeze(["RELEASED", "ESCROW_LOCKED", "PAID_PENDING_RELEASE", "DISPUTED"]),
+  RELEASING: Object.freeze(["RELEASED", "ESCROW_LOCKED", "PAID_PENDING_RELEASE", "DISPUTED", "CANCELLED"]),
   DISPUTED: Object.freeze(["RELEASING", "RELEASED", "OPEN", "CANCELLED"]),
   RELEASED: Object.freeze([]),
   CANCELLED: Object.freeze([])

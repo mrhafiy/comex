@@ -13,11 +13,7 @@ const { isHolder } = require("./_holder");
 
 const DESK = ["OWNER", "MANAGER", "STAFF"];
 // The only ways an order may move. Completed and cancelled orders stay that way.
-const NEXT = {
-  AWAITING_PAYMENT_CHECK: ["PENDING", "CANCELLED"],
-  PENDING: ["SHIPPED", "COMPLETED", "CANCELLED"],
-  SHIPPED: ["COMPLETED", "CANCELLED"]
-};
+const { ORDER_TRANSITIONS, canTransition } = require("../shared/state-machines");
 
 // What the customer is owed for gold sold back, worked out here so staff never rely on typed text.
 async function payoutTag(cmx) {
@@ -258,7 +254,7 @@ module.exports = async (req, res) => {
       if (!existingRows.length) return res.status(404).json({ error: "Order not found" });
       const prevOrder = existingRows[0];
       const moving = safeStatus !== prevOrder.status;
-      if (moving && !(NEXT[prevOrder.status] || []).includes(safeStatus)) return res.status(409).json({ error: "This order can't be changed that way." });
+      if (moving && !canTransition(ORDER_TRANSITIONS, prevOrder.status, safeStatus)) return res.status(409).json({ error: "This order can't be changed that way." });
       if (moving && prevOrder.status === "AWAITING_PAYMENT_CHECK" && safeStatus === "PENDING" && role !== "OWNER") {
         return res.status(403).json({ error: "Only the owner can approve a payment." });
       }

@@ -1,3 +1,4 @@
+const { P2P_TRANSITIONS, assertTransition } = require("../shared/state-machines");
 const { neon } = require("@neondatabase/serverless");
 const { walletHoldsPass } = require("./_holder");
 const { verifyPiUser, cleanText, depositNote } = require("./_auth");
@@ -46,6 +47,8 @@ async function payOut(sql, res, item, { from, dest, amount, finalStatus }) {
   if (!isWallet(dest) || !process.env.ISSUER_PUBLIC || !process.env.DIST_SECRET || !(await holdsGold(sql, item))) {
     return res.status(409).json({ error: NEEDS_HELP });
   }
+  assertTransition(P2P_TRANSITIONS, from, "RELEASING", "p2p");
+  assertTransition(P2P_TRANSITIONS, "RELEASING", finalStatus, "p2p");
   const claimed = await sql`
     UPDATE p2p_listings SET status = 'RELEASING' WHERE id = ${item.id} AND status = ${from} RETURNING id
   `;

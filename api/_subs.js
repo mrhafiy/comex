@@ -188,11 +188,7 @@ async function addSaving(sql, { sub, n, username, uid, wallet, piUsd, unit }) {
   } catch (err) {
     console.error("subscription gold delivery", ref, err);
     const nextStatus = assertTransition(ORDER_TRANSITIONS, "PENDING", "AWAITING_PAYMENT_CHECK", "order");
-    try {
-      await sql`UPDATE orders SET status = ${nextStatus}, review_reason = ${"CHECK_WALLET_FIRST"} WHERE order_code = ${code}`;
-    } catch {
-      await sql`UPDATE orders SET status = ${nextStatus}, item_label = ${"[Check wallet first] " + label} WHERE order_code = ${code}`;
-    }
+    await sql`UPDATE orders SET status = ${nextStatus}, review_reason = ${"CHECK_WALLET_FIRST"} WHERE order_code = ${code}`;
   }
 }
 
