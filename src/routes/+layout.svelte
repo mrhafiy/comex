@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import type { TabId } from "../types/comex";
   import { ui } from "../stores/ui.svelte";
   import { session } from "../stores/session.svelte";
   import { orderStore } from "../stores/orders.svelte";
@@ -28,13 +30,27 @@
     return path.startsWith(href);
   };
 
+  function pathToTab(path: string): TabId {
+    if (path.startsWith("/shop") || path.startsWith("/stores")) return "shop";
+    if (path.startsWith("/p2p")) return "p2p";
+    if (path.startsWith("/vault")) return "vault";
+    if (path.startsWith("/admin")) return "desk";
+    return "buy";
+  }
+
   onMount(() => {
     ui.loadPrefs();
+    ui.setNavigator((tab) => {
+      const target = tab === "desk" ? "/admin" : `/${tab}`;
+      if (page.url.pathname !== target) void goto(target);
+    });
     startApp();
+    return () => ui.setNavigator(null);
   });
 
   $effect(() => {
     const path = page.url.pathname;
+    ui.tab = pathToTab(path);
     if (path.startsWith("/p2p")) offers.loadP2p();
     if (path.startsWith("/vault") || path.startsWith("/admin")) orderStore.loadOrders();
   });
