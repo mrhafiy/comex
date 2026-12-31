@@ -11,10 +11,20 @@ class UiStore {
   helpOpen = $state(false);
   guideOpen = $state(false);
   textSize = $state<TextSize>("normal");
+  private navigate: ((tab: TabId) => void) | null = null;
+
+  /** Registers SvelteKit's goto() bridge without coupling this store (or Node tests) to $app/navigation. */
+  setNavigator(fn: ((tab: TabId) => void) | null) {
+    this.navigate = fn;
+  }
 
   /** Show a screen and give it its own address, so Back and shared links work. */
   go(tab: TabId) {
     this.tab = tab;
+    if (this.navigate) {
+      this.navigate(tab);
+      return;
+    }
     if (typeof window !== "undefined" && window.location.hash !== "#/" + tab) window.location.hash = "#/" + tab;
   }
   /** Text size, and whether this phone has seen the welcome guide. */

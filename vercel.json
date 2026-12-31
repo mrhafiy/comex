@@ -56,5 +56,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!api/|assets/|_app/|\\.well-known/|.*\\..*).*)",
+      "destination": "/index.html"
+    }
   ]
 }
