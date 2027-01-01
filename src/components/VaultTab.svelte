@@ -36,10 +36,10 @@
 {#if session.pioneer}
   <User />
 
-  <div class="tabs">
-    <button type="button" class="tab {section === 'orders' ? 'active' : ''}" aria-pressed={section === "orders"} onclick={() => (section = "orders")}>Orders ({myOrders.length})</button>
-    <button type="button" class="tab {section === 'details' ? 'active' : ''}" aria-pressed={section === "details"} onclick={() => (section = "details")}>My Details{#if missing}<span class="badge">{missing}</span>{/if}</button>
-    <button type="button" class="tab {section === 'rewards' ? 'active' : ''}" aria-pressed={section === "rewards"} onclick={() => (section = "rewards")}>Rewards</button>
+  <div class="tabs" data-tour="vault-tabs">
+    <button type="button" class="tab {section === 'orders' ? 'active' : ''}" data-tour="vault-orders" aria-pressed={section === "orders"} onclick={() => (section = "orders")}>Orders ({myOrders.length})</button>
+    <button type="button" class="tab {section === 'details' ? 'active' : ''}" data-tour="vault-details" aria-pressed={section === "details"} onclick={() => (section = "details")}>My Details{#if missing}<span class="badge">{missing}</span>{/if}</button>
+    <button type="button" class="tab {section === 'rewards' ? 'active' : ''}" data-tour="vault-rewards" aria-pressed={section === "rewards"} onclick={() => (section = "rewards")}>Rewards</button>
   </div>
 
   <!-- A team control; shows nothing to customers. -->
@@ -90,7 +90,7 @@
     </div>
   {/if}
 {:else}
-  <div class="panel">
+  <div class="panel" data-tour="vault-signin">
     <div class="panel-head">My Account</div>
     <p class="u-mb-12 u-fs-80 u-text-soft">Sign in to see your gold and orders.</p>
     <button type="button" class="cta-gold" onclick={() => session.handleLogin()}>Sign In</button>

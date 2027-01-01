@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { orderView, offerLabel, pickupLabel, activityView, whenText } from "../src/lib/labels.ts";
 import { HELP, helpTopics, helpForScreen } from "../src/lib/help.ts";
+import { TOURS } from "../src/lib/tours.ts";
+import { placeSpot } from "../src/lib/tourDriver.ts";
 
 const code = /_|[A-Z]{3,}/;
 const ORDER_STATUSES = ["AWAITING_PAYMENT_CHECK", "PENDING", "SHIPPED", "COMPLETED", "CANCELLED"];
@@ -61,6 +63,39 @@ test("the help guides cover each screen in shop words, and the team guide is for
   for (const screen of ["buy", "shop", "p2p", "vault", "desk"]) assert.equal(helpForScreen(screen), screen);
   assert.ok(!helpTopics(false).some((t) => t.id === "desk"));
   assert.ok(helpTopics(true).some((t) => t.id === "desk"));
-  const words = HELP.flatMap((t) => [t.label, t.title, ...t.steps, ...t.faqs.flatMap((f) => [f.q, ...f.a])]).join(" ");
+  const words = HELP.flatMap((t) => [t.label, t.title, ...t.faqs.flatMap((f) => [f.q, ...f.a])]).join(" ");
   assert.doesNotMatch(words, /\b(mint|burn|escrow|blockchain|on-chain|smart contract|ledger|transaction|authenticate|execute|payload|sync)\w*|_|undefined|NaN/i);
 });
+
+test("every picture guide step points at a real button, and the guide never taps one that pays", () => {
+  const root = new URL("../src/", import.meta.url);
+  const markup = readdirSync(root, { recursive: true })
+    .filter((f) => f.endsWith(".svelte"))
+    .map((f) => readFileSync(new URL(f, root), "utf8"))
+    .join("\n");
+  const marked = (name) => markup.includes(`data-tour="${name}"`) || (name.startsWith("nav-") && markup.includes('data-tour={"nav-" + item.id}'));
+  // Only buttons that switch a view or open a window to look at.
+  const harmless = ["buy-go", "shop-boutique", "shop-select", "shop-vendors", "desk-tab-orders", "desk-tab-catalog"];
+  for (const id of ["welcome", ...HELP.map((t) => t.id)]) assert.ok(TOURS[id]?.length, `${id} has a guide`);
+  // The dots are keyed by title, so two steps in one guide can't share one.
+  for (const [id, steps] of Object.entries(TOURS)) assert.equal(new Set(steps.map((s) => s.title)).size, steps.length, id);
+  for (const step of Object.values(TOURS).flat()) {
+    for (const name of [...step.find, ...(step.open ?? [])]) assert.ok(marked(name), `${name} is on a screen`);
+    for (const name of step.open ?? []) assert.ok(harmless.includes(name), `${name} is safe to tap`);
+    assert.doesNotMatch(`${step.title} ${step.text}`, /\b(mint|burn|escrow|blockchain|on-chain|smart contract|ledger|transaction|authenticate|execute|payload|sync)\w*|_|undefined|NaN/i);
+  }
+});
+
+test("the guide's light, arrow and card stay on the screen and apart", () => {
+  const [vw, vh, card] = [360, 700, 180];
+  for (const [top, height] of [[10, 40], [320, 60], [600, 70], [4, 900]]) {
+    const spot = placeSpot({ top, left: 20, width: 320, height }, vw, vh, card);
+    assert.ok(spot.top >= 0 && spot.top + spot.height <= vh && spot.left + spot.width <= vw);
+    assert.equal(spot.cardOnTop, top === 600);
+    if (spot.arrow) {
+      const free = spot.cardOnTop ? spot.arrow.top >= card + 28 : spot.arrow.top + 32 <= vh - card - 28;
+      assert.ok(free, "arrow is clear of the card");
+    }
+  }
+});
+

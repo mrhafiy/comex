@@ -65,7 +65,7 @@
         <div class="brand-tag">999 Gold • 916 Jewellery</div>
       </div>
     </div>
-    <button type="button" class="help-btn" aria-label="Help" onclick={() => (ui.helpOpen = true)}>?</button>
+    <button type="button" class="help-btn" data-tour="help" aria-label="Help" onclick={() => (ui.helpOpen = true)}>?</button>
     {#if session.pioneer}
       <span class="user-pill">● @{session.pioneer}</span>
     {:else}
@@ -110,6 +110,7 @@
         {#if !("adminOnly" in item && item.adminOnly) || session.isAdmin}
           <a
             href={item.href}
+            data-tour={"nav-" + item.id}
             class={["dock-tab", isActive(item.href) && "active"]}
             aria-current={isActive(item.href) ? "page" : undefined}
           >

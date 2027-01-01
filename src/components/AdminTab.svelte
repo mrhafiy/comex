@@ -124,15 +124,15 @@
     </div>
   </div>
   <div class="seg-grid u-gap-4 u-mb-0" style="grid-template-columns:repeat(5, 1fr);">
-    <button type="button" class="seg-btn {deskSection === 'ORDERS' ? 'active' : ''} u-fs-68" style="padding:7px 2px;" onclick={() => (deskSection = "ORDERS")}>Orders</button>
+    <button type="button" class="seg-btn {deskSection === 'ORDERS' ? 'active' : ''} u-fs-68" style="padding:7px 2px;" data-tour="desk-tab-orders" onclick={() => (deskSection = "ORDERS")}>Orders</button>
     <button type="button" class="seg-btn {deskSection === 'P2P' ? 'active' : ''} u-fs-68" style="padding:7px 2px;" onclick={() => { deskSection = "P2P"; offers.loadP2p(); }}>P2P</button>
-    <button type="button" class="seg-btn {deskSection === 'CATALOG' ? 'active' : ''} u-fs-68" style="padding:7px 2px;" onclick={() => (deskSection = "CATALOG")}>Catalog</button>
+    <button type="button" class="seg-btn {deskSection === 'CATALOG' ? 'active' : ''} u-fs-68" style="padding:7px 2px;" data-tour="desk-tab-catalog" onclick={() => (deskSection = "CATALOG")}>Catalog</button>
     <button type="button" class="seg-btn {deskSection === 'CUSTOMERS' ? 'active' : ''} u-fs-68" style="padding:7px 2px;" onclick={() => { deskSection = "CUSTOMERS"; team.loadCustomers(); }}>CRM</button>
     <button type="button" class="seg-btn {deskSection === 'VAULT' ? 'active' : ''} u-fs-68" style="padding:7px 2px;" onclick={() => { deskSection = "VAULT"; team.loadStaff(); }}>Team</button>
   </div>
 </div>
 {#if deskSection === "ORDERS"}
-  <div class="panel">
+  <div class="panel" data-tour="desk-orders">
     <div class="u-row-between u-mb-10">
       <div class="panel-head u-mb-0">Customer Orders</div>
       <button class="act-btn" onclick={() => orderStore.loadOrders()}>Refresh</button>
@@ -196,7 +196,7 @@
                 await orderStore.updateOrderStatus(o.id, "SHIPPED", { tracking_number: trackDraft, bar_serial: serialDraft, fulfillment_note: noteDraft });
                 activeOrderId = null;
               }}>Ship Order</button>
-              <button type="button" class="act-btn u-m-0 u-fs-74" style="padding:9px 6px;" onclick={async () => {
+              <button type="button" class="act-btn u-m-0 u-fs-74" data-tour="desk-complete" style="padding:9px 6px;" onclick={async () => {
                 await orderStore.updateOrderStatus(o.id, "COMPLETED", { tracking_number: trackDraft, bar_serial: serialDraft, fulfillment_note: noteDraft });
                 activeOrderId = null;
               }}>Complete Order</button>
@@ -211,7 +211,7 @@
   <P2PAdminPanel />
 {/if}
 {#if deskSection === "CATALOG"}
-  <div class="panel" bind:this={editorEl} style="scroll-margin-top: 14px; transition: box-shadow 0.3s ease; {flashForm ? 'box-shadow: 0 0 0 2px var(--amber), 0 12px 24px rgba(217, 119, 6, 0.18);' : ''}">
+  <div class="panel" data-tour="desk-add" bind:this={editorEl} style="scroll-margin-top: 14px; transition: box-shadow 0.3s ease; {flashForm ? 'box-shadow: 0 0 0 2px var(--amber), 0 12px 24px rgba(217, 119, 6, 0.18);' : ''}">
     <div class="u-row-between u-mb-10">
       <div class="panel-head u-mb-0">{editId ? `Editing: ${prodName}` : "Add New 916 / 999 Piece"}</div>
       {#if editId}

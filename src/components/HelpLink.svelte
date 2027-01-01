@@ -6,7 +6,7 @@
 </script>
 
 <div class="help-link-row">
-  <button type="button" class="help-link" onclick={() => ui.openHelp(topic)}>How it works</button>
+  <button type="button" class="help-link" onclick={() => ui.startTour(topic)}>How it works</button>
 </div>
 
 <style>

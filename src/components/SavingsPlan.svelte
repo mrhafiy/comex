@@ -17,7 +17,7 @@
 </script>
 
 {#if offer}
-  <div class="panel">
+  <div class="panel" data-tour="buy-plan">
     <div class="panel-head">Monthly Gold Savings</div>
     <div class="u-mb-12 u-fs-74 u-text-soft" style="line-height:1.4;">
       Each payment adds gold worth what you paid, at that day's price.

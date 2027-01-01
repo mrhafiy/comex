@@ -102,7 +102,7 @@
 {#if hasMonthly}
   <SavingsPlan />
 {:else}
-<div class="panel">
+<div class="panel" data-tour="buy-plan">
   <div class="u-row-between u-mb-6">
     <div class="panel-head u-mb-0">Gold Savings</div>
     <span class="tag-verified">ONE PAYMENT</span>
@@ -140,11 +140,11 @@
 {/if}
 
 <div class="panel">
-  <div class="seg-grid u-cols-2 u-mb-14">
+  <div class="seg-grid u-cols-2 u-mb-14" data-tour="buy-side">
     <button type="button" class="seg-btn {trade.tradeSide === 'BUY' ? 'active' : ''}" onclick={() => (trade.tradeSide = "BUY")}>Buy Gold</button>
     <button type="button" class="seg-btn {trade.tradeSide === 'SELL' ? 'active' : ''}" onclick={() => (trade.tradeSide = "SELL")}>Sell Back (-3%)</button>
   </div>
-  <div class="seg-grid">
+  <div class="seg-grid" data-tour="buy-qty">
     {#each [1, 10, 50, 100] as q}
       <button type="button" class="seg-btn {trade.buyQty === q ? 'active' : ''}" onclick={() => (trade.buyQty = q)}>
         {(q * 0.01).toFixed(2)}g<br /><span class="u-fs-66" style="color:#94a3b8;">{q} CMX</span>
@@ -155,7 +155,7 @@
     <span>Allocation: <strong>{(trade.buyQty * 0.01).toFixed(2)}g ({trade.buyQty} CMX)</strong></span>
     <span>Est. Value: <strong>${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</strong></span>
   </div>
-  <button class="cta-gold" onclick={() => (tradeModal = true)}>
+  <button class="cta-gold" data-tour="buy-go" onclick={() => (tradeModal = true)}>
     {trade.tradeSide === "BUY" ? `Buy ${(trade.buyQty * 0.01).toFixed(2)}g Gold` : `Sell Back ${(trade.buyQty * 0.01).toFixed(2)}g Gold`}
   </button>
 </div>
@@ -168,7 +168,7 @@
         <div class="panel-head u-mb-0">
           {trade.tradeSide === "BUY" ? "Buy Gold" : "Sell Gold"}
         </div>
-        <button class="act-btn btn-quiet" onclick={() => (tradeModal = false)}>Close</button>
+        <button class="act-btn btn-quiet" data-tour="close" onclick={() => (tradeModal = false)}>Close</button>
       </div>
 
       <div class="u-mb-10">
@@ -210,7 +210,7 @@
         <div><small>About ${estTotal.toFixed(2)} {market.fmtLocal(estTotal)}</small></div>
       </div>
 
-      <button class="cta-gold" onclick={() => { tradeModal = false; trade.handleBuy(); }}>
+      <button class="cta-gold" data-tour="trade-pay" onclick={() => { tradeModal = false; trade.handleBuy(); }}>
         {!session.pioneer ? "Sign In" : trade.tradeSide === "BUY" ? "Pay Now" : "Confirm Sale"}
       </button>
     </div>

@@ -1,5 +1,5 @@
-// The words behind every "How it works" guide. Keep them short and in shop language, and change
-// them whenever the matching screen or rule changes.
+// The questions and answers behind Help; the step-by-step guides are in tours.ts. Keep them short
+// and in shop language, and change them whenever the matching screen or rule changes.
 import rules from "../../shared/rules.json" with { type: "json" };
 
 export type HelpId = "buy" | "shop" | "p2p" | "vault" | "stores" | "desk";
@@ -8,7 +8,6 @@ export interface HelpTopic {
   id: HelpId;
   label: string;
   title: string;
-  steps: string[];
   faqs: { q: string; a: string[] }[];
 }
 
@@ -21,12 +20,6 @@ export const HELP: HelpTopic[] = [
     id: "buy",
     label: "Buy & Sell",
     title: "Buying and selling gold",
-    steps: [
-      "Sign in with Pi.",
-      "Pick how much gold you want, from 0.01g.",
-      "Tap Buy, then Pay Now, and confirm in your Pi Wallet.",
-      "Find your order in your Vault."
-    ],
     faqs: [
       { q: "What is CMXGOLD?", a: ["It's how we count your gold: 100 CMXGOLD is 1g."] },
       {
@@ -65,12 +58,6 @@ export const HELP: HelpTopic[] = [
     id: "shop",
     label: "Shop",
     title: "Getting real gold",
-    steps: [
-      "Pick a piece and tap Select.",
-      "Choose Buy with Pi, or Redeem CMXGOLD to use gold you already hold.",
-      "Choose Shop Pickup or Delivery.",
-      "Check the total, then confirm."
-    ],
     faqs: [
       { q: "What is the workmanship charge?", a: ["It's the cost of making the piece, and it's included in the price shown."] },
       {
@@ -102,12 +89,6 @@ export const HELP: HelpTopic[] = [
     id: "p2p",
     label: "P2P",
     title: "Buying from members",
-    steps: [
-      "First set up your wallet to hold CMXGOLD, in Vault under My Details.",
-      "Tap Buy on an offer.",
-      "Send the exact π shown from your Pi Wallet, with the note.",
-      "Tap Check Payment to get your gold."
-    ],
     faqs: [
       {
         q: "How do I sell my gold?",
@@ -136,11 +117,6 @@ export const HELP: HelpTopic[] = [
     id: "vault",
     label: "Vault",
     title: "Your vault",
-    steps: [
-      "Orders lists what you've bought, sold or redeemed.",
-      "My Details keeps your name, phone, address and wallet.",
-      "Rewards holds your Genesis pass and member votes."
-    ],
     faqs: [
       {
         q: "What does my order status mean?",
@@ -167,12 +143,6 @@ export const HELP: HelpTopic[] = [
     id: "stores",
     label: "Stores",
     title: "Selling as a store",
-    steps: [
-      "Tap Open Store and send your details.",
-      "Once COMEX approves you, choose a store plan.",
-      "List your pieces with their weight and workmanship.",
-      "At the counter, tap Hand Over, enter the buyer's PIN and confirm."
-    ],
     faqs: [
       { q: "When am I paid?", a: ["COMEX pays your share after the handover is confirmed.", "Your orders show Payment due, then Paid to you."] },
       { q: "What does COMEX keep?", a: ["A share of each sale, shown on your store card."] },
@@ -184,11 +154,6 @@ export const HELP: HelpTopic[] = [
     id: "desk",
     label: "Team",
     title: "Running the desk",
-    steps: [
-      "Open Orders and start with any marked Checking payment.",
-      "Confirm the money arrived before you hand over gold.",
-      "Add the bar serial or tracking number, then tap Complete Order."
-    ],
     faqs: [
       { q: "An order says Check wallet first", a: ["The gold may already have been sent.", "Look at the wallet history before you send anything."] },
       { q: "Who can tap Payment OK?", a: ["Only the owner, after checking the payment."] },

@@ -18,13 +18,13 @@
 </script>
 
 <HelpLink topic="p2p" />
-<div class="panel">
+<div class="panel" data-tour="p2p-list">
   <div class="panel-head">P2P Market</div>
   <div class="seg-grid u-cols-2 u-mb-14">
     <button type="button" class="seg-btn {offers.p2pSubTab === 'browse' ? 'active' : ''}" onclick={() => { offers.p2pSubTab = "browse"; offers.loadP2p(); }}>
       Offers ({offers.p2pList.length})
     </button>
-    <button type="button" class="seg-btn {offers.p2pSubTab === 'post' ? 'active' : ''}" onclick={() => offers.openPostForm()}>
+    <button type="button" class="seg-btn {offers.p2pSubTab === 'post' ? 'active' : ''}" data-tour="p2p-post" onclick={() => offers.openPostForm()}>
       Post Offer
     </button>
   </div>
@@ -78,10 +78,10 @@
 
         <div class="u-flex u-wrap u-gap-8">
           {#if item.status === "OPEN" && !isSellerOf(item)}
-            <button class="act-btn" onclick={() => offers.handleP2pAction(item.id, "LOCK_BUY")}>Buy</button>
+            <button class="act-btn" data-tour="p2p-buy" onclick={() => offers.handleP2pAction(item.id, "LOCK_BUY")}>Buy</button>
           {/if}
           {#if item.pay}
-            <button class="act-btn" onclick={() => offers.handleP2pAction(item.id, "CHECK_PAYMENT")}>Check Payment</button>
+            <button class="act-btn" data-tour="p2p-check" onclick={() => offers.handleP2pAction(item.id, "CHECK_PAYMENT")}>Check Payment</button>
             {#if item.status === "ESCROW_LOCKED"}
               <button class="act-btn btn-grey" onclick={() => offers.handleP2pAction(item.id, "BACK_OUT")}>Cancel</button>
               <button type="button" class="link-btn" onclick={() => offers.handleP2pAction(item.id, "MARK_PAID")}>Get Help</button>

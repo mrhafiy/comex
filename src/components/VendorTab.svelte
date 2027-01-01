@@ -211,11 +211,11 @@
         <div class="u-bold" style="font-size:1rem;">Verified Stores</div>
         <div class="u-fs-74" style="opacity:0.75;">Official goldsmiths & bullion dealers</div>
       </div>
-      <button type="button" class="act-btn u-fs-74 u-nowrap" style="padding:7px 12px;" onclick={() => (applyModal = true)}>
+      <button type="button" class="act-btn u-fs-74 u-nowrap" style="padding:7px 12px;" data-tour="store-open" onclick={() => (applyModal = true)}>
         + Open Store
       </button>
     </div>
-    <div class="seg-grid" style="grid-template-columns: repeat({isAdmin || session.isOwner ? 4 : 3}, 1fr); gap:6px; width:100%;">
+    <div class="seg-grid" data-tour="store-tabs" style="grid-template-columns: repeat({isAdmin || session.isOwner ? 4 : 3}, 1fr); gap:6px; width:100%;">
       <button type="button" class="seg-btn {subTab === 'stores' ? 'active' : ''} u-fs-74" style="padding:8px 6px;" onclick={() => (subTab = "stores")}>Stores</button>
       <button type="button" class="seg-btn {subTab === 'orders' ? 'active' : ''} u-fs-74" style="padding:8px 6px;" onclick={() => (subTab = "orders")}>Orders</button>
       <button type="button" class="seg-btn {subTab === 'seller' ? 'active' : ''} u-fs-74" style="padding:8px 6px;" onclick={() => (subTab = "seller")}>Seller</button>
@@ -340,7 +340,7 @@
                 {/if}
               </div>
               {#if o.escrow_status === "PAID_ESCROW"}
-                <button type="button" class="act-btn u-fs-70" style="justify-self:start; padding:4px 10px;" onclick={() => (pinOrderCode = o.order_code)}>Hand Over</button>
+                <button type="button" class="act-btn u-fs-70" style="justify-self:start; padding:4px 10px;" data-tour="store-handover" onclick={() => (pinOrderCode = o.order_code)}>Hand Over</button>
               {/if}
             </div>
           {:else}

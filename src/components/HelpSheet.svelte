@@ -15,10 +15,6 @@
     { size: "large", label: "A+", name: "Larger text" }
   ] as const;
 
-  function replay() {
-    ui.closeHelp();
-    ui.guideOpen = true;
-  }
 </script>
 
 {#if ui.helpOpen}
@@ -38,11 +34,7 @@
 
       {#key guide.id}
         <div class="u-mb-6 u-bold u-green" style="font-size:0.95rem;">{guide.title}</div>
-        <ol class="u-fs-82" style="margin:0 0 12px; padding-left:1.3rem; line-height:1.5;">
-          {#each guide.steps as step (step)}
-            <li>{step}</li>
-          {/each}
-        </ol>
+        <button type="button" class="cta-gold u-mb-10" onclick={() => ui.startTour(guide.id)}>Show Guide</button>
 
         {#each guide.faqs as faq (faq.q)}
           <details>
@@ -72,7 +64,7 @@
           {/each}
         </div>
       </div>
-      <button type="button" class="act-btn" onclick={replay}>Show Guide</button>
+      <button type="button" class="act-btn" onclick={() => ui.startTour("welcome")}>Welcome Tour</button>
 
       <div class="u-flex u-fs-74" style="gap:16px; margin-top:14px;">
         <a href="/contact.html">Contact Us</a>

@@ -1,5 +1,6 @@
 import type { TabId } from "../types/comex";
 import type { HelpId } from "../lib/help";
+import type { TourId } from "../lib/tours";
 
 export type TextSize = "small" | "normal" | "large";
 // The screens are sized in rem, so changing the page's base size scales them all.
@@ -13,6 +14,8 @@ class UiStore {
   /** Which guide Help shows; null follows the screen being looked at. */
   helpTopic = $state<HelpId | null>(null);
   guideOpen = $state(false);
+  /** Which picture guide is running. */
+  tour = $state<TourId>("welcome");
   textSize = $state<TextSize>("normal");
   private navigate: ((tab: TabId) => void) | null = null;
 
@@ -35,7 +38,8 @@ class UiStore {
     try {
       const size = localStorage.getItem("cmx_text_size");
       if (size === "small" || size === "large") this.setTextSize(size);
-      this.guideOpen = !localStorage.getItem("cmx_guide_seen");
+      // A shared link to an offer or store should open there, not be walked away from.
+      this.guideOpen = !localStorage.getItem("cmx_guide_seen") && ["/", "/buy"].includes(window.location.pathname);
     } catch {}
   }
   setTextSize(size: TextSize) {
@@ -43,13 +47,14 @@ class UiStore {
     document.documentElement.style.fontSize = TEXT_SCALE[size];
     try { localStorage.setItem("cmx_text_size", size); } catch {}
   }
-  openHelp(topic: HelpId) {
-    this.helpTopic = topic;
-    this.helpOpen = true;
-  }
   closeHelp() {
     this.helpOpen = false;
     this.helpTopic = null;
+  }
+  startTour(id: TourId) {
+    this.closeHelp();
+    this.tour = id;
+    this.guideOpen = true;
   }
   closeGuide() {
     this.guideOpen = false;

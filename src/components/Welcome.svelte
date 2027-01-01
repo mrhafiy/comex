@@ -1,115 +1,104 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { ui } from "../stores/ui.svelte";
-
-  type Step = {
-    title: string;
-    text: string;
-    selector: string;
-    pad?: number;
-    radius?: number;
-  };
-
-  const STEPS: Step[] = [
-    {
-      title: "Save in real gold",
-      text: "Start from 0.01g and track live gold and Pi prices right inside COMEX.",
-      selector: ".topbar",
-      pad: 6,
-      radius: 14
-    },
-    {
-      title: "Your Pi account",
-      text: "Sign in with Pi to buy gold, check your orders, and unlock holder perks.",
-      selector: ".auth-btn, .user-pill",
-      pad: 6,
-      radius: 999
-    },
-    {
-      title: "Quick navigation",
-      text: "Switch between Buy, Shop, P2P escrow, and your Vault from the bottom dock.",
-      selector: ".dock",
-      pad: 6,
-      radius: 18
-    },
-    {
-      title: "Replay the tour",
-      text: "Tap this button anytime for help, prices, or to replay this guide.",
-      selector: ".help-btn",
-      pad: 6,
-      radius: 999
-    }
-  ];
+  import { TOURS } from "../lib/tours";
+  import { bringIntoView, closeWindows, placeSpot, reveal, type Spot } from "../lib/tourDriver";
+  import type { TabId } from "../types/comex";
 
   let step = $state(0);
-  let rect = $state<{ top: number; left: number; width: number; height: number; radius: number } | null>(null);
-  const current = $derived(STEPS[step]);
-  const last = $derived(step === STEPS.length - 1);
+  let spot = $state<Spot | null>(null);
+  let busy = $state(false);
+  let cardHeight = $state(0);
+  let target: HTMLElement | null = null;
+  let home: TabId = "buy"; // where the guide was opened, to go back to
+  let turn = 0; // drops the result of a step that was closed before it appeared
+  const steps = $derived(TOURS[ui.tour]);
+  const current = $derived(steps[Math.min(step, steps.length - 1)]);
+  const last = $derived(step >= steps.length - 1);
 
   function measure() {
-    if (!ui.guideOpen || typeof document === "undefined") {
-      rect = null;
+    spot = target?.isConnected ? placeSpot(target.getBoundingClientRect(), window.innerWidth, window.innerHeight, cardHeight) : null;
+  }
+
+  // Steps whose button isn't there (signed out, no offers yet) are passed over.
+  async function show(from: number, by: 1 | -1) {
+    const mine = ++turn;
+    busy = true;
+    for (let i = from; i >= 0 && i < steps.length; i += by) {
+      const el = await reveal(steps[i], { tab: () => ui.tab, go: (tab) => ui.go(tab), alive: () => mine === turn });
+      if (mine !== turn) return;
+      if (!el) continue;
+      step = i;
+      target = el;
+      bringIntoView(el);
+      measure();
+      busy = false;
+      // Pictures and fonts can still shift the page a moment later.
+      setTimeout(() => { if (mine === turn) measure(); }, 350);
       return;
     }
-    const el = document.querySelector(current.selector) as HTMLElement | null;
-    if (!el) {
-      rect = null;
-      return;
-    }
-    const r = el.getBoundingClientRect();
-    const pad = current.pad ?? 6;
-    rect = {
-      top: Math.max(4, r.top - pad),
-      left: Math.max(4, r.left - pad),
-      width: Math.min(window.innerWidth - 8, r.width + pad * 2),
-      height: Math.min(window.innerHeight - 8, r.height + pad * 2),
-      radius: current.radius ?? 14
-    };
+    busy = false;
+    if (by === 1) close();
+    else void show(step, 1);
+  }
+
+  function close() {
+    turn++;
+    closeWindows();
+    ui.closeGuide();
+    if (ui.tab !== home) ui.go(home);
+    window.scrollTo(0, 0);
+    step = 0;
+    spot = null;
+    target = null;
+    busy = false;
   }
 
   $effect(() => {
-    void ui.guideOpen;
-    void step;
-    if (!ui.guideOpen || typeof window === "undefined") {
-      rect = null;
-      return;
-    }
-    const raf = requestAnimationFrame(measure);
+    if (!ui.guideOpen) return;
+    void ui.tour;
+    untrack(() => {
+      home = ui.tab;
+      step = 0;
+      spot = null;
+      void show(0, 1);
+    });
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
-      cancelAnimationFrame(raf);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
   });
-
-  function close() {
-    ui.closeGuide();
-    step = 0;
-  }
 </script>
 
 {#if ui.guideOpen}
   <div class="tour-root" role="presentation">
-    {#if rect}
+    {#if spot}
       <div
         class="tour-spotlight"
-        style={`top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;border-radius:${rect.radius}px;`}
+        style={`top:${spot.top}px;left:${spot.left}px;width:${spot.width}px;height:${spot.height}px;`}
         aria-hidden="true"
       ></div>
+      {#if spot.arrow}
+        <div class={["tour-arrow", spot.cardOnTop && "down"]} style={`top:${spot.arrow.top}px;left:${spot.arrow.left}px;`} aria-hidden="true">
+          <svg width="28" height="32" viewBox="0 0 28 32"><path d="M14 2 26 16h-7v14H9V16H2Z" fill="#fbbf24" stroke="#78350f" stroke-width="1.5" stroke-linejoin="round" /></svg>
+        </div>
+      {/if}
     {:else}
       <div class="tour-backdrop" aria-hidden="true"></div>
     {/if}
 
     <div
-      class={["tour-card", current.selector === ".dock" && "above-dock"]}
+      class={["tour-card", spot?.cardOnTop && "on-top"]}
+      bind:clientHeight={cardHeight}
       role="dialog"
       aria-modal="true"
-      aria-label="Welcome guide"
+      aria-label="Guide"
     >
       <div class="tour-head">
         <div class="tour-dots" aria-hidden="true">
-          {#each STEPS as s, i (s.title)}
+          {#each steps as s, i (s.title)}
             <span class={["tour-dot", i === step && "active"]}></span>
           {/each}
         </div>
@@ -121,9 +110,9 @@
 
       <div class="tour-actions">
         {#if step > 0}
-          <button type="button" class="tour-back" onclick={() => (step -= 1)}>‹ Back</button>
+          <button type="button" class="tour-back" disabled={busy} onclick={() => show(step - 1, -1)}>‹ Back</button>
         {/if}
-        <button type="button" class="tour-next" onclick={() => (last ? close() : (step += 1))}>
+        <button type="button" class="tour-next" disabled={busy} onclick={() => (last ? close() : show(step + 1, 1))}>
           {last ? "Done" : "Next ›"}
         </button>
       </div>
@@ -135,7 +124,7 @@
   .tour-root {
     position: fixed;
     inset: 0;
-    z-index: 1200;
+    z-index: 10000; /* above open windows, which the guide also walks through */
     pointer-events: auto;
   }
   .tour-backdrop {
@@ -146,19 +135,19 @@
   .tour-spotlight {
     position: fixed;
     box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.62);
-    border: 2px solid rgba(251, 191, 36, 0.85);
+    border: 3px solid #fbbf24;
+    border-radius: 14px;
     transition:
       top 220ms ease,
       left 220ms ease,
       width 220ms ease,
-      height 220ms ease,
-      border-radius 220ms ease;
+      height 220ms ease;
     pointer-events: none;
   }
   .tour-card {
     position: fixed;
     left: 50%;
-    bottom: max(16px, env(safe-area-inset-bottom));
+    bottom: max(28px, env(safe-area-inset-bottom)); /* clear of the phone's own buttons */
     transform: translateX(-50%);
     width: min(calc(100vw - 24px), 420px);
     background: #fffdf8;
@@ -168,8 +157,33 @@
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
     border: 1px solid var(--line);
   }
-  .tour-card.above-dock {
-    bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
+  .tour-card.on-top {
+    top: max(12px, env(safe-area-inset-top));
+    bottom: auto;
+  }
+  .tour-arrow {
+    position: fixed;
+    width: 28px;
+    height: 32px;
+    pointer-events: none;
+    animation: tour-nudge 0.9s ease-in-out infinite alternate;
+  }
+  .tour-arrow.down svg {
+    transform: rotate(180deg);
+  }
+  @keyframes tour-nudge {
+    to {
+      translate: 0 5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tour-arrow {
+      animation: none;
+    }
+  }
+  .tour-back:disabled,
+  .tour-next:disabled {
+    opacity: 0.6;
   }
   .tour-head {
     display: flex;

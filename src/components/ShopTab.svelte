@@ -55,8 +55,8 @@
 </script>
 
 <div class="u-grid-2 u-gap-6 u-mb-10" style="background:#efe7d6; padding:4px; border-radius:10px;">
-  <button type="button" class="seg-btn {shopView === 'boutique' ? 'active' : ''} u-fs-76" style="padding:7px;" onclick={() => (shopView = "boutique")}>Boutique</button>
-  <button type="button" class="seg-btn {shopView === 'vendors' ? 'active' : ''} u-fs-76" style="padding:7px;" onclick={() => (shopView = "vendors")}>Vendors ({shop.verifiedVendors.length})</button>
+  <button type="button" class="seg-btn {shopView === 'boutique' ? 'active' : ''} u-fs-76" style="padding:7px;" data-tour="shop-boutique" onclick={() => (shopView = "boutique")}>Boutique</button>
+  <button type="button" class="seg-btn {shopView === 'vendors' ? 'active' : ''} u-fs-76" style="padding:7px;" data-tour="shop-vendors" onclick={() => (shopView = "vendors")}>Vendors ({shop.verifiedVendors.length})</button>
 </div>
 
 <HelpLink topic={shopView === "vendors" ? "stores" : "shop"} />
@@ -138,7 +138,7 @@
               <span class="u-muted">≈ ${(item.cmx * market.unitUsd + item.fee).toFixed(2)} {market.fmtLocal(item.cmx * market.unitUsd + item.fee)} (incl. ${item.fee} upah)</span>
             </div>
           </div>
-          <button class="act-btn u-noshrink u-nowrap" style="padding:10px 14px;" onclick={() => openCheckout(item)}>Select</button>
+          <button class="act-btn u-noshrink u-nowrap" style="padding:10px 14px;" data-tour="shop-select" onclick={() => openCheckout(item)}>Select</button>
         </div>
       </div>
     {/each}
@@ -155,9 +155,9 @@
             Sold by: {(shop.selectedPiece as any).vendor_name ? `${(shop.selectedPiece as any).vendor_name} • Protected by a 6-digit code` : "COMEX Official Vault"}
           </div>
         </div>
-        <button class="act-btn btn-quiet" onclick={() => (checkoutOpen = false)}>Close</button>
+        <button class="act-btn btn-quiet" data-tour="close" onclick={() => (checkoutOpen = false)}>Close</button>
       </div>
-      <div class="seg-grid u-cols-2 u-gap-8 u-mb-12">
+      <div class="seg-grid u-cols-2 u-gap-8 u-mb-12" data-tour="checkout-pay">
         <button type="button" class="seg-btn {shop.shopPayMode === 'REDEEM_CMX' ? 'active' : ''}" onclick={() => (shop.shopPayMode = "REDEEM_CMX")}>
           Redeem CMXGOLD
         </button>
@@ -165,7 +165,7 @@
           Buy with Pi
         </button>
       </div>
-      <div class="seg-grid u-cols-2 u-gap-8 u-mb-14">
+      <div class="seg-grid u-cols-2 u-gap-8 u-mb-14" data-tour="checkout-way">
         <button type="button" class="seg-btn {shop.fulfillMode === 'COUNTER_PICKUP' ? 'active' : ''}" onclick={() => (shop.fulfillMode = "COUNTER_PICKUP")}>
           Shop Pickup
         </button>
@@ -235,7 +235,7 @@
       {#if session.pioneer && shop.passOnly}
         <div class="u-mb-8 u-fs-74 u-gold">For Genesis pass holders only.</div>
       {/if}
-      <button class="cta-gold" disabled={Boolean(session.pioneer) && shop.passOnly} onclick={() => { checkoutOpen = false; shop.handleShopCheckout(); }}>
+      <button class="cta-gold" data-tour="checkout-confirm" disabled={Boolean(session.pioneer) && shop.passOnly} onclick={() => { checkoutOpen = false; shop.handleShopCheckout(); }}>
         {!session.pioneer ? "Sign In" : shop.shopPayMode === "REDEEM_CMX" ? "Redeem" : "Pay Now"}
       </button>
     </div>
