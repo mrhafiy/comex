@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpLink from "./HelpLink.svelte";
   import { whenText } from "../lib/labels";
   import { onMount } from "svelte";
   import { session } from "../stores/session.svelte";
@@ -95,6 +96,7 @@
 </script>
 
 <QrScanner />
+<HelpLink topic="desk" />
 <div class="panel" style="padding: 14px;">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
     <div>

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { orderView, offerLabel, pickupLabel, activityView, whenText } from "../src/lib/labels.ts";
+import { HELP, helpTopics, helpForScreen } from "../src/lib/help.ts";
 
 const code = /_|[A-Z]{3,}/;
 const ORDER_STATUSES = ["AWAITING_PAYMENT_CHECK", "PENDING", "SHIPPED", "COMPLETED", "CANCELLED"];
@@ -54,4 +55,12 @@ test("an order's date and time follow the visitor's own place", () => {
   assert.match(whenText(at, "en-GB", "Asia/Tokyo"), /30 Dec 2026.*8:30/);
   assert.equal(whenText(undefined), "");
   assert.equal(whenText("not a date"), "");
+});
+
+test("the help guides cover each screen in shop words, and the team guide is for the team", () => {
+  for (const screen of ["buy", "shop", "p2p", "vault", "desk"]) assert.equal(helpForScreen(screen), screen);
+  assert.ok(!helpTopics(false).some((t) => t.id === "desk"));
+  assert.ok(helpTopics(true).some((t) => t.id === "desk"));
+  const words = HELP.flatMap((t) => [t.label, t.title, ...t.steps, ...t.faqs.flatMap((f) => [f.q, ...f.a])]).join(" ");
+  assert.doesNotMatch(words, /\b(mint|burn|escrow|blockchain|on-chain|smart contract|ledger|transaction|authenticate|execute|payload|sync)\w*|_|undefined|NaN/i);
 });

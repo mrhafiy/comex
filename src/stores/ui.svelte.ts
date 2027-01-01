@@ -1,4 +1,5 @@
 import type { TabId } from "../types/comex";
+import type { HelpId } from "../lib/help";
 
 export type TextSize = "small" | "normal" | "large";
 // The screens are sized in rem, so changing the page's base size scales them all.
@@ -9,6 +10,8 @@ class UiStore {
   notice = $state("");
   comexPopUpEvent = $state(false);
   helpOpen = $state(false);
+  /** Which guide Help shows; null follows the screen being looked at. */
+  helpTopic = $state<HelpId | null>(null);
   guideOpen = $state(false);
   textSize = $state<TextSize>("normal");
   private navigate: ((tab: TabId) => void) | null = null;
@@ -39,6 +42,14 @@ class UiStore {
     this.textSize = size;
     document.documentElement.style.fontSize = TEXT_SCALE[size];
     try { localStorage.setItem("cmx_text_size", size); } catch {}
+  }
+  openHelp(topic: HelpId) {
+    this.helpTopic = topic;
+    this.helpOpen = true;
+  }
+  closeHelp() {
+    this.helpOpen = false;
+    this.helpTopic = null;
   }
   closeGuide() {
     this.guideOpen = false;

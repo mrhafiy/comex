@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpLink from "./HelpLink.svelte";
   import CopyButton from "./CopyButton.svelte";
   import { session } from "../stores/session.svelte";
   import { market } from "../stores/market.svelte";
@@ -58,6 +59,7 @@
   <button type="button" class="seg-btn {shopView === 'vendors' ? 'active' : ''}" style="padding:7px;font-size:0.76rem;" onclick={() => (shopView = "vendors")}>Vendors ({shop.verifiedVendors.length})</button>
 </div>
 
+<HelpLink topic={shopView === "vendors" ? "stores" : "shop"} />
 {#if shopView === "vendors"}
   <VendorTab />
 {:else}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HelpLink from "./HelpLink.svelte";
   import { ui } from "../stores/ui.svelte";
   import { session } from "../stores/session.svelte";
   import { market } from "../stores/market.svelte";
@@ -31,6 +32,7 @@
   );
 </script>
 
+<HelpLink topic="vault" />
 {#if session.pioneer}
   <User />
 
