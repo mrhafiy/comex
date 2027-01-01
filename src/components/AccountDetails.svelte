@@ -24,6 +24,8 @@
     address = session.profile.shipping_address || "";
     wallet = session.wallet || session.profile.wallet_pubkey || "";
     ready = true;
+    // So a wallet that can't hold gold yet shows how to set it up, without saving first.
+    if (/^G[A-Z2-7]{55}$/.test(session.wallet.trim())) await session.checkTrustline();
   }
   onMount(load);
 
@@ -47,9 +49,9 @@
 <div class="panel">
   <div class="panel-head">My Details</div>
   {#if failed}
-    <div style="font-size:0.8rem;color:#78716c;">Something went wrong. <button type="button" class="link-btn" onclick={load}>Try again</button></div>
+    <div class="u-fs-80 u-muted">Something went wrong. <button type="button" class="link-btn" onclick={load}>Try again</button></div>
   {:else if !ready}
-    <div style="font-size:0.8rem;color:#78716c;">Loading...</div>
+    <div class="u-fs-80 u-muted">Loading...</div>
   {:else}
     <label for="me-name">Full name</label>
     <input id="me-name" bind:value={fullName} placeholder="Name on your ID" autocomplete="name" />

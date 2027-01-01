@@ -23,7 +23,7 @@
   type="button"
   onclick={doCopy}
   title="Copy wallet address"
-  style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:7px;border:1px solid {copied ? '#065f46' : '#d6cbb5'};background:{copied ? '#ecfdf5' : '#fffdf9'};color:{copied ? '#065f46' : '#78350f'};font-size:0.68rem;font-weight:700;cursor:pointer;vertical-align:middle;margin-left:4px;"
+  style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:7px;border:1px solid {copied ? 'var(--green-soft)' : 'var(--line-strong)'};background:{copied ? 'var(--green-tint)' : '#fffdf9'};color:{copied ? 'var(--green-soft)' : '#78350f'};font-size:0.68rem;font-weight:700;cursor:pointer;vertical-align:middle;margin-left:4px;"
 >
   {#if copied}
     <span>✓ Copied</span>

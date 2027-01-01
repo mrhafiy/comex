@@ -162,11 +162,11 @@
     transform: translateX(-50%);
     width: min(calc(100vw - 24px), 420px);
     background: #fffdf8;
-    color: #1c1917;
+    color: var(--ink);
     border-radius: 20px;
     padding: 18px 18px 16px;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
-    border: 1px solid #e7dec8;
+    border: 1px solid var(--line);
   }
   .tour-card.above-dock {
     bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
@@ -186,17 +186,17 @@
     width: 6px;
     height: 6px;
     border-radius: 999px;
-    background: #d6cbb5;
+    background: var(--line-strong);
     transition: width 200ms ease, background 200ms ease;
   }
   .tour-dot.active {
     width: 22px;
-    background: #065f46;
+    background: var(--green-soft);
   }
   .tour-skip {
     background: none;
     border: none;
-    color: #57534e;
+    color: var(--text-soft);
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
@@ -206,12 +206,12 @@
     font-size: 1.05rem;
     font-weight: 700;
     margin: 0 0 4px;
-    color: #064e3b;
+    color: var(--green);
   }
   .tour-text {
     font-size: 0.86rem;
     line-height: 1.45;
-    color: #44403c;
+    color: var(--ink-soft);
     margin: 0 0 16px;
   }
   .tour-actions {
@@ -220,8 +220,8 @@
   }
   .tour-back {
     background: #f5efe0;
-    color: #1c1917;
-    border: 1px solid #d6cbb5;
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
     border-radius: 12px;
     padding: 11px 16px;
     font-size: 0.88rem;
@@ -230,8 +230,8 @@
   }
   .tour-next {
     flex: 1;
-    background: #065f46;
-    color: #fef3c7;
+    background: var(--green-soft);
+    color: var(--gold-tint);
     border: none;
     border-radius: 12px;
     padding: 11px 16px;

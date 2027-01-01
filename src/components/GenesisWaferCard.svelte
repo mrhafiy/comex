@@ -100,24 +100,24 @@
   }
 </script>
 
-<div class="panel" style="background: linear-gradient(135deg, #064e3b 0%, #022c22 100%); color: #fef3c7; border-color: #b45309; margin-top: 12px;">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+<div class="panel u-mt-12 u-gold-tint" style="background:linear-gradient(135deg, var(--green) 0%, var(--green-deep) 100%); border-color:var(--gold);">
+  <div class="u-row-between u-mb-10">
     <div>
-      <div style="font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: #fde68a;">Genesis 3.14K Wafer Pass</div>
-      <div style="font-size: 0.98rem; font-weight: 700; color: #fff;">NO. {serial} / 3,140</div>
+      <div class="u-fs-68 u-upper u-gold-soft" style="letter-spacing:0.12em;">Genesis 3.14K Wafer Pass</div>
+      <div class="u-bold" style="font-size:0.98rem; color:#fff;">NO. {serial} / 3,140</div>
     </div>
-    <div style="display: flex; align-items: center; gap: 6px;">
-      <span class="tag-verified" style="background: rgba(251, 191, 36, 0.2); color: #fde68a; border: 1px solid #d97706; white-space: nowrap;">3,140 EDITION</span>
-      <button type="button" onclick={() => (showInfo = !showInfo)} style="width: 20px; height: 20px; border-radius: 999px; border: 1px solid #d97706; background: rgba(251, 191, 36, 0.15); color: #fde68a; font-size: 0.7rem; font-weight: 700; cursor: pointer;">?</button>
+    <div class="u-flex u-items-center u-gap-6">
+      <span class="tag-verified u-nowrap u-gold-soft" style="background:rgba(251, 191, 36, 0.2); border:1px solid var(--amber);">3,140 EDITION</span>
+      <button type="button" onclick={() => (showInfo = !showInfo)} class="u-fs-70 u-bold u-gold-soft" style="width:20px; height:20px; border-radius:999px; border:1px solid var(--amber); background:rgba(251, 191, 36, 0.15); cursor:pointer;">?</button>
     </div>
   </div>
   {#if showInfo}
-    <div style="font-size: 0.68rem; color: #fde68a; background: rgba(2, 44, 34, 0.85); border: 1px solid rgba(217, 119, 6, 0.5); border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; line-height: 1.4;">
+    <div class="u-mb-10 u-fs-68 u-gold-soft" style="background:rgba(2, 44, 34, 0.85); border:1px solid rgba(217, 119, 6, 0.5); border-radius:6px; padding:6px 8px; line-height:1.4;">
       Your key to member perks. It is not gold or an investment, and perks stay while the pass is in your wallet.
     </div>
   {/if}
-  <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-    <svg viewBox="0 0 240 320" width="108" height="144" shape-rendering="crispEdges" style="border-radius: 8px; border: 1px solid #d97706; flex-shrink: 0;">
+  <div class="u-flex u-items-center u-wrap u-gap-12">
+    <svg viewBox="0 0 240 320" width="108" height="144" shape-rendering="crispEdges" class="u-noshrink" style="border-radius:8px; border:1px solid var(--amber);">
       <rect width="240" height="320" rx="12" fill="#064E3B" stroke="#F59E0B" stroke-width="6"/>
       <rect x="14" y="14" width="212" height="292" fill="none" stroke="#FBBF24" stroke-width="3" stroke-dasharray="4 2"/>
       <text x="120" y="48" fill="#FDE68A" font-family="monospace" font-size="22" font-weight="bold" text-anchor="middle">COMEX</text>
@@ -130,22 +130,22 @@
       <rect x="74" y="252" width="92" height="26" rx="4" fill="#FBBF24" stroke="#92400E" stroke-width="2"/>
       <text x="120" y="269" fill="#451A03" font-family="monospace" font-size="12" font-weight="bold" text-anchor="middle">NO. {serial}</text>
     </svg>
-    <div style="flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 8px;">
-      <div style="font-size: 0.76rem; font-weight: 600; color: #fde68a;">
+    <div class="u-flex u-gap-8" style="flex:1; min-width:190px; flex-direction:column;">
+      <div class="u-fs-76 u-semibold u-gold-soft">
         {ownedIds.length ? "Your member perks" : "Unlock member perks"}
         {#if ownedIds.length > 0}
-          <span style="margin-left: 6px; font-size: 0.65rem; background: rgba(16,185,129,0.25); color: #a7f3d0; padding: 2px 6px; border-radius: 4px;">YOURS ({ownedIds.map((id) => "#" + padded(id)).join(", ")})</span>
+          <span class="u-fs-65" style="margin-left:6px; background:rgba(16,185,129,0.25); color:#a7f3d0; padding:2px 6px; border-radius:4px;">YOURS ({ownedIds.map((id) => "#" + padded(id)).join(", ")})</span>
         {/if}
       </div>
-      <ul style="margin: 0; padding-left: 16px; font-size: 0.7rem; line-height: 1.5; color: #fef3c7;">
+      <ul class="u-m-0 u-fs-70 u-gold-tint" style="padding-left:16px; line-height:1.5;">
         {#each perks as perk}<li>{perk}</li>{/each}
       </ul>
       {#if session.passPending}
-        <div style="font-size: 0.7rem; color: #fde68a;">You've paid for a pass that isn't ready yet.</div>
-        <button type="button" onclick={finishPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Loading..." : "Finish My Pass"}</button>
+        <div class="u-fs-70 u-gold-soft">You've paid for a pass that isn't ready yet.</div>
+        <button type="button" onclick={finishPass} disabled={busy} class="gold-wide-btn">{busy ? "Loading..." : "Finish My Pass"}</button>
       {:else}
-        <div style="font-size: 0.7rem; color: #fde68a;">{mintPricePi.toLocaleString()} π, paid once</div>
-        <button type="button" onclick={mintPass} disabled={busy} style="width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #fbbf24; background: linear-gradient(135deg, #f59e0b, #d97706); color: #1c1917; font-weight: 800; font-size: 0.76rem; cursor: pointer;">{busy ? "Loading..." : "Get Pass"}</button>
+        <div class="u-fs-70 u-gold-soft">{mintPricePi.toLocaleString()} π, paid once</div>
+        <button type="button" onclick={mintPass} disabled={busy} class="gold-wide-btn">{busy ? "Loading..." : "Get Pass"}</button>
       {/if}
       {#if statusMsg}
         <div style="font-size: 0.72rem; padding: 6px 8px; border-radius: 6px; background: {statusOk ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}; color: {statusOk ? '#a7f3d0' : '#fecaca'}; border: 1px solid {statusOk ? '#10b981' : '#ef4444'};">{statusMsg}</div>

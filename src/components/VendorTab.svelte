@@ -205,61 +205,60 @@
 </script>
 
 <div class="card">
-  <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+  <div class="u-flex u-column u-gap-10 u-mb-14">
+    <div class="u-row-between u-gap-8">
       <div>
-        <div style="font-weight:700; font-size:1rem;">Verified Stores</div>
-        <div style="font-size:0.74rem; opacity:0.75;">Official goldsmiths & bullion dealers</div>
+        <div class="u-bold" style="font-size:1rem;">Verified Stores</div>
+        <div class="u-fs-74" style="opacity:0.75;">Official goldsmiths & bullion dealers</div>
       </div>
-      <button type="button" class="act-btn" style="padding:7px 12px; font-size:0.74rem; white-space:nowrap;" onclick={() => (applyModal = true)}>
+      <button type="button" class="act-btn u-fs-74 u-nowrap" style="padding:7px 12px;" onclick={() => (applyModal = true)}>
         + Open Store
       </button>
     </div>
     <div class="seg-grid" style="grid-template-columns: repeat({isAdmin || session.isOwner ? 4 : 3}, 1fr); gap:6px; width:100%;">
-      <button type="button" class="seg-btn {subTab === 'stores' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "stores")}>Stores</button>
-      <button type="button" class="seg-btn {subTab === 'orders' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "orders")}>Orders</button>
-      <button type="button" class="seg-btn {subTab === 'seller' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "seller")}>Seller</button>
+      <button type="button" class="seg-btn {subTab === 'stores' ? 'active' : ''} u-fs-74" style="padding:8px 6px;" onclick={() => (subTab = "stores")}>Stores</button>
+      <button type="button" class="seg-btn {subTab === 'orders' ? 'active' : ''} u-fs-74" style="padding:8px 6px;" onclick={() => (subTab = "orders")}>Orders</button>
+      <button type="button" class="seg-btn {subTab === 'seller' ? 'active' : ''} u-fs-74" style="padding:8px 6px;" onclick={() => (subTab = "seller")}>Seller</button>
       {#if isAdmin || session.isOwner}
-        <button type="button" class="seg-btn {subTab === 'review' ? 'active' : ''}" style="padding:8px 6px; font-size:0.74rem;" onclick={() => (subTab = "review")}>Admin</button>
+        <button type="button" class="seg-btn {subTab === 'review' ? 'active' : ''} u-fs-74" style="padding:8px 6px;" onclick={() => (subTab = "review")}>Admin</button>
       {/if}
     </div>
   </div>
 
   {#if subTab === "stores"}
-    <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+    <div class="u-flex u-mb-8" style="justify-content:flex-end;">
       <button
         type="button"
-        class="act-btn"
-        style="padding:5px 10px; font-size:0.72rem;"
+        class="act-btn btn-sm"
         onclick={() => (showStoreMap = !showStoreMap)}
       >
         {showStoreMap ? "Hide Map" : "Show Map"}
       </button>
     </div>
     {#if showStoreMap}
-      <div style="margin-bottom:10px;">
+      <div class="u-mb-10">
         <ShowroomMap {stores} height="220px" />
       </div>
     {/if}
     {#if stores.length === 0}
-      <div style="padding:14px; border:1px dashed rgba(255,255,255,0.18); border-radius:10px; font-size:0.82rem;">
+      <div class="dark-empty">
         No verified stores listed yet. Tap <b>Open Store</b> to register your shop.
       </div>
     {:else}
-      <div style="display:grid; gap:10px;">
+      <div class="u-grid u-gap-10">
         {#each stores as s}
           <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div style="font-weight:700;">{s.shop_name}</div>
-              <span style="font-size:0.68rem; padding:2px 8px; border-radius:99px; background:rgba(217,119,6,0.2); color:#fde68a;">
+            <div class="u-row-between">
+              <div class="u-bold">{s.shop_name}</div>
+              <span class="gold-chip">
                 {s.vendor_type === "BULLION_999" ? "999 Bullion" : "916 Jewellery"}
               </span>
             </div>
-            <div style="font-size:0.75rem; opacity:0.8; margin-top:4px;">
+            <div class="u-mt-4 u-fs-75" style="opacity:0.8;">
               Seller @{s.owner_pi_username} • Fee {(Number(s.commission_bps || 350) / 100).toFixed(1)}%
             </div>
             {#if s.branches?.length}
-              <div style="font-size:0.72rem; opacity:0.7; margin-top:4px;">
+              <div class="u-mt-4 u-fs-72" style="opacity:0.7;">
                 Branch: {s.branches.at(0).branch_name} ({s.branches.at(0).address_label})
               </div>
             {/if}
@@ -268,30 +267,30 @@
       </div>
     {/if}
   {:else if subTab === "orders"}
-    <div style="display:grid; gap:10px;">
+    <div class="u-grid u-gap-10">
       {#if myOrders.length === 0}
-        <div style="padding:14px; border:1px dashed rgba(255,255,255,0.18); border-radius:10px; font-size:0.82rem;">
+        <div class="dark-empty">
           No store orders yet.
         </div>
       {:else}
         {#each myOrders as o}
-          <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:6px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div style="font-weight:700;">{o.item_name}</div>
-              <span style="font-size:0.68rem; padding:2px 8px; border-radius:99px; background:rgba(217,119,6,0.2); color:#fde68a;">{pickupLabel(o.escrow_status)}</span>
+          <div class="u-grid u-gap-6" style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px;">
+            <div class="u-row-between">
+              <div class="u-bold">{o.item_name}</div>
+              <span class="gold-chip">{pickupLabel(o.escrow_status)}</span>
             </div>
-            <div style="font-size:0.75rem; opacity:0.8;">{o.order_code} • {o.vendor_name} • {Number(o.gross_pi).toFixed(4)} π</div>
-            <div style="font-size:0.7rem; opacity:0.65;">{whenText(o.created_at)}</div>
+            <div class="u-fs-75" style="opacity:0.8;">{o.order_code} • {o.vendor_name} • {Number(o.gross_pi).toFixed(4)} π</div>
+            <div class="u-fs-70" style="opacity:0.65;">{whenText(o.created_at)}</div>
             {#if savedPins[o.order_code] && o.escrow_status === "PAID_ESCROW"}
-              <div style="padding:8px; border-radius:8px; background:rgba(16,185,129,0.15); font-size:0.8rem; font-weight:700; color:#6ee7b7;">
+              <div class="u-fs-80 u-bold" style="padding:8px; border-radius:8px; background:rgba(16,185,129,0.15); color:#6ee7b7;">
                 Pickup PIN: {savedPins[o.order_code]}
               </div>
             {/if}
             {#if o.escrow_status === "PAID_ESCROW"}
-              <button type="button" class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => newPin(o.order_code)}>
+              <button type="button" class="auth-btn btn-sm" onclick={() => newPin(o.order_code)}>
                 New PIN
               </button>
-              <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => (disputeCode = o.order_code)}>
+              <button class="auth-btn btn-sm" onclick={() => (disputeCode = o.order_code)}>
                 Report Issue
               </button>
             {/if}
@@ -299,8 +298,8 @@
         {/each}
       {/if}
       {#if disputeCode}
-        <div style="padding:12px; border:1px solid rgba(239,68,68,0.4); border-radius:10px; display:grid; gap:8px;">
-          <div style="font-weight:700; font-size:0.84rem;">Report Issue ({disputeCode})</div>
+        <div class="u-grid u-gap-8" style="padding:12px; border:1px solid rgba(239,68,68,0.4); border-radius:10px;">
+          <div class="u-fs-84 u-bold">Report Issue ({disputeCode})</div>
           <input class="input" placeholder="Uncut Unboxing Video Link" bind:value={disputeVideo} />
           <input class="input" placeholder="Describe issue (seal/weight)" bind:value={disputeNote} />
           <button
@@ -318,18 +317,18 @@
 
   {:else if subTab === "seller"}
     {#if myStores.length === 0}
-      <div style="padding:14px; border:1px dashed rgba(255,255,255,0.18); border-radius:10px; font-size:0.82rem;">
+      <div class="dark-empty">
         You don't have an active store yet. Tap <b>Open Store</b> to apply.
       </div>
     {:else}
-      <div style="display:grid; gap:12px;">
+      <div class="u-grid u-gap-12">
         <SelectSheet title="Active Store" bind:value={activeVendorId} options={myStores.map((v: any) => ({ value: v.id, label: v.shop_name, sub: STORE_STATE[v.status] || "" }))} />
 
-        <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
-          <div style="font-weight:700; font-size:0.86rem;">Store Orders</div>
+        <div class="dark-card">
+          <div class="item-title">Store Orders</div>
           {#each storeData.orders as o}
-            <div style="padding:8px 0; border-top:1px solid #d6cbb5; font-size:0.76rem; display:grid; gap:3px;">
-              <div style="display:flex; justify-content:space-between; gap:8px;">
+            <div class="u-grid u-fs-76" style="padding:8px 0; border-top:1px solid var(--line-strong); gap:3px;">
+              <div class="u-flex u-between u-gap-8">
                 <b>{o.item_name}</b>
                 <span>{o.fulfillment_mode === "DELIVERY" && o.escrow_status === "PAID_ESCROW" ? "Paid · delivery" : pickupLabel(o.escrow_status)}</span>
               </div>
@@ -341,28 +340,28 @@
                 {/if}
               </div>
               {#if o.escrow_status === "PAID_ESCROW"}
-                <button type="button" class="act-btn" style="justify-self:start; padding:4px 10px; font-size:0.7rem;" onclick={() => (pinOrderCode = o.order_code)}>Hand Over</button>
+                <button type="button" class="act-btn u-fs-70" style="justify-self:start; padding:4px 10px;" onclick={() => (pinOrderCode = o.order_code)}>Hand Over</button>
               {/if}
             </div>
           {:else}
-            <div style="font-size:0.76rem; opacity:0.75;">No records yet.</div>
+            <div class="u-fs-76" style="opacity:0.75;">No records yet.</div>
           {/each}
         </div>
 
         {#if manages}
-        <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
-          <div style="font-weight:700; font-size:0.86rem;">Add Product</div>
+        <div class="dark-card">
+          <div class="item-title">Add Product</div>
           <input class="input" placeholder="Item Name (e.g. 2g 916 Ring)" bind:value={prodName} />
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+          <div class="u-grid-2 u-gap-6">
             <SelectSheet title="Gold Purity" bind:value={prodPurity} options={[{ value: "999 (24K)", label: "999 (24K)" }, { value: "916 (22K)", label: "916 (22K)" }, { value: "750 (18K)", label: "750 (18K)" }]} />
             <SelectSheet title="Category" bind:value={prodCategory} options={[{ value: "JEWELLERY", label: "JEWELLERY" }, { value: "BULLION", label: "BULLION" }]} />
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+          <div class="u-grid-2 u-gap-6">
             <input class="input" type="number" step="0.1" placeholder="Weight (g)" bind:value={prodGrams} />
             <input class="input" type="number" step="1" placeholder="Workmanship (USD)" bind:value={prodFee} />
           </div>
           <input class="input" placeholder="Bar Serial (optional)" bind:value={prodSerial} />
-          <label style="font-size:0.76rem; display:flex; align-items:center; gap:6px;">
+          <label class="u-flex u-items-center u-gap-6 u-fs-76">
             <input type="checkbox" bind:checked={prodReqNft} /> Ask COMEX to check it first
           </label>
           <button
@@ -388,8 +387,8 @@
         </div>
         {/if}
 
-        <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
-          <div style="font-weight:700; font-size:0.86rem;">Verify Pickup PIN</div>
+        <div class="dark-card">
+          <div class="item-title">Verify Pickup PIN</div>
           <input class="input" placeholder="Order Code (e.g. ESC-1A2B3C)" bind:value={pinOrderCode} />
           <input class="input" placeholder="6-Digit Buyer PIN" maxlength="6" bind:value={pinDigits} />
           <button
@@ -401,23 +400,23 @@
         </div>
 
         {#if owns}
-        <div style="padding:12px; border:1px solid #d6cbb5; border-radius:10px; display:grid; gap:8px;">
-          <div style="font-weight:700; font-size:0.86rem;">Store Plan (Lower Fee)</div>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+        <div class="u-grid u-gap-8" style="padding:12px; border:1px solid var(--line-strong); border-radius:10px;">
+          <div class="item-title">Store Plan (Lower Fee)</div>
+          <div class="u-grid-3 u-gap-6">
             {#each SELLER_PLANS as sp}
               <button
                 type="button"
                 onclick={() => (sellerPlanId = sp.id)}
-                style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? '#d97706' : '#d6cbb5'}; background:{sellerPlanId === sp.id ? '#fef3c7' : '#faf6ee'}; color:#1c1917;"
+                style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? 'var(--amber)' : 'var(--line-strong)'}; background:{sellerPlanId === sp.id ? 'var(--gold-tint)' : 'var(--ivory)'}; color:var(--ink);"
               >
-                <div style="font-weight:700; font-size:0.75rem;">{sp.name}</div>
-                <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{planPrice(sp)}</div>
-                <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee</div>
+                <div class="u-fs-75 u-bold">{sp.name}</div>
+                <div class="u-fs-72 u-bold u-green">{planPrice(sp)}</div>
+                <div class="u-fs-65" style="opacity:0.8;">{sp.feePct} fee</div>
               </button>
             {/each}
           </div>
           {#if storePlan}
-            <div style="font-size:0.76rem;">
+            <div class="u-fs-76">
               {storePlan.pricePi} π plan •
               {#if storePlan.endsAt * 1000 <= Date.now()}Renewal due{:else if storePlan.autoRenew}Renews {dayText(storePlan.endsAt)}{:else}Ends {dayText(storePlan.endsAt)}{/if}
             </div>
@@ -431,7 +430,7 @@
             {/if}
           {:else}
             {#if paidUntil > Date.now()}
-              <div style="font-size:0.76rem;">Lower fee until {dayText(paidUntil / 1000)}</div>
+              <div class="u-fs-76">Lower fee until {dayText(paidUntil / 1000)}</div>
             {/if}
             <button class="auth-btn" disabled={subs.busy} onclick={choosePlan}>{subs.busy ? "Loading..." : "Choose Plan"}</button>
           {/if}
@@ -440,16 +439,16 @@
         {/if}
 
         {#if manages}
-        <div style="padding:12px; border:1px solid rgba(255,255,255,0.14); border-radius:10px; display:grid; gap:8px;">
-          <div style="font-weight:700; font-size:0.86rem;">Store Team</div>
+        <div class="dark-card">
+          <div class="item-title">Store Team</div>
           {#each storeData.staff as m}
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem;">
+            <div class="u-row-between u-gap-8 u-fs-78">
               <span>@{m.pi_username} • {STAFF_ROLE[m.role] || "Team"}</span>
               {#if owns && m.role !== "VENDOR_OWNER"}
                 <button
                   type="button"
-                  class="act-btn"
-                  style="padding:4px 10px; font-size:0.7rem;"
+                  class="act-btn u-fs-70"
+                  style="padding:4px 10px;"
                   onclick={() => { if (confirm(`Remove @${m.pi_username} from this store?`)) postVendor({ action: "remove_staff", vendor_id: activeVendorId, pi_username: m.pi_username }, "Removed from your store."); }}
                 >
                   Remove
@@ -472,76 +471,76 @@
       </div>
     {/if}
   {:else if subTab === "review" && (isAdmin || session.isOwner)}
-    <div style="display:grid; gap:12px;">
-      <div style="font-weight:700; font-size:0.86rem;">New Stores ({adminQueue.pendingVendors.length})</div>
+    <div class="u-grid u-gap-12">
+      <div class="item-title">New Stores ({adminQueue.pendingVendors.length})</div>
       {#each adminQueue.pendingVendors as pv}
-        <div style="padding:10px; border:1px solid #d6cbb5; border-radius:8px; display:grid; gap:4px; font-size:0.74rem;">
-          <b style="font-size:0.84rem;">{pv.shop_name}</b>
+        <div class="u-grid u-gap-4 u-fs-74" style="padding:10px; border:1px solid var(--line-strong); border-radius:8px;">
+          <b class="u-fs-84">{pv.shop_name}</b>
           <div>@{pv.owner_pi_username} • {STORE_TYPE[pv.vendor_type] || "Store"}</div>
           <div>Registration no: {pv.registration_no || "Not given"}</div>
           <div>Contact: {pv.contact || "Not given"}</div>
-          <div style="word-break:break-all;">Wallet: {pv.payout_wallet}</div>
-          <div style="display:flex; gap:6px;">
-            <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => postVendor({ action: "approve_vendor", vendor_id: pv.id, status: "VERIFIED" }, "Store approved!")}>Approve</button>
-            <button class="act-btn" style="padding:5px 10px; font-size:0.72rem; background:#e7dec8; color:#1c1917;" onclick={() => { if (confirm(`Turn down ${pv.shop_name}?`)) postVendor({ action: "approve_vendor", vendor_id: pv.id, status: "REJECTED" }, "Application turned down."); }}>Reject</button>
+          <div class="u-break">Wallet: {pv.payout_wallet}</div>
+          <div class="u-flex u-gap-6">
+            <button class="auth-btn btn-sm" onclick={() => postVendor({ action: "approve_vendor", vendor_id: pv.id, status: "VERIFIED" }, "Store approved!")}>Approve</button>
+            <button class="act-btn btn-sm u-ink" style="background:var(--line);" onclick={() => { if (confirm(`Turn down ${pv.shop_name}?`)) postVendor({ action: "approve_vendor", vendor_id: pv.id, status: "REJECTED" }, "Application turned down."); }}>Reject</button>
           </div>
         </div>
       {/each}
 
-      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">Pieces to Check ({adminQueue.waitingIssuer.length})</div>
+      <div class="item-title u-mt-6">Pieces to Check ({adminQueue.waitingIssuer.length})</div>
       {#each adminQueue.waitingIssuer as it}
-        <div style="padding:10px; border:1px solid #d6cbb5; border-radius:8px; display:grid; gap:6px; font-size:0.74rem;">
-          <div><b style="font-size:0.84rem;">{it.name}</b> • {Number(it.grams)}g • {it.purity}</div>
+        <div class="u-grid u-gap-6 u-fs-74" style="padding:10px; border:1px solid var(--line-strong); border-radius:8px;">
+          <div><b class="u-fs-84">{it.name}</b> • {Number(it.grams)}g • {it.purity}</div>
           <input class="input" placeholder={it.vault_bar_serial || "Bar serial (optional)"} bind:value={serials[it.id]} />
-          <div style="display:flex; gap:6px;">
-            <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => postVendor({ action: "set_stock_state", item_id: it.id, stock_state: "IN_STOCK", vault_bar_serial: serials[it.id] || "" }, "Approved and on sale.")}>Approve</button>
-            <button class="act-btn" style="padding:5px 10px; font-size:0.72rem; background:#e7dec8; color:#1c1917;" onclick={() => postVendor({ action: "set_stock_state", item_id: it.id, stock_state: "DRAFT" }, "Kept off sale.")}>Reject</button>
+          <div class="u-flex u-gap-6">
+            <button class="auth-btn btn-sm" onclick={() => postVendor({ action: "set_stock_state", item_id: it.id, stock_state: "IN_STOCK", vault_bar_serial: serials[it.id] || "" }, "Approved and on sale.")}>Approve</button>
+            <button class="act-btn btn-sm u-ink" style="background:var(--line);" onclick={() => postVendor({ action: "set_stock_state", item_id: it.id, stock_state: "DRAFT" }, "Kept off sale.")}>Reject</button>
           </div>
         </div>
       {/each}
 
-      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">Disputes ({adminQueue.openDisputes.length})</div>
+      <div class="item-title u-mt-6">Disputes ({adminQueue.openDisputes.length})</div>
       {#each adminQueue.openDisputes as od}
-        <div style="padding:10px; border:1px solid rgba(239,68,68,0.4); border-radius:8px; font-size:0.76rem; display:grid; gap:4px;">
+        <div class="u-grid u-gap-4 u-fs-76" style="padding:10px; border:1px solid rgba(239,68,68,0.4); border-radius:8px;">
           <div><b>{od.order_code}</b> • @{od.buyer_pi_username} • {Number(od.gross_pi).toFixed(4)} π</div>
           <div>{od.notes || "No note given."}</div>
           {#if WEB_LINK.test(od.unboxing_video_url || "")}
             <a href={od.unboxing_video_url} target="_blank" rel="noopener noreferrer">Watch video</a>
           {:else if od.unboxing_video_url}
-            <div style="word-break:break-all;">{od.unboxing_video_url}</div>
+            <div class="u-break">{od.unboxing_video_url}</div>
           {/if}
-          <div style="display:flex; gap:6px;">
-            <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => settle(od.id, "RELEASE_VENDOR", `Pay the store for ${od.order_code}?`)}>Pay Store</button>
-            <button class="act-btn" style="padding:5px 10px; font-size:0.72rem; background:#e7dec8; color:#1c1917;" onclick={() => settle(od.id, "REFUND_BUYER", `Refund the buyer for ${od.order_code}?`)}>Refund Buyer</button>
+          <div class="u-flex u-gap-6">
+            <button class="auth-btn btn-sm" onclick={() => settle(od.id, "RELEASE_VENDOR", `Pay the store for ${od.order_code}?`)}>Pay Store</button>
+            <button class="act-btn btn-sm u-ink" style="background:var(--line);" onclick={() => settle(od.id, "REFUND_BUYER", `Refund the buyer for ${od.order_code}?`)}>Refund Buyer</button>
           </div>
         </div>
       {/each}
 
-      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">To Pay ({adminQueue.owed.length})</div>
+      <div class="item-title u-mt-6">To Pay ({adminQueue.owed.length})</div>
       {#each adminQueue.owed as ow}
-        <div style="padding:10px; border:1px solid #d6cbb5; border-radius:8px; font-size:0.74rem; display:grid; gap:4px;">
+        <div class="u-grid u-gap-4 u-fs-74" style="padding:10px; border:1px solid var(--line-strong); border-radius:8px;">
           {#if ow.escrow_status === "REFUNDED"}
             <div><b>Refund @{ow.buyer_pi_username}: {Number(ow.gross_pi).toFixed(4)} π</b></div>
           {:else}
             <div><b>{ow.shop_name}: {Number(ow.vendor_net_pi).toFixed(4)} π</b></div>
-            <div style="word-break:break-all;">{ow.payout_wallet}</div>
+            <div class="u-break">{ow.payout_wallet}</div>
           {/if}
           <div>{ow.order_code} • {ow.item_name}</div>
           <input class="input" placeholder="Payment reference" bind:value={payRefs[ow.id]} />
-          <button class="auth-btn" style="padding:5px 10px; font-size:0.72rem;" onclick={() => postVendor({ action: "record_payout", order_id: ow.id, reference: payRefs[ow.id] || "" }, "Payment recorded.")}>Mark Paid</button>
+          <button class="auth-btn btn-sm" onclick={() => postVendor({ action: "record_payout", order_id: ow.id, reference: payRefs[ow.id] || "" }, "Payment recorded.")}>Mark Paid</button>
         </div>
       {:else}
-        <div style="font-size:0.76rem; opacity:0.75;">No records yet.</div>
+        <div class="u-fs-76" style="opacity:0.75;">No records yet.</div>
       {/each}
 
-      <div style="font-weight:700; font-size:0.86rem; margin-top:6px;">Stores ({adminQueue.stores.length})</div>
+      <div class="item-title u-mt-6">Stores ({adminQueue.stores.length})</div>
       {#each adminQueue.stores as st}
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:0.78rem;">
+        <div class="u-row-between u-gap-8 u-fs-78">
           <span>{st.shop_name} • {STORE_STATE[st.status] || ""}</span>
           <button
             type="button"
-            class="act-btn"
-            style="padding:4px 10px; font-size:0.7rem;"
+            class="act-btn u-fs-70"
+            style="padding:4px 10px;"
             onclick={() => { const pause = st.status === "VERIFIED"; if (confirm(`${pause ? "Pause" : "Reopen"} ${st.shop_name}?`)) postVendor({ action: "approve_vendor", vendor_id: st.id, status: pause ? "SUSPENDED" : "VERIFIED" }, pause ? "Store paused." : "Store reopened."); }}
           >
             {st.status === "VERIFIED" ? "Pause" : "Reopen"}
@@ -556,11 +555,11 @@
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div class="modal-backdrop" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) applyModal = false; }}>
     <div class="modal-sheet">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <div class="panel-head" style="margin-bottom:0;">Open Store</div>
-        <button type="button" class="act-btn" style="background:#e7dec8; color:#44403c;" onclick={() => (applyModal = false)}>Close</button>
+      <div class="u-row-between u-mb-12">
+        <div class="panel-head u-mb-0">Open Store</div>
+        <button type="button" class="act-btn btn-quiet" onclick={() => (applyModal = false)}>Close</button>
       </div>
-      <div style="display:grid; gap:8px;">
+      <div class="u-grid u-gap-8">
         <input class="input" placeholder="Store Name" bind:value={shopName} />
         <SelectSheet title="Business Type" bind:value={vendorType} options={[{ value: "GOLDSMITH_916", label: "Goldsmith / Jeweller" }, { value: "BULLION_999", label: "Bullion Dealer" }, { value: "POPUP_PARTNER", label: "Pop-Up Event Vendor" }]} />
         <input class="input" placeholder="Pi Payout Wallet (G...)" bind:value={payoutWallet} />
@@ -568,17 +567,17 @@
         <input class="input" placeholder="Contact Phone / WhatsApp" bind:value={whatsapp} />
         <input class="input" placeholder="Showroom Address" bind:value={branchAddr} />
         <ShowroomMap pickerMode={true} bind:lat={branchLat} bind:lng={branchLng} height="165px" />
-        <div style="font-size:0.74rem; font-weight:700; color:#064e3b; margin-top:4px;">Store Plans (choose after approval)</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">
+        <div class="u-mt-4 u-fs-74 u-bold u-green">Store Plans (choose after approval)</div>
+        <div class="u-grid-3 u-gap-6">
           {#each SELLER_PLANS as sp}
             <button
               type="button"
               onclick={() => (sellerPlanId = sp.id)}
-              style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? '#d97706' : '#d6cbb5'}; background:{sellerPlanId === sp.id ? '#fef3c7' : '#faf6ee'}; color:#1c1917;"
+              style="padding:8px 6px; border-radius:8px; text-align:center; cursor:pointer; border:1px solid {sellerPlanId === sp.id ? 'var(--amber)' : 'var(--line-strong)'}; background:{sellerPlanId === sp.id ? 'var(--gold-tint)' : 'var(--ivory)'}; color:var(--ink);"
             >
-              <div style="font-weight:700; font-size:0.76rem;">{sp.name}</div>
-              <div style="font-size:0.72rem; color:#064e3b; font-weight:700;">{planPrice(sp)}</div>
-              <div style="font-size:0.65rem; opacity:0.8;">{sp.feePct} fee</div>
+              <div class="u-fs-76 u-bold">{sp.name}</div>
+              <div class="u-fs-72 u-bold u-green">{planPrice(sp)}</div>
+              <div class="u-fs-65" style="opacity:0.8;">{sp.feePct} fee</div>
             </button>
           {/each}
         </div>

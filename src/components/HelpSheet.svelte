@@ -25,20 +25,20 @@
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div class="modal-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) ui.closeHelp(); }}>
     <div class="modal-sheet help-sheet" role="dialog" aria-modal="true" aria-label="Help">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div class="panel-head" style="margin-bottom:0;">Help</div>
-        <button type="button" class="act-btn" style="background:#e7dec8;color:#44403c;" onclick={() => ui.closeHelp()}>Close</button>
+      <div class="u-row-between u-mb-10">
+        <div class="panel-head u-mb-0">Help</div>
+        <button type="button" class="act-btn btn-quiet" onclick={() => ui.closeHelp()}>Close</button>
       </div>
 
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+      <div class="u-flex u-wrap u-gap-6 u-mb-12">
         {#each topics as t (t.id)}
           <button type="button" class="seg-btn {guide.id === t.id ? 'active' : ''}" style="padding:6px 12px;min-height:36px;" aria-pressed={guide.id === t.id} onclick={() => (ui.helpTopic = t.id)}>{t.label}</button>
         {/each}
       </div>
 
       {#key guide.id}
-        <div style="font-weight:700;font-size:0.95rem;color:#064e3b;margin-bottom:6px;">{guide.title}</div>
-        <ol style="margin:0 0 12px;padding-left:1.3rem;font-size:0.82rem;line-height:1.5;">
+        <div class="u-mb-6 u-bold u-green" style="font-size:0.95rem;">{guide.title}</div>
+        <ol class="u-fs-82" style="margin:0 0 12px; padding-left:1.3rem; line-height:1.5;">
           {#each guide.steps as step (step)}
             <li>{step}</li>
           {/each}
@@ -54,7 +54,7 @@
         {/each}
 
         {#if guide.id === "buy" && market.piUsdRate}
-          <p style="font-size:0.76rem;color:#57534e;margin:10px 0 0;">1g is about {gramInPi} today. Gold prices go up and down.</p>
+          <p style="font-size:0.76rem;color:var(--text-soft);margin:10px 0 0;">1g is about {gramInPi} today. Gold prices go up and down.</p>
         {/if}
       {/key}
 
@@ -64,9 +64,9 @@
         <p><a href="/contact.html">Contact us</a> with your order number.</p>
       </details>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 12px;">
-        <span style="font-size:0.76rem;font-weight:600;">Text size</span>
-        <div style="display:flex;gap:6px;">
+      <div class="u-row-between u-gap-8" style="margin:14px 0 12px;">
+        <span class="u-fs-76 u-semibold">Text size</span>
+        <div class="u-flex u-gap-6">
           {#each SIZES as s (s.size)}
             <button type="button" class="seg-btn {ui.textSize === s.size ? 'active' : ''}" style="padding:6px 12px;" aria-label={s.name} aria-pressed={ui.textSize === s.size} onclick={() => ui.setTextSize(s.size)}>{s.label}</button>
           {/each}
@@ -74,13 +74,13 @@
       </div>
       <button type="button" class="act-btn" onclick={replay}>Show Guide</button>
 
-      <div style="display:flex;gap:16px;margin-top:14px;font-size:0.74rem;">
+      <div class="u-flex u-fs-74" style="gap:16px; margin-top:14px;">
         <a href="/contact.html">Contact Us</a>
         <a href="/terms.html">Terms</a>
         <a href="/privacy.html">Privacy</a>
         <a href="/risk.html">Risks</a>
       </div>
-      <div style="margin-top:12px;font-size:0.66rem;color:#78716c;">
+      <div class="u-mt-12 u-fs-66 u-muted">
         Version {__APP_VERSION__} · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>
       </div>
     </div>

@@ -144,14 +144,14 @@
     letter-spacing: 0.01em;
   }
   .toast-star {
-    color: #fde68a;
+    color: var(--gold-soft);
     font-weight: 700;
     margin-right: 6px;
   }
   .toast-ok {
     background: rgba(254, 243, 199, 0.16);
-    border: 1px solid #d97706;
-    color: #fef3c7;
+    border: 1px solid var(--amber);
+    color: var(--gold-tint);
     border-radius: 4px;
     padding: 5px 10px;
     font-size: 0.68rem;

@@ -36,11 +36,11 @@
 <HelpLink topic="buy" />
 <div class="vault-hero">
   {#await import("./GoldBar3D.svelte")}
-    <div style="height:150px;display:flex;align-items:center;justify-content:center;color:#d97706;font-size:0.75rem;letter-spacing:0.08em;">999.9 BULLION VAULT</div>
+    <div class="u-flex u-items-center u-fs-75" style="height:150px; justify-content:center; color:var(--amber); letter-spacing:0.08em;">999.9 BULLION VAULT</div>
   {:then { default: GoldBar3D }}
     <GoldBar3D />
   {/await}
-  <div style="text-align: center;">
+  <div class="u-center">
     <div class="price-eyebrow">999 Gold Savings • 0.01g Unit</div>
     <div class="price-main">
       ${market.unitUsd.toFixed(2)} <span style="font-size: 1rem; -webkit-text-fill-color: #cbd5e1;">USD</span>
@@ -64,13 +64,13 @@
 </div>
 
 <div class="panel">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-    <div class="panel-head" style="margin-bottom: 0;">My Gold Savings Goal</div>
-    <div style="display: flex; gap: 6px;">
+  <div class="u-row-between u-mb-8">
+    <div class="panel-head u-mb-0">My Gold Savings Goal</div>
+    <div class="u-flex u-gap-6">
       {#each [1, 5, 10] as g}
         <button
           class="act-btn"
-          style="background: {trade.goalGrams === g ? '#064e3b' : '#e7dec8'}; color: {trade.goalGrams === g ? '#fef3c7' : '#44403c'};"
+          style="background: {trade.goalGrams === g ? 'var(--green)' : 'var(--line)'}; color: {trade.goalGrams === g ? 'var(--gold-tint)' : 'var(--ink-soft)'};"
           onclick={() => (trade.goalGrams = g)}
         >
           {g}g
@@ -78,22 +78,22 @@
       {/each}
     </div>
   </div>
-  <div style="font-size: 0.78rem; color: #57534e; margin-bottom: 8px;">
-    Accumulated: <strong style="color: #064e3b;">{orderStore.mySavedGrams.toFixed(3)}g</strong> / <strong>{trade.goalGrams.toFixed(2)}g</strong> ({goalPct}%)
+  <div class="u-mb-8 u-fs-78 u-text-soft">
+    Accumulated: <strong class="u-green">{orderStore.mySavedGrams.toFixed(3)}g</strong> / <strong>{trade.goalGrams.toFixed(2)}g</strong> ({goalPct}%)
   </div>
   <div style="width: 100%; height: 10px; background: #efe7d6; border-radius: 999px; overflow: hidden;">
-    <div style="width: {goalPct}%; height: 100%; background: linear-gradient(90deg, #065f46, #d97706); transition: width 0.3s ease;"></div>
+    <div style="width: {goalPct}%; height: 100%; background: linear-gradient(90deg, var(--green-soft), var(--amber)); transition: width 0.3s ease;"></div>
   </div>
 
   {#if orderStore.mySavedGrams >= 1}
-    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #ede4d3;">
-      <div style="font-size: 0.72rem; font-weight: 700; color: #064e3b; margin-bottom: 8px;">
+    <div class="u-mt-12" style="padding-top:10px; border-top:1px solid #ede4d3;">
+      <div class="u-mb-8 u-fs-72 u-bold u-green">
         🎉 {orderStore.mySavedGrams.toFixed(2)}g Matured — Choose Exit Path:
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
+      <div class="u-grid-3 u-gap-6">
         <button type="button" class="act-btn" style="padding: 8px 4px;" onclick={() => ui.go("shop")}>Redeem 1g</button>
-        <button type="button" class="act-btn" style="padding: 8px 4px; background: #fef3c7; color: #92400e;" onclick={() => { trade.tradeSide = "SELL"; tradeModal = true; }}>Sell Back</button>
-        <button type="button" class="act-btn" style="padding: 8px 4px; background: #e7dec8; color: #1c1917;" onclick={() => ui.go("p2p")}>List P2P</button>
+        <button type="button" class="act-btn u-bronze" style="padding:8px 4px; background:var(--gold-tint);" onclick={() => { trade.tradeSide = "SELL"; tradeModal = true; }}>Sell Back</button>
+        <button type="button" class="act-btn u-ink" style="padding:8px 4px; background:var(--line);" onclick={() => ui.go("p2p")}>List P2P</button>
       </div>
     </div>
   {/if}
@@ -103,14 +103,14 @@
   <SavingsPlan />
 {:else}
 <div class="panel">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-    <div class="panel-head" style="margin-bottom: 0;">Gold Savings</div>
+  <div class="u-row-between u-mb-6">
+    <div class="panel-head u-mb-0">Gold Savings</div>
     <span class="tag-verified">ONE PAYMENT</span>
   </div>
-  <div style="font-size: 0.74rem; color: #57534e; margin-bottom: 12px; line-height: 1.4;">
+  <div class="u-mb-12 u-fs-74 u-text-soft" style="line-height:1.4;">
     Add to your 999 gold savings whenever you like.
   </div>
-  <div class="seg-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+  <div class="seg-grid u-gap-8 u-mb-12" style="grid-template-columns:1fr 1fr 1fr;">
     {#each AUTOSAVE_PLANS as plan (plan.serviceId)}
       <button
         type="button"
@@ -118,21 +118,20 @@
         style="padding: 10px 6px;"
         onclick={() => (trade.selectedPlanId = plan.serviceId)}
       >
-        <div style="font-size: 0.86rem; font-weight: 700;">{inPi(plan.cmxMonthly * market.unitUsd)}</div>
-        <div style="font-size: 0.66rem; color: #b45309; margin-top: 2px;">+{plan.gramsMonthly}g ({plan.cmxMonthly} CMX)</div>
+        <div class="item-title">{inPi(plan.cmxMonthly * market.unitUsd)}</div>
+        <div class="u-mt-2 u-fs-66 u-gold">+{plan.gramsMonthly}g ({plan.cmxMonthly} CMX)</div>
       </button>
     {/each}
   </div>
 
-  <div class="quote-strip" style="margin-bottom: 12px;">
+  <div class="quote-strip u-mb-12">
     <span>1g Milestone: <strong>{activePlan.monthsTo1g} saves</strong></span>
     <span>You pay: <strong>{inPi(activePlan.cmxMonthly * market.unitUsd)}</strong></span>
   </div>
 
   <button
     type="button"
-    class="cta-gold"
-    style="background: linear-gradient(135deg, #065f46 0%, #022c22 100%); color: #fef3c7; border: 1px solid #d97706;"
+    class="cta-gold green-card"
     onclick={() => (subModal = true)}
   >
     {trade.activeSubServiceId === activePlan.serviceId ? "✓ Saved" : "Save Now"}
@@ -141,14 +140,14 @@
 {/if}
 
 <div class="panel">
-  <div class="seg-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 14px;">
+  <div class="seg-grid u-cols-2 u-mb-14">
     <button type="button" class="seg-btn {trade.tradeSide === 'BUY' ? 'active' : ''}" onclick={() => (trade.tradeSide = "BUY")}>Buy Gold</button>
     <button type="button" class="seg-btn {trade.tradeSide === 'SELL' ? 'active' : ''}" onclick={() => (trade.tradeSide = "SELL")}>Sell Back (-3%)</button>
   </div>
   <div class="seg-grid">
     {#each [1, 10, 50, 100] as q}
       <button type="button" class="seg-btn {trade.buyQty === q ? 'active' : ''}" onclick={() => (trade.buyQty = q)}>
-        {(q * 0.01).toFixed(2)}g<br /><span style="font-size: 0.66rem; color: #94a3b8;">{q} CMX</span>
+        {(q * 0.01).toFixed(2)}g<br /><span class="u-fs-66" style="color:#94a3b8;">{q} CMX</span>
       </button>
     {/each}
   </div>
@@ -165,14 +164,14 @@
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div class="modal-backdrop" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) tradeModal = false; }}>
     <div class="modal-sheet">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-        <div class="panel-head" style="margin-bottom: 0;">
+      <div class="u-row-between u-mb-14">
+        <div class="panel-head u-mb-0">
           {trade.tradeSide === "BUY" ? "Buy Gold" : "Sell Gold"}
         </div>
-        <button class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (tradeModal = false)}>Close</button>
+        <button class="act-btn btn-quiet" onclick={() => (tradeModal = false)}>Close</button>
       </div>
 
-      <div style="margin-bottom: 10px;">
+      <div class="u-mb-10">
         <label for="buy-store">Store / Shop</label>
         <SelectSheet title="Choose Store" bind:value={shop.selectedAutoSaveVendor} options={[{ value: shop.selectedAutoSaveVendor === "COMEX_VAULT" ? "COMEX_VAULT" : "", label: "COMEX Vault (Direct Reserve)" }, ...shop.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
       </div>
@@ -183,7 +182,7 @@
       {#if trade.tradeSide === "SELL"}
         <label for="payout-note">Pi Wallet / Pioneer Payout (π Only)</label>
         <input id="payout-note" bind:value={trade.payoutNote} placeholder="e.g. @pioneer_username or G... Pi Wallet" />
-        <div style="font-size: 0.72rem; color: #57534e; margin-bottom: 8px; word-break: break-all;">
+        <div class="u-mb-8 u-fs-72 u-break u-text-soft">
           First send {trade.buyQty} CMXGOLD to <strong>{market.escrowAddr}</strong> <CopyButton text={market.escrowAddr} />
           {#if offers.depositNote} with the note <strong>{offers.depositNote}</strong>{/if}
         </div>
@@ -191,8 +190,8 @@
         <input id="sell-ref" bind:value={trade.p2pDepositTx} placeholder="Paste reference" />
       {/if}
 
-      <div style="margin-bottom: 12px;">
-        <button type="button" onclick={() => (showAdv = !showAdv)} style="background: none; border: none; color: #065f46; font-size: 0.72rem; font-weight: 600; cursor: pointer; padding: 0;">
+      <div class="u-mb-12">
+        <button type="button" onclick={() => (showAdv = !showAdv)} class="u-fs-72 u-semibold u-green-soft" style="background:none; border:none; cursor:pointer; padding:0;">
           {showAdv ? "▾ Hide wallet" : "▸ Change wallet"}
         </button>
       </div>
@@ -222,28 +221,27 @@
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div class="modal-backdrop" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) subModal = false; }}>
     <div class="modal-sheet">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <div class="panel-head" style="margin-bottom: 0;">Gold Savings</div>
-        <button type="button" class="act-btn" style="background: #e7dec8; color: #44403c;" onclick={() => (subModal = false)}>Close</button>
+      <div class="u-row-between u-mb-12">
+        <div class="panel-head u-mb-0">Gold Savings</div>
+        <button type="button" class="act-btn btn-quiet" onclick={() => (subModal = false)}>Close</button>
       </div>
-      <div style="margin-bottom: 12px;">
-        <label for="autosave-store" style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">
+      <div class="u-mb-12">
+        <label for="autosave-store" class="u-block u-mb-4 u-fs-70 u-bold u-upper u-text-soft">
           Store / Shop
         </label>
         <SelectSheet title="Choose Store" bind:value={shop.selectedAutoSaveVendor} options={[{ value: shop.selectedAutoSaveVendor === "COMEX_VAULT" ? "COMEX_VAULT" : "", label: "COMEX Vault (Direct Reserve)" }, ...shop.verifiedVendors.map((v) => ({ value: v.slug, label: v.shop_name, sub: v.city || "Verified Vendor" }))]} />
       </div>
-      <div style="margin-bottom: 10px;">
-        <span style="display: block; font-size: 0.7rem; font-weight: 700; color: #57534e; margin-bottom: 4px; text-transform: uppercase;">Show prices in</span>
+      <div class="u-mb-10">
+        <span class="u-block u-mb-4 u-fs-70 u-bold u-upper u-text-soft">Show prices in</span>
         <SelectSheet title="Show prices in" value={market.localCcy} options={currencyOptions(market.localCcy)} onchange={(c) => market.loadVault(c)} />
       </div>
-      <div class="quote-strip" style="margin-bottom: 14px;">
+      <div class="quote-strip u-mb-14">
         <span>You get <strong>{activePlan.gramsMonthly}g</strong></span>
         <span><strong>{inPi(activePlan.cmxMonthly * market.unitUsd)}</strong></span>
       </div>
       <button
         type="button"
-        class="cta-gold"
-        style="background: linear-gradient(135deg, #065f46 0%, #022c22 100%); color: #fef3c7; border: 1px solid #d97706;"
+        class="cta-gold green-card"
         onclick={async () => { await trade.handleSubscribe(activePlan); subModal = false; }}
       >
         {session.pioneer ? "Pay Now" : "Sign In"}

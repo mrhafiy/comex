@@ -3,23 +3,23 @@
   import { activityView, whenText } from "../lib/labels";
 </script>
 
-<div class="list-card" style="margin-bottom:10px;">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+<div class="list-card u-mb-10">
+  <div class="u-row-between u-gap-8">
     <div>
-      <div style="font-weight:700;font-size:0.8rem;color:#1c1917;">Activity Log</div>
-      <div style="font-size:0.7rem;color:#78716c;">See who changed orders, gold and your team.</div>
+      <div class="u-fs-80 u-bold u-ink">Activity Log</div>
+      <div class="u-fs-70 u-muted">See who changed orders, gold and your team.</div>
     </div>
     <button type="button" class="act-btn" disabled={team.activityState === "loading"} onclick={() => team.loadActivity()}>{team.activity ? "Refresh" : "View Log"}</button>
   </div>
 
   {#if team.activityState === "loading"}
-    <div style="font-size:0.74rem;color:#78716c;margin-top:8px;">Loading...</div>
+    <div class="u-mt-8 u-fs-74 u-muted">Loading...</div>
   {:else if team.activityState === "failed"}
-    <div style="font-size:0.74rem;color:#991b1b;margin-top:8px;">Something went wrong. Please try again.</div>
+    <div class="u-mt-8 u-fs-74" style="color:var(--danger);">Something went wrong. Please try again.</div>
   {:else if team.activity && team.activity.length === 0}
-    <div style="font-size:0.74rem;color:#57534e;margin-top:8px;">No records yet</div>
+    <div class="u-mt-8 u-fs-74 u-text-soft">No records yet</div>
   {:else if team.activity}
-    <div style="max-height:340px;overflow-y:auto;margin-top:8px;">
+    <div class="u-mt-8" style="max-height:340px; overflow-y:auto;">
       {#each team.activity as row (row.id)}
         {@render entry(activityView(row), row.created_at)}
       {/each}
@@ -28,14 +28,14 @@
 </div>
 
 {#snippet entry(view: ReturnType<typeof activityView>, at: string)}
-  <div style="border-top:1px solid #e7dec8;padding:7px 0;">
-    <div style="display:flex;justify-content:space-between;gap:8px;">
-      <strong style="font-size:0.76rem;color:{view.warn ? '#991b1b' : '#064e3b'};">{view.title}</strong>
-      <span style="font-size:0.66rem;color:#78716c;white-space:nowrap;">{whenText(at)}</span>
+  <div style="border-top:1px solid var(--line);padding:7px 0;">
+    <div class="u-flex u-between u-gap-8">
+      <strong style="font-size:0.76rem;color:{view.warn ? 'var(--danger)' : 'var(--green)'};">{view.title}</strong>
+      <span class="u-fs-66 u-nowrap u-muted">{whenText(at)}</span>
     </div>
     {#if view.detail}
-      <div style="font-size:0.72rem;color:#44403c;overflow-wrap:anywhere;">{view.detail}</div>
+      <div class="u-fs-72 u-ink-soft" style="overflow-wrap:anywhere;">{view.detail}</div>
     {/if}
-    <div style="font-size:0.66rem;color:#78716c;">{view.by}</div>
+    <div class="u-fs-66 u-muted">{view.by}</div>
   </div>
 {/snippet}

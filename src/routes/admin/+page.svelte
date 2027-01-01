@@ -4,7 +4,7 @@
 
 {#if session.isAdmin}
   {#await import("../../components/AdminTab.svelte")}
-    <div style="padding: 24px 0; text-align: center; color: #78716c; font-size: 0.82rem;">Loading...</div>
+    <div style="padding: 24px 0; text-align: center; color: var(--muted); font-size: 0.82rem;">Loading...</div>
   {:then { default: AdminTab }}
     <AdminTab />
   {:catch}

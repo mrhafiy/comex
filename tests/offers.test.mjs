@@ -2,7 +2,10 @@
 // that payment is found on the blockchain.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { call, sql, sent, resetDb, addDeposit, addPiPayment, chain, wallet } from "./harness.mjs";
+
+const { Horizon } = createRequire(import.meta.url)("./fakes/stellar.js");
 
 beforeEach(resetDb);
 
@@ -92,4 +95,41 @@ test("one buyer cannot tie up several offers", async () => {
   await act("bob", "MARK_PAID");
   assert.equal((await lock("bob", 2)).status, 409);
   assert.equal((await lock("carl", 2)).status, 200);
+});
+
+// What the blockchain says about a wallet, for one test at a time.
+const walletLooksLike = (t, loadAccount) => t.mock.method(Horizon.Server.prototype, "loadAccount", loadAccount);
+const noGoldSlot = async () => ({ balances: [] });
+const fails = (status) => async () => {
+  throw Object.assign(new Error("horizon " + status), { response: { status } });
+};
+
+test("a buyer whose wallet cannot hold gold cannot reserve, so cannot pay", async (t) => {
+  await post();
+  for (const [loadAccount, status] of [[noGoldSlot, 409], [fails(404), 409], [fails(500), 503]]) {
+    const stub = walletLooksLike(t, loadAccount);
+    const res = await lock();
+    assert.equal(res.status, status);
+    assert.equal((await offer()).status, "OPEN");
+    assert.equal((await see("bob")).pay, undefined);
+    stub.mock.restore();
+  }
+  assert.equal((await lock()).status, 200);
+});
+
+test("a payment to a wallet that stopped being ready is kept, and the gold follows", async (t) => {
+  const pay = await reserved();
+  addPiPayment(hash("b"), BOB, ALICE, pay.amount, pay.note);
+  const stub = walletLooksLike(t, noGoldSlot);
+  const res = await act("bob", "CHECK_PAYMENT");
+  assert.equal(res.status, 409);
+  assert.match(res.body.error, /tap Check Payment again/);
+  assert.equal(sent.length, 0);
+  assert.deepEqual(await offer(), { status: "ESCROW_LOCKED", payment_ref: hash("b") });
+  assert.equal((await act("bob", "BACK_OUT")).status, 409);
+  assert.equal((await act("boss", "CANCEL")).status, 409);
+
+  stub.mock.restore();
+  assert.equal((await act("bob", "CHECK_PAYMENT")).status, 200);
+  assert.deepEqual(sent, [{ to: BOB, amount: 19.8 }]);
 });

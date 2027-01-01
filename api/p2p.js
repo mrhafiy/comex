@@ -3,6 +3,7 @@ const { neon } = require("@neondatabase/serverless");
 const { walletHoldsPass } = require("./_holder");
 const { verifyPiUser, cleanText, depositNote } = require("./_auth");
 const { recordAction } = require("./_audit");
+const { canHoldGold } = require("./_sendGold");
 const { claimDeposit, releaseDeposit, holdsGold, findPiPayment } = require("./_deposit");
 const { rules } = require("./_money");
 const { rateLimit } = require("./_guard");
@@ -179,6 +180,10 @@ module.exports = async (req, res) => {
       if (!isWallet(buyerWallet)) return res.status(400).json({ error: "Please add your wallet address first." });
       if (!(await holdsGold(sql, item))) return res.status(400).json({ error: "This offer is no longer available." });
       if (!isPiOffer(item)) return res.status(400).json({ error: "This offer uses bank transfer, which is no longer available." });
+      // The buyer pays the seller directly, so make sure the gold can reach them before they do.
+      const ready = await canHoldGold(buyerWallet);
+      if (ready === null) return res.status(503).json({ error: "We can't check your wallet right now. Please try again." });
+      if (!ready) return res.status(409).json({ error: "Your wallet can't hold gold yet. Set it up in your Vault, under My Details." });
       // One at a time, so nobody can tie up every offer without paying.
       const busy = await sql`SELECT 1 AS ok FROM p2p_listings WHERE LOWER(buyer_username) = ${user} AND status IN ('ESCROW_LOCKED', 'PAID_PENDING_RELEASE')`;
       if (busy.length) return res.status(409).json({ error: "Please finish your other purchase first." });
@@ -199,6 +204,14 @@ module.exports = async (req, res) => {
       if (paymentRef === undefined) return res.status(503).json({ error: CANT_CHECK });
       if (!paymentRef) return res.status(409).json({ error: "We haven't seen the payment yet. Please check the amount and note." });
       await sql`UPDATE p2p_listings SET payment_ref = ${paymentRef} WHERE id = ${id}`;
+      // If the wallet stopped being ready after reserving, say what to do; the payment stays on record.
+      if ((await canHoldGold((item.buyer_wallet || "").trim())) === false) {
+        return res.status(409).json({
+          error: isBuyer
+            ? "We found your payment. Set up your wallet in your Vault, under My Details, then tap Check Payment again."
+            : "The payment arrived, but the buyer's wallet can't hold gold yet."
+        });
+      }
       return payOut(sql, res, item, { from: item.status, dest: (item.buyer_wallet || "").trim(), amount: await buyersShare(), finalStatus: "COMPLETED" });
     }
 

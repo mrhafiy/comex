@@ -151,19 +151,19 @@
   });
 </script>
 
-<div style="display:grid; gap:6px;">
+<div class="u-grid u-gap-6">
   {#if pickerMode}
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-      <button type="button" class="act-btn" style="padding:6px 10px; font-size:0.72rem;" onclick={useMyGps}>
+    <div class="u-row-between u-gap-8">
+      <button type="button" class="act-btn u-fs-72" style="padding:6px 10px;" onclick={useMyGps}>
         Use My GPS Pin
       </button>
-      <span style="font-size:0.7rem; opacity:0.8;">
+      <span class="u-fs-70" style="opacity:0.8;">
         {gpsStatus || (lat != null && lng != null ? `${lat}, ${lng}` : "Tap map or Use GPS")}
       </span>
     </div>
   {/if}
   <div
     bind:this={mapEl}
-    style="width:100%; height:{height}; border-radius:10px; border:1px solid #d6cbb5; overflow:hidden; z-index:1; background:#f5f0e6;"
+    style="width:100%; height:{height}; border-radius:10px; border:1px solid var(--line-strong); overflow:hidden; z-index:1; background:#f5f0e6;"
   ></div>
 </div>

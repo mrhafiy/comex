@@ -70,8 +70,8 @@
 </div>
 
 {#if showQr}
-  <div class="panel" style="text-align:center;">
+  <div class="panel u-center">
     <img src={qrSrc} alt="Your member code" width="156" height="156" />
-    <div style="font-size:0.76rem;color:#57534e;">Show this at the counter.</div>
+    <div class="u-fs-76 u-text-soft">Show this at the counter.</div>
   </div>
 {/if}

@@ -84,55 +84,55 @@ function reset() { stopCam(); step = "IDLE"; scanInput = ""; doneMsg = ""; }
 onDestroy(stopCam);
 </script>
 
-<div class="panel" style="border-color:#d97706;background:#fffdf9;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-    <span class="panel-head" style="margin:0;">Counter QR Scanner</span>
-    {#if step !== "IDLE" || scanning}<button type="button" onclick={reset} style="font-size:0.68rem;padding:3px 8px;border-radius:6px;border:1px solid #d6cbb5;background:#faf6ee;color:#57534e;cursor:pointer;">Reset</button>{/if}
+<div class="panel" style="border-color:var(--amber);background:#fffdf9;">
+  <div class="u-row-between u-mb-8">
+    <span class="panel-head u-m-0">Counter QR Scanner</span>
+    {#if step !== "IDLE" || scanning}<button type="button" onclick={reset} class="u-fs-68 u-text-soft" style="padding:3px 8px; border-radius:6px; border:1px solid var(--line-strong); background:var(--ivory); cursor:pointer;">Reset</button>{/if}
   </div>
   {#if step === "IDLE"}
     {#if scanning}
-      <div style="border-radius:10px;overflow:hidden;background:#022c22;margin-bottom:8px;border:2px solid #d97706;">
-        <video bind:this={videoEl} playsinline muted style="width:100%;max-height:210px;object-fit:cover;display:block;"></video>
+      <div class="u-mb-8" style="border-radius:10px; overflow:hidden; background:var(--green-deep); border:2px solid var(--amber);">
+        <video bind:this={videoEl} playsinline muted class="u-block" style="width:100%; max-height:210px; object-fit:cover;"></video>
         <canvas bind:this={canvasEl} style="display:none;"></canvas>
       </div>
-      <button type="button" class="act-btn" style="width:100%;background:#78716c;margin-bottom:8px;" onclick={stopCam}>Stop Camera</button>
+      <button type="button" class="act-btn btn-grey u-mb-8" style="width:100%;" onclick={stopCam}>Stop Camera</button>
     {:else}
-      <button type="button" class="cta-gold" style="margin-bottom:8px;" onclick={startCam}>Scan QR Code</button>
+      <button type="button" class="cta-gold u-mb-8" onclick={startCam}>Scan QR Code</button>
     {/if}
-    <div style="display:flex;gap:6px;">
-      <input bind:value={scanInput} placeholder="Or paste QR / @username / CMX-..." style="margin:0;font-size:0.78rem;" />
-      <button type="button" class="act-btn" style="flex-shrink:0;" onclick={() => parseRaw(scanInput)}>Load</button>
+    <div class="u-flex u-gap-6">
+      <input bind:value={scanInput} placeholder="Or paste QR / @username / CMX-..." class="u-m-0 u-fs-78" />
+      <button type="button" class="act-btn u-noshrink" onclick={() => parseRaw(scanInput)}>Load</button>
     </div>
   {:else if doneMsg}
-    <div style="text-align:center;padding:12px;border-radius:10px;background:#ecfdf5;border:1px solid #059669;color:#064e3b;">
+    <div class="u-center u-green" style="padding:12px; border-radius:10px; background:var(--green-tint); border:1px solid #059669;">
       <strong>Success</strong>
-      <div style="font-size:0.78rem;margin:4px 0 8px;">{doneMsg}</div>
+      <div class="u-fs-78" style="margin:4px 0 8px;">{doneMsg}</div>
       <button type="button" class="act-btn" style="width:100%;" onclick={reset}>Back</button>
     </div>
   {:else if step === "PIONEER"}
-    <div style="padding:10px;border-radius:10px;background:#faf6ee;border:1px solid #d6cbb5;">
-      <div style="font-size:0.7rem;color:#78716c;">AWARD STAMPS</div>
-      <div style="font-size:0.94rem;font-weight:800;color:#064e3b;margin:2px 0 8px;">@{scannedUser} ({scannedTier})</div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:0.75rem;">Stamps (+{(stampQty * 0.25).toFixed(2)} CMX)</span>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <button type="button" class="act-btn" style="padding:4px 11px;background:#e7dec8;color:#1c1917;" onclick={() => (stampQty = Math.max(1, stampQty - 1))}>-</button>
+    <div class="ivory-card">
+      <div class="u-fs-70 u-muted">AWARD STAMPS</div>
+      <div class="u-heavy u-green" style="font-size:0.94rem; margin:2px 0 8px;">@{scannedUser} ({scannedTier})</div>
+      <div class="u-row-between u-mb-8">
+        <span class="u-fs-75">Stamps (+{(stampQty * 0.25).toFixed(2)} CMX)</span>
+        <div class="u-flex u-items-center u-gap-10">
+          <button type="button" class="act-btn u-ink" style="padding:4px 11px; background:var(--line);" onclick={() => (stampQty = Math.max(1, stampQty - 1))}>-</button>
           <strong>{stampQty}</strong>
           <button type="button" class="act-btn" style="padding:4px 11px;" onclick={() => (stampQty = Math.min(4, stampQty + 1))}>+</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="u-grid-2 u-gap-8">
         <button type="button" class="cta-gold" disabled={busy} onclick={awardStamps}>{busy ? "Saving..." : "Award"}</button>
-        <button type="button" class="act-btn" style="background:#78716c;" onclick={reset}>Cancel</button>
+        <button type="button" class="act-btn btn-grey" onclick={reset}>Cancel</button>
       </div>
     </div>
   {:else if step === "ORDER"}
-    <div style="padding:10px;border-radius:10px;background:#faf6ee;border:1px solid #d6cbb5;">
-      <div style="font-size:0.7rem;color:#78716c;">ORDER PICKUP</div>
-      <div style="font-size:0.94rem;font-weight:800;color:#064e3b;margin:2px 0 8px;">{scannedOrder}{#if scannedUser} (@{scannedUser}){/if}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <div class="ivory-card">
+      <div class="u-fs-70 u-muted">ORDER PICKUP</div>
+      <div class="u-heavy u-green" style="font-size:0.94rem; margin:2px 0 8px;">{scannedOrder}{#if scannedUser} (@{scannedUser}){/if}</div>
+      <div class="u-grid-2 u-gap-8">
         <button type="button" class="cta-gold" disabled={busy} onclick={confirmPickup}>{busy ? "Saving..." : "Confirm Pickup"}</button>
-        <button type="button" class="act-btn" style="background:#78716c;" onclick={reset}>Cancel</button>
+        <button type="button" class="act-btn btn-grey" onclick={reset}>Cancel</button>
       </div>
     </div>
   {/if}

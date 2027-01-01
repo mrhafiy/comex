@@ -4,7 +4,7 @@
   let imgFailed = $state(false);
 </script>
 <div
-  style="width: 66px; height: 66px; border-radius: 12px; flex-shrink: 0; overflow: hidden; border: 1px solid #d97706; background: linear-gradient(145deg, #064e3b 0%, #022c22 100%); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.25);"
+  class="u-flex u-items-center u-noshrink" style="width:66px; height:66px; border-radius:12px; overflow:hidden; border:1px solid var(--amber); background:linear-gradient(145deg, var(--green) 0%, var(--green-deep) 100%); justify-content:center; box-shadow:inset 0 1px 0 rgba(254, 243, 199, 0.25);"
 >
   {#if item.imageUrl && !imgFailed}
     <img

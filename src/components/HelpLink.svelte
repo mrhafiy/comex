@@ -22,7 +22,7 @@
     font: inherit;
     font-size: 0.78rem;
     font-weight: 700;
-    color: #92400e;
+    color: var(--bronze);
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;

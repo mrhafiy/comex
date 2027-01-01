@@ -92,19 +92,19 @@
 </script>
 
 <div class="panel">
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+  <div class="u-flex u-between u-mb-10" style="align-items:flex-start;">
     <div>
-      <div class="panel-head" style="margin-bottom:2px;">999 Fine Gold Trend</div>
-      <div style="font-size:1.12rem;font-weight:800;color:#064e3b;">
+      <div class="panel-head u-mb-2">999 Fine Gold Trend</div>
+      <div class="u-heavy u-green" style="font-size:1.12rem;">
         <span>${activePrice.toFixed(2)}/g {fmtLocal ? fmtLocal(activePrice) : ""}</span>
         <span class="tag-verified" style="margin-left:6px;">+{pctChange}% ({range})</span>
       </div>
     </div>
-    <div style="display:flex;gap:5px;">
+    <div class="u-flex" style="gap:5px;">
       {#each (["7D", "30D", "1Y"] as RangeKey[]) as r}
         <button
           class="act-btn"
-          style="background:{range === r ? '#064e3b' : '#e7dec8'};color:{range === r ? '#fef3c7' : '#44403c'};"
+          style="background:{range === r ? 'var(--green)' : 'var(--line)'};color:{range === r ? 'var(--gold-tint)' : 'var(--ink-soft)'};"
           onclick={() => { range = r; idx = null; }}
         >
           {r}
@@ -115,14 +115,14 @@
 
   <canvas
     bind:this={canvasEl}
-    style="width:100%;height:115px;display:block;touch-action:none;cursor:crosshair;"
+    class="u-block" style="width:100%; height:115px; touch-action:none; cursor:crosshair;"
     onmousemove={onScrub}
     ontouchmove={onScrub}
     onmouseleave={() => (idx = null)}
     ontouchend={() => (idx = null)}
   ></canvas>
 
-  <div style="font-size:0.68rem;color:#78716c;text-align:right;margin-top:4px;">
+  <div class="u-mt-4 u-fs-68 u-muted" style="text-align:right;">
     Slide finger across chart to inspect rate
   </div>
 </div>

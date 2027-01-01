@@ -28,10 +28,10 @@
 <button
   type="button"
   onclick={() => (open = true)}
-  style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 11px;border-radius:9px;border:1px solid #d6cbb5;background:#fffdf9;color:#1c1917;font-size:0.78rem;font-weight:600;text-align:left;cursor:pointer;{style}"
+  style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 11px;border-radius:9px;border:1px solid var(--line-strong);background:#fffdf9;color:var(--ink);font-size:0.78rem;font-weight:600;text-align:left;cursor:pointer;{style}"
 >
-  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{currentLabel}</span>
-  <span style="color:#92400e;font-size:0.7rem;flex-shrink:0;">▾</span>
+  <span class="u-nowrap" style="overflow:hidden; text-overflow:ellipsis;">{currentLabel}</span>
+  <span class="u-noshrink u-fs-70 u-bronze">▾</span>
 </button>
 
 {#if open}
@@ -42,11 +42,11 @@
     onclick={(e) => { if ((e.target as HTMLElement).classList.contains("modal-backdrop")) open = false; }}
   >
     <div class="modal-sheet" style="max-height:78vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <div class="panel-head" style="margin-bottom:0;">{title}</div>
-        <button type="button" class="act-btn" style="background:#e7dec8;color:#44403c;" onclick={() => (open = false)}>Close</button>
+      <div class="u-row-between u-mb-14">
+        <div class="panel-head u-mb-0">{title}</div>
+        <button type="button" class="act-btn btn-quiet" onclick={() => (open = false)}>Close</button>
       </div>
-      <div style="display:grid;gap:8px;">
+      <div class="u-grid u-gap-8">
         {#each options as opt (opt.value)}
           <button
             type="button"
@@ -54,13 +54,13 @@
             style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;border:1px solid {String(opt.value) === String(value) ? "#065f46" : "#d6cbb5"};background:{String(opt.value) === String(value) ? "#ecfdf5" : "#fffdf9"};text-align:left;cursor:pointer;"
           >
             <div>
-              <div style="font-size:0.84rem;font-weight:700;color:#1c1917;">{opt.label}</div>
+              <div class="u-fs-84 u-bold u-ink">{opt.label}</div>
               {#if opt.sub}
-                <div style="font-size:0.72rem;color:#78716c;margin-top:2px;">{opt.sub}</div>
+                <div class="u-mt-2 u-fs-72 u-muted">{opt.sub}</div>
               {/if}
             </div>
             {#if String(opt.value) === String(value)}
-              <span style="color:#065f46;font-weight:800;font-size:0.9rem;">✓</span>
+              <span class="u-heavy u-green-soft" style="font-size:0.9rem;">✓</span>
             {/if}
           </button>
         {/each}

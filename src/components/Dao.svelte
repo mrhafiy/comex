@@ -68,34 +68,34 @@
 </script>
 
 <div class="panel">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-    <div class="panel-head" style="margin:0;">Genesis DAO Governance</div>
-    <span style="font-size:0.66rem;font-weight:700;color:#065f46;background:#ecfdf5;padding:2px 7px;border-radius:6px;">1 CMX = 1 Vote • Pass holders ×2</span>
+  <div class="u-row-between u-mb-6">
+    <div class="panel-head u-m-0">Genesis DAO Governance</div>
+    <span class="u-fs-66 u-bold u-green-soft" style="background:var(--green-tint); padding:2px 7px; border-radius:6px;">1 CMX = 1 Vote • Pass holders ×2</span>
   </div>
-  <div style="font-size:0.72rem;color:#57534e;margin-bottom:8px;">
+  <div class="u-mb-8 u-fs-72 u-text-soft">
     Vote on marketplace perks, Pop-Up Event drops, and new features. Tradeable anytime via P2P.
     {#if isAdmin}
-      <button type="button" onclick={() => (showNew = !showNew)} style="margin-left:6px;background:#065f46;color:#fef3c7;border:none;border-radius:5px;padding:2px 7px;font-size:0.65rem;font-weight:700;cursor:pointer;">{showNew ? "Cancel" : "+ Proposal"}</button>
+      <button type="button" onclick={() => (showNew = !showNew)} class="u-fs-65 u-bold u-gold-tint" style="margin-left:6px; background:var(--green-soft); border:none; border-radius:5px; padding:2px 7px; cursor:pointer;">{showNew ? "Cancel" : "+ Proposal"}</button>
     {/if}
   </div>
 
   {#if showNew}
-    <div class="list-card" style="margin-bottom:8px;background:#faf6ee;">
-      <input bind:value={title} placeholder="Proposal question (e.g. Next Drop Perk?)" style="margin-bottom:6px;font-size:0.76rem;" />
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+    <div class="list-card u-mb-8" style="background:var(--ivory);">
+      <input bind:value={title} placeholder="Proposal question (e.g. Next Drop Perk?)" class="u-mb-6 u-fs-76" />
+      <div class="u-grid-2 u-gap-6 u-mb-6">
         <SelectSheet title="Proposal Category" bind:value={category} style="padding:7px 9px;font-size:0.74rem;" options={[{ value: "PERK", label: "PERK" }, { value: "UTILITY", label: "UTILITY" }, { value: "FEATURE", label: "FEATURE" }]} />
-        <input bind:value={opt1} placeholder="Option 1" style="font-size:0.74rem;" />
+        <input bind:value={opt1} placeholder="Option 1" class="u-fs-74" />
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-        <input bind:value={opt2} placeholder="Option 2" style="font-size:0.74rem;" />
-        <input bind:value={opt3} placeholder="Option 3 (optional)" style="font-size:0.74rem;" />
+      <div class="u-grid-2 u-gap-6 u-mb-6">
+        <input bind:value={opt2} placeholder="Option 2" class="u-fs-74" />
+        <input bind:value={opt3} placeholder="Option 3 (optional)" class="u-fs-74" />
       </div>
       <button type="button" class="cta-gold" disabled={busy} onclick={handleCreate}>Publish DAO Proposal</button>
     </div>
   {/if}
 
   {#if msg}
-    <div style="font-size:0.7rem;color:#065f46;margin-bottom:6px;font-weight:600;">{msg}</div>
+    <div class="u-mb-6 u-fs-70 u-semibold u-green-soft">{msg}</div>
   {/if}
 
   {#each proposals as p (p.id)}
