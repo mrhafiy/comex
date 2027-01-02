@@ -1,4 +1,4 @@
-// The app's copy of the money maths in api/_money.js. tests/parity.test.mjs keeps them in step.
+// The app's copy of the money maths in api/_lib/money.js. tests/parity.test.mjs keeps them in step.
 import rules from "../../shared/rules.json" with { type: "json" };
 import couriers from "../../shared/couriers.json" with { type: "json" };
 

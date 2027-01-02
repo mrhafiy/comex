@@ -3,11 +3,11 @@ const {
   Contract, Keypair, TransactionBuilder, Address,
   scValToNative, rpc
 } = require("@stellar/stellar-sdk");
-const { verifyPiSession, cleanText } = require("./_auth");
-const pi = require("./_pi");
-const { claimPayment, releasePayment } = require("./_ledger");
-const { rateLimit } = require("./_guard");
-const { NET_PASS, IS_TESTNET, RPC_URL, passesOf } = require("./_holder");
+const { verifyPiSession, cleanText } = require("./_lib/auth");
+const pi = require("./_lib/pi");
+const { claimPayment, releasePayment } = require("./_lib/ledger");
+const { rateLimit } = require("./_lib/guard");
+const { NET_PASS, IS_TESTNET, RPC_URL, passesOf } = require("./_lib/holder");
 
 const MAX_SUPPLY_314K = 3140;
 const MINT_PRICE_PI = IS_TESTNET ? 3.14 : 3140;

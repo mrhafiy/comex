@@ -1,12 +1,12 @@
 const { P2P_TRANSITIONS, assertTransition } = require("../shared/state-machines");
 const { neon } = require("@neondatabase/serverless");
-const { walletHoldsPass } = require("./_holder");
-const { verifyPiUser, cleanText, depositNote } = require("./_auth");
-const { recordAction } = require("./_audit");
-const { canHoldGold } = require("./_sendGold");
-const { claimDeposit, releaseDeposit, holdsGold, findPiPayment } = require("./_deposit");
-const { rules } = require("./_money");
-const { rateLimit } = require("./_guard");
+const { walletHoldsPass } = require("./_lib/holder");
+const { verifyPiUser, cleanText, depositNote } = require("./_lib/auth");
+const { recordAction } = require("./_lib/audit");
+const { canHoldGold } = require("./_lib/sendGold");
+const { claimDeposit, releaseDeposit, holdsGold, findPiPayment } = require("./_lib/deposit");
+const { rules } = require("./_lib/money");
+const { rateLimit } = require("./_lib/guard");
 
 // An offer's life: OPEN -> ESCROW_LOCKED -> PAID_PENDING_RELEASE -> RELEASING -> COMPLETED
 // (or RELEASING -> CANCELLED, which returns the gold to the seller). Every step is one UPDATE

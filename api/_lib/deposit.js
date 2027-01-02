@@ -1,7 +1,7 @@
 // Gold that customers send into the COMEX vault. A deposit counts only once it has been checked
 // here and recorded in used_payments, so old or made-up transfer references never move gold.
-const { verifyHorizonDeposit } = require("./_auth");
-const { claimPayment, releasePayment } = require("./_ledger");
+const { verifyHorizonDeposit } = require("./auth");
+const { claimPayment, releasePayment } = require("./ledger");
 
 const PURPOSE = "DEPOSIT";
 

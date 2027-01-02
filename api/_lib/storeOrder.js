@@ -1,9 +1,9 @@
 // Reserving a partner-store piece for a paid order, and the pickup PIN that goes with it.
 const crypto = require("crypto");
-const pi = require("./_pi");
-const { quote } = require("./_checkout");
-const { claimPayment, releasePayment } = require("./_ledger");
-const { expireStorePlans } = require("./_vendorPlan");
+const pi = require("./pi");
+const { quote } = require("./checkout");
+const { claimPayment, releasePayment } = require("./ledger");
+const { expireStorePlans } = require("./vendorPlan");
 
 const UNCONFIRMED = "We couldn't confirm your payment. Please contact the store.";
 

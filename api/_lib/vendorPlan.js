@@ -1,5 +1,5 @@
 // A paid store plan lowers the store's fee until it ends. After that the store is back on the basic fee.
-const plans = require("../shared/plans.json");
+const plans = require("../../shared/plans.json");
 
 // Added on first use, so no database step is needed before deploying (also in db/migrations/010).
 let ready;

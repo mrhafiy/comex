@@ -67,7 +67,7 @@ cargo test --manifest-path contracts/Cargo.toml
   - **`USER`:** Buy, auto-save, sell, P2P trade, redeem, and manage Pioneer profile & settings.
 
 ## Security & Risk Controls
-- **Server-Side Pi Token Auth (`api/_auth.js`):** Verifies `Authorization: Bearer <accessToken>` directly against Pi's `/v2/me` endpoint and links Pioneer `uid` for on-chain A2U payroll.
+- **Server-Side Pi Token Auth (`api/_lib/auth.js`):** Verifies `Authorization: Bearer <accessToken>` directly against Pi's `/v2/me` endpoint and links Pioneer `uid` for on-chain A2U payroll.
 - **PDPA-Grade PII Encryption:** Customer names, phone numbers, and delivery addresses are encrypted at rest via `AES-256-GCM`.
 - **SQL, XSS & Anti-Fraud Hardening:** Parameterized Neon SQL templates, strict input sanitization, SHA-256 salted **6-Digit Handover PIN** escrow release, and dedicated Marketplace & Anti-Fraud disclosures (`/terms.html`, `/risk.html`).
 

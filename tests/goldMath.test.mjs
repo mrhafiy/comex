@@ -8,7 +8,7 @@ test("100 CMX = 1g & solvency S(t)<=100*W", () => {
 });
 
 // The live gold price: two spot feeds, two gold-backed tokens as backup, then a set price.
-const { getGoldUsdPerGram, getPiUsdRate } = createRequire(import.meta.url)("../api/_price.js");
+const { getGoldUsdPerGram, getPiUsdRate } = createRequire(import.meta.url)("../api/_lib/price.js");
 const OUNCE = 31.1034768;
 const perGram = (ounce) => Number((ounce / OUNCE).toFixed(2));
 

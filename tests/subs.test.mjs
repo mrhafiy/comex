@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { resetDb, call, sql, sent, subs, wallet } from "./harness.mjs";
 
 const require = createRequire(import.meta.url);
-const { paidPeriods } = require("../api/_subs.js");
+const { paidPeriods } = require("../api/_lib/subs.js");
 const {
   encodeSubIntentKey,
   parseSubIntentKey,

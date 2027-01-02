@@ -1,6 +1,6 @@
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiUser, cleanText } = require("./_auth");
-const { recordAction } = require("./_audit");
+const { verifyPiUser, cleanText } = require("./_lib/auth");
+const { recordAction } = require("./_lib/audit");
 
 module.exports = async (req, res) => {
   const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;

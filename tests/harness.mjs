@@ -101,7 +101,7 @@ export function addPayment(id, user, amount, metadata) {
   });
 }
 
-const { depositNote } = require("../api/_auth.js");
+const { depositNote } = require("../api/_lib/auth.js");
 
 // A transfer into the vault, carrying the note that belongs to `user`.
 export function addDeposit(hash, from, amount, user) {

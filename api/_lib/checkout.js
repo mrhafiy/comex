@@ -1,9 +1,9 @@
 // What a payment should cost and what it buys, worked out on the server from the payment's details.
-const plans = require("../shared/plans.json");
-const builtIn = require("../shared/catalog.json");
-const money = require("./_money");
-const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
-const { isHolder } = require("./_holder");
+const plans = require("../../shared/plans.json");
+const builtIn = require("../../shared/catalog.json");
+const money = require("./money");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./price");
+const { isHolder } = require("./holder");
 
 // A piece tagged like this is sold to Genesis pass holders only.
 const HOLDERS_ONLY = "GENESIS ONLY";

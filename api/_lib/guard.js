@@ -40,14 +40,4 @@ function rateLimit(req, res, { key = "api", max = 30, windowMs = 60000 } = {}) {
   return true;
 }
 
-function posNum(v, { min = 0.000001, max = 1e9 } = {}) {
-  const n = Number(v);
-  return Number.isFinite(n) && n >= min && n <= max ? n : null;
-}
-
-function safeId(v, maxLen = 80) {
-  if (typeof v !== "string") return "";
-  return v.trim().replace(/[^a-zA-Z0-9_.:-]/g, "").slice(0, maxLen);
-}
-
-module.exports = { rateLimit, posNum, safeId };
+module.exports = { rateLimit };

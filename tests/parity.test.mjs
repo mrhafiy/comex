@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import * as app from "../src/lib/money.ts";
 
-const server = createRequire(import.meta.url)("../api/_money.js");
+const server = createRequire(import.meta.url)("../api/_lib/money.js");
 
 test("app and server charge the same shop price", () => {
   for (const mode of ["REDEEM_CMX", "DIRECT_ORDER"])

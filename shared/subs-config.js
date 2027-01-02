@@ -1,5 +1,5 @@
 // Shared constants, validators, and key codecs for Pi Subscriptions.
-// Reused by api/_subs.js and scripts/check-subscriptions.js so defaults never drift.
+// Reused by api/_lib/subs.js and scripts/check-subscriptions.js so defaults never drift.
 
 const DEFAULT_CONTRACT_ID = "CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV";
 const DEFAULT_RPC_URL = "https://rpc.testnet.minepi.com";

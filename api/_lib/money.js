@@ -1,6 +1,6 @@
 // Money rules used by the server. The app's copy of the same maths is src/lib/money.ts,
 // and tests/parity.test.mjs keeps the two in step. Numbers live in shared/rules.json.
-const rules = require("../shared/rules.json");
+const rules = require("../../shared/rules.json");
 
 const round = (n, dp) => Number(n.toFixed(dp));
 
@@ -35,6 +35,6 @@ function computeTier(grams) {
   return "MEMBER";
 }
 
-const couriers = require("../shared/couriers.json");
+const couriers = require("../../shared/couriers.json");
 
 module.exports = { rules, couriers, round, unitUsd, piFromUsd, holderFee, shopCharge, courierUsd, rebateCmx, computeTier };

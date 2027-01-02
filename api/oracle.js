@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
-const { rateLimit } = require("./_guard");
-const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
+const { rateLimit } = require("./_lib/guard");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./_lib/price");
 
 // The built-in test seed is public, so it is never used on mainnet.
 const SEED_HEX = process.env.ORACLE_ED25519_SEED_HEX ||

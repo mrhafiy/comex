@@ -1,8 +1,8 @@
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiUser, verifyPiSession, cleanText } = require("./_auth");
-const { isHolder } = require("./_holder");
-const { rules } = require("./_money");
-const { rateLimit } = require("./_guard");
+const { verifyPiUser, verifyPiSession, cleanText } = require("./_lib/auth");
+const { isHolder } = require("./_lib/holder");
+const { rules } = require("./_lib/money");
+const { rateLimit } = require("./_lib/guard");
 
 module.exports = async function handler(req, res) {
   if (!rateLimit(req, res, { key: req.method === "GET" ? "dao_read" : "dao_write", max: req.method === "GET" ? 60 : 25, windowMs: 60000 })) return;

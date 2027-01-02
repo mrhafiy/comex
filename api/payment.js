@@ -1,14 +1,14 @@
 const oracleHandler = require("./oracle.js");
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiSession } = require("./_auth");
-const pi = require("./_pi");
-const { quote } = require("./_checkout");
-const { claimPayment } = require("./_ledger");
-const { rules } = require("./_money");
-const { checkDeposit } = require("./_deposit");
-const { rateLimit } = require("./_guard");
-const { sendGold } = require("./_sendGold");
-const subs = require("./_subs");
+const { verifyPiSession } = require("./_lib/auth");
+const pi = require("./_lib/pi");
+const { quote } = require("./_lib/checkout");
+const { claimPayment } = require("./_lib/ledger");
+const { rules } = require("./_lib/money");
+const { checkDeposit } = require("./_lib/deposit");
+const { rateLimit } = require("./_lib/guard");
+const { sendGold } = require("./_lib/sendGold");
+const subs = require("./_lib/subs");
 
 const MAX_1H_DROP_BPS = 1000;   // 10.00% 1h crash circuit breaker
 const MAX_TWAP_DEV_BPS = 300;   // 3.00% Spot vs 15m-TWAP divergence cap

@@ -1,14 +1,14 @@
 const crypto = require("crypto");
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiSession, cleanText, encryptPII, decryptPII } = require("./_auth");
-const { recordAction } = require("./_audit");
-const pi = require("./_pi");
-const { claimPayment } = require("./_ledger");
-const { rules } = require("./_money");
-const { rateLimit } = require("./_guard");
-const { createStoreOrder, reissuePin, hashPin } = require("./_storeOrder");
+const { verifyPiSession, cleanText, encryptPII, decryptPII } = require("./_lib/auth");
+const { recordAction } = require("./_lib/audit");
+const pi = require("./_lib/pi");
+const { claimPayment } = require("./_lib/ledger");
+const { rules } = require("./_lib/money");
+const { rateLimit } = require("./_lib/guard");
+const { createStoreOrder, reissuePin, hashPin } = require("./_lib/storeOrder");
 const plans = require("../shared/plans.json");
-const { setStorePlan, expireStorePlans } = require("./_vendorPlan");
+const { setStorePlan, expireStorePlans } = require("./_lib/vendorPlan");
 
 const VALID_STOCK_STATES = new Set([
   "DRAFT",
@@ -217,7 +217,7 @@ module.exports = async (req, res) => {
           return res.status(409).json({ error: "This payment has already been used." });
         }
         const nextBps = plan.bps;
-        // One payment buys 30 days. Monthly plans that renew are handled in _subs.js.
+        // One payment buys 30 days. Monthly plans that renew are handled in _lib/subs.js.
         await setStorePlan(sql, vendorId, nextBps, Math.floor(Date.now() / 1000) + 30 * 86400);
         await logAudit({ vendorId, actor: session.username, role: member.role, action: "PLAN_UPGRADED_" + planId, target: paymentId, meta: { nextBps } });
         return res.status(200).json({ ok: true, plan_service_id: planId, commission_bps: nextBps });

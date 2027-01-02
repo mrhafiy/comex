@@ -41,7 +41,7 @@ test("customer screens do not print the raw codes", () => {
 
 test("every team action has a plain title in the activity log", () => {
   const api = new URL("../api/", import.meta.url);
-  const source = readdirSync(api).map((f) => readFileSync(new URL(f, api), "utf8")).join("\n");
+  const source = readdirSync(api, { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => readFileSync(new URL(f, api), "utf8")).join("\n");
   const actions = [...source.matchAll(/action: "([A-Z_]+)"( \+)?/g)].map(([, code, more]) => (more ? code + "IN_STOCK" : code));
   assert.ok(actions.length > 15);
   for (const action of actions) {

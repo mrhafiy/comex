@@ -20,11 +20,11 @@
 ## 3. Tech Stack & Project Structure
 
 - **Frontend (`src/`)**: Svelte 5 (Runes) + TypeScript + Vite + Three.js (`GoldBar3D.svelte` procedural metallic ingot & stamped Pi coin) + HTML5 Canvas (`GoldChart.svelte` touch-scrubbing `7D/30D/1Y` trend chart), modular `User.svelte` (Pioneer Card, VIP tier progress, auto-detected `wallet_address`, encrypted KYC/delivery settings), `GenesisWaferCard.svelte` (3,140-edition Genesis 3.14K Wafer Pass), `P2PTab.svelte`, `VaultTab.svelte`, and `AdminTab.svelte` (`Store Desk` with `Orders`, `P2PAdminPanel`, `Catalog`, `CRM`, and `TeamVaultPanel`) in a Royal Emerald (`#064e3b`) & Champagne-Ivory (`#fcfaf6`) luxury boutique UI with `x-vercel-ip-country` FX localization.
-- **Backend API (`api/`)**: Vercel Serverless Functions (`_auth.js`, `oracle.js`, `vault.js`, `catalog.js`, `orders.js`, `p2p.js`, `customers.js`, `perks.js`, `staff.js`, `trustline.js`, `payment.js`) using `@neondatabase/serverless` and `@stellar/stellar-sdk`.
+- **Backend API (`api/`)**: Vercel Serverless Functions, one file per endpoint (`catalog.js`, `customers.js`, `dao.js`, `oracle.js`, `orders.js`, `p2p.js`, `payment.js`, `perks.js`, `staff.js`, `trustline.js`, `vault.js`, `vendors.js`) using `@neondatabase/serverless` and `@stellar/stellar-sdk`. Code they share lives in `api/_lib/`, which Vercel does not turn into endpoints.
 - **Smart Contract (`contracts/src/lib.rs`)**: Rust Soroban RWA contract compiled to `wasm32-unknown-unknown`.
 - **CLI Tooling (`scripts/mint-setup.js`, `scripts/inspect.js`)**: Node.js Horizon setup and audit scripts (`node --env-file=.env`).
 
-## 4. Database Schema (Neon Serverless Postgres — `schema.sql` + `db/migrations/001..007`)
+## 4. Database Schema (Neon Serverless Postgres — `schema.sql` + `db/migrations/`)
 
 - **`vault_bars`**: `id`, `bar_code` (UNIQUE), `serial_number` (UNIQUE), `refinery`, `grams` (`NUMERIC(10,3)`), `tokens_issued` (`NUMERIC(14,2)`), `vault_location`, `created_at`.
 - **`catalog_items`**: `id`, `sku` (UNIQUE), `title`, `purity`, `weight_grams`, `making_fee_usd`, `image_url`, `stock_qty`, `active`, `created_at`.

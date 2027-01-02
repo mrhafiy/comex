@@ -1,9 +1,9 @@
-const { rateLimit } = require("./_guard");
+const { rateLimit } = require("./_lib/guard");
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiUser, cleanText } = require("./_auth");
-const { recordAction } = require("./_audit");
-const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
-const { unitUsd } = require("./_money");
+const { verifyPiUser, cleanText } = require("./_lib/auth");
+const { recordAction } = require("./_lib/audit");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./_lib/price");
+const { unitUsd } = require("./_lib/money");
 
 // Which money each country uses, so prices can be shown in the visitor's own.
 const CCY_COUNTRIES = require("../shared/currencies.json");

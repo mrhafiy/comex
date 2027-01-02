@@ -3,7 +3,7 @@
 // wallet in Pi Browser, so no wallet secret is kept here. We only read the contract, and give
 // gold (or a lower store fee) for periods the contract shows as paid.
 const crypto = require("node:crypto");
-const plans = require("../shared/plans.json");
+const plans = require("../../shared/plans.json");
 const {
   GRACE_SEC,
   DEFAULT_CACHE_TTL_MS,
@@ -22,16 +22,16 @@ const {
   parseSubIntentKey,
   encodeSubAtPurpose,
   parseSubAtPurpose
-} = require("../shared/subs-config");
-const { u64, address, readContract } = require("../shared/subs-rpc");
-const { ORDER_TRANSITIONS, assertTransition } = require("../shared/state-machines");
-const { verifyPiSession } = require("./_auth");
-const { claimPayment, releasePayment } = require("./_ledger");
-const { rules, round, unitUsd, rebateCmx, computeTier } = require("./_money");
-const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
-const { NET_PASS, IS_TESTNET, RPC_URL, isHolder } = require("./_holder");
-const { sendGold } = require("./_sendGold");
-const { setStorePlan } = require("./_vendorPlan");
+} = require("../../shared/subs-config");
+const { u64, address, readContract } = require("../../shared/subs-rpc");
+const { ORDER_TRANSITIONS, assertTransition } = require("../../shared/state-machines");
+const { verifyPiSession } = require("./auth");
+const { claimPayment, releasePayment } = require("./ledger");
+const { rules, round, unitUsd, rebateCmx, computeTier } = require("./money");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./price");
+const { NET_PASS, IS_TESTNET, RPC_URL, isHolder } = require("./holder");
+const { sendGold } = require("./sendGold");
+const { setStorePlan } = require("./vendorPlan");
 
 const BUSY = "Something went wrong. Please try again.";
 const merchant = () => (process.env.PI_SUB_MERCHANT || "").trim();

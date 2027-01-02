@@ -1,15 +1,15 @@
 const { neon } = require("@neondatabase/serverless");
-const { verifyPiSession, cleanText, encryptPII, decryptPII } = require("./_auth");
-const { recordAction } = require("./_audit");
-const pi = require("./_pi");
-const { quote } = require("./_checkout");
-const { claimPayment, releasePayment } = require("./_ledger");
-const { claimDeposit, releaseDeposit } = require("./_deposit");
-const { rules, round, rebateCmx, unitUsd, computeTier } = require("./_money");
-const { getGoldUsdPerGram, getPiUsdRate } = require("./_price");
-const { rateLimit } = require("./_guard");
-const { createStoreOrder } = require("./_storeOrder");
-const { isHolder } = require("./_holder");
+const { verifyPiSession, cleanText, encryptPII, decryptPII } = require("./_lib/auth");
+const { recordAction } = require("./_lib/audit");
+const pi = require("./_lib/pi");
+const { quote } = require("./_lib/checkout");
+const { claimPayment, releasePayment } = require("./_lib/ledger");
+const { claimDeposit, releaseDeposit } = require("./_lib/deposit");
+const { rules, round, rebateCmx, unitUsd, computeTier } = require("./_lib/money");
+const { getGoldUsdPerGram, getPiUsdRate } = require("./_lib/price");
+const { rateLimit } = require("./_lib/guard");
+const { createStoreOrder } = require("./_lib/storeOrder");
+const { isHolder } = require("./_lib/holder");
 
 const DESK = ["OWNER", "MANAGER", "STAFF"];
 // The only ways an order may move. Completed and cancelled orders stay that way.
