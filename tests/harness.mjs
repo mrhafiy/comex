@@ -121,9 +121,7 @@ export function resetDb() {
   if (!/_(test|review)$/.test(name)) throw new Error("Refusing to reset database: " + name);
   db.run("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
   const migrations = path.join(root, "db/migrations");
-  const files = [path.join(root, "schema.sql")].concat(
-    readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort().map((f) => path.join(migrations, f))
-  );
+  const files = readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort().map((f) => path.join(migrations, f));
   db.run(files.map((f) => readFileSync(f, "utf8")).join("\n"));
   sent.length = 0;
   Object.assign(pass, { send: "PENDING", result: "SUCCESS", mints: 0, built: 0, balance: null });

@@ -29,7 +29,7 @@ A production-grade Real-World Asset (RWA) gold savings, fine jewellery redemptio
 ## Tech Stack
 - **Frontend:** Svelte 5 (Runes) + TypeScript + Vite + Three.js (procedural 3D `999.9` bullion ingot & π coin).
 - **Backend API:** Vercel Serverless Functions (`api/*.js`) + `@stellar/stellar-sdk`.
-- **Database:** Neon Serverless Postgres (`schema.sql` & `db/migrations/*.sql`).
+- **Database:** Neon Serverless Postgres (`db/migrations/*.sql`, run in number order).
 - **Smart Contract:** Rust Soroban RWA Vault Contract (`contracts/src/lib.rs`).
 
 ## Environment Variables (Vercel Production Secrets)

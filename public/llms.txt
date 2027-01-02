@@ -24,7 +24,7 @@
 - **Smart Contract (`contracts/src/lib.rs`)**: Rust Soroban RWA contract compiled to `wasm32-unknown-unknown`.
 - **CLI Tooling (`scripts/mint-setup.js`, `scripts/inspect.js`)**: Node.js Horizon setup and audit scripts (`node --env-file=.env`).
 
-## 4. Database Schema (Neon Serverless Postgres — `schema.sql` + `db/migrations/`)
+## 4. Database Schema (Neon Serverless Postgres — `db/migrations/`)
 
 - **`vault_bars`**: `id`, `bar_code` (UNIQUE), `serial_number` (UNIQUE), `refinery`, `grams` (`NUMERIC(10,3)`), `tokens_issued` (`NUMERIC(14,2)`), `vault_location`, `created_at`.
 - **`catalog_items`**: `id`, `sku` (UNIQUE), `title`, `purity`, `weight_grams`, `making_fee_usd`, `image_url`, `stock_qty`, `active`, `created_at`.
