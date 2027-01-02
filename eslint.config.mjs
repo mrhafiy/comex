@@ -19,7 +19,7 @@ export default [
     ignores: ["dist/**", "node_modules/**", "contracts/**", "src/**", "e2e/**", "playwright.config.ts"]
   },
   {
-    files: ["api/**/*.js", "scripts/**/*.js", "shared/**/*.js", "tests/fakes/**/*.js", "mint-setup.js"],
+    files: ["api/**/*.js", "scripts/**/*.js", "shared/**/*.js", "tests/fakes/**/*.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "commonjs",

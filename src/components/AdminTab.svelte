@@ -1,5 +1,4 @@
 <script lang="ts">
-  import HelpLink from "./HelpLink.svelte";
   import { whenText } from "../lib/labels";
   import { onMount } from "svelte";
   import { session } from "../stores/session.svelte";
@@ -96,7 +95,6 @@
 </script>
 
 <QrScanner />
-<HelpLink topic="desk" />
 <div class="panel" style="padding: 14px;">
   <div class="u-row-between u-mb-10">
     <div>
@@ -188,8 +186,8 @@
               <span class="u-fs-70 u-bold u-green">Dispatch & Assay ({o.order_code})</span>
               <button type="button" onclick={() => (activeOrderId = null)} class="u-fs-68 u-bold u-muted" style="background:transparent; border:none; cursor:pointer;">✕ Close</button>
             </div>
-            <input bind:value={serialDraft} placeholder="Vault Bar / Assay Serial (e.g. LBMA-9999-MY01)" class="u-mb-6 u-fs-78" />
-            <input bind:value={trackDraft} placeholder="Courier Tracking # (e.g. DHL / J&T / PosLaju)" class="u-mb-6 u-fs-78" />
+            <input bind:value={serialDraft} placeholder="Bar serial number" class="u-mb-6 u-fs-78" />
+            <input bind:value={trackDraft} placeholder="Courier tracking number" class="u-mb-6 u-fs-78" />
             <input bind:value={noteDraft} placeholder="Dispatch / Counter pickup notes..." class="u-mb-8 u-fs-78" />
             <div class="u-grid-2 u-gap-6">
               <button type="button" class="cta-gold u-m-0 u-fs-74" style="padding:9px 6px;" onclick={async () => {

@@ -11,6 +11,7 @@
   import VaultProofStrip from "../components/VaultProofStrip.svelte";
   import HelpSheet from "../components/HelpSheet.svelte";
   import Welcome from "../components/Welcome.svelte";
+  import IntroCard from "../components/IntroCard.svelte";
   import "../global.css";
 
   let { children } = $props();
@@ -103,6 +104,7 @@
 
   <HelpSheet />
   <Welcome />
+  <IntroCard />
 
   <div class="dock-wrap">
     <nav class="dock" aria-label="Main navigation">

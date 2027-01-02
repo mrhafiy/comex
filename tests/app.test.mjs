@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 test("every screen uses only things that exist and are imported", () => {
-  const screens = ["App.svelte", ...readdirSync(new URL("components/", src)).map((f) => "components/" + f)].filter((f) => f.endsWith(".svelte"));
+  const screens = ["routes/+layout.svelte", ...readdirSync(new URL("components/", src)).map((f) => "components/" + f)].filter((f) => f.endsWith(".svelte"));
   const problems = [];
   for (const screen of screens) {
     const text = readFileSync(new URL(screen, src), "utf8").replace(/<style[\s\S]*?<\/style>/g, "");

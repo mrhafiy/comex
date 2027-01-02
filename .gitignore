@@ -1,9 +1,6 @@
 node_modules/
 dist/
 .vercel/
-.env
-.env.*
-contracts/target/
 *.log
 .DS_Store
 text.md
@@ -21,8 +18,4 @@ comex-*-secured/
 test-results/
 playwright-report/
 
-test-results/
-playwright-report/
-
 .svelte-kit/
-.vercel/

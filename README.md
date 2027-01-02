@@ -9,7 +9,7 @@ A production-grade Real-World Asset (RWA) gold savings, fine jewellery redemptio
 - **Live Preview (Web Endpoint):** https://comex-coral-sigma.vercel.app
 - **Privacy Policy & Terms:** https://comex-coral-sigma.vercel.app/privacy.html | /terms.html
 - **AI Builder Template (llms.txt):** https://comex-coral-sigma.vercel.app/llms.txt
-- **Protocol & Fractional Burn Manual:** [WHITEPAPER.md](./WHITEPAPER.md)
+- **Protocol & Fractional Burn Manual:** [WHITEPAPER.md](./docs/WHITEPAPER.md)
 
 ## Token & Backing Architecture
 - **Asset Peg:** `1.00 CMXGOLD = 0.01g` (10mg) of audited `999.9` fine gold bullion (`100 CMXGOLD = 1.00g`).

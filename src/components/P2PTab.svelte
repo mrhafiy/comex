@@ -1,5 +1,4 @@
 <script lang="ts">
-  import HelpLink from "./HelpLink.svelte";
   import CopyButton from "./CopyButton.svelte";
   import QRCode from "qrcode";
   import { ui } from "../stores/ui.svelte";
@@ -17,7 +16,6 @@
   const isBuyerOf = (item: any) => session.pioneer.toLowerCase() === (item.buyer_username || "").toLowerCase();
 </script>
 
-<HelpLink topic="p2p" />
 <div class="panel" data-tour="p2p-list">
   <div class="panel-head">P2P Market</div>
   <div class="seg-grid u-cols-2 u-mb-14">

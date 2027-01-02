@@ -83,5 +83,5 @@ To eliminate single-key inflation risk, physical reserves follow a two-tier lock
 ---
 
 <p align="center">
-  <img src="public/bofh-footer.svg" alt="BOFH - bə-NEV-uh-lənt ∨ bæs.tərd" width="260" />
+  <img src="../public/bofh-footer.svg" alt="BOFH - bə-NEV-uh-lənt ∨ bæs.tərd" width="260" />
 </p>

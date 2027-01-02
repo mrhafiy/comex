@@ -1,5 +1,4 @@
 <script lang="ts">
-  import HelpLink from "./HelpLink.svelte";
   import { currencyOptions } from "../lib/currencies";
   import CopyButton from "./CopyButton.svelte";
   import SelectSheet from "./SelectSheet.svelte";
@@ -33,7 +32,6 @@
   const inPi = (usd: number) => (market.piUsdRate ? piFromUsd(usd, market.piUsdRate).toFixed(2) + " π" : "… π");
 </script>
 
-<HelpLink topic="buy" />
 <div class="vault-hero">
   {#await import("./GoldBar3D.svelte")}
     <div class="u-flex u-items-center u-fs-75" style="height:150px; justify-content:center; color:var(--amber); letter-spacing:0.08em;">999.9 BULLION VAULT</div>

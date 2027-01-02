@@ -21,7 +21,7 @@ class MarketStore {
   localCcy = $state("USD");
   escrowAddr = $state("GAKTT32OLPS5Y6OG6UEJN6624PMS4J4SP75LLDQS5ASABEER5PQZPLK3");
   newBarCode = $state("BAR003");
-  newSerial = $state("LBMA-9999-MY03");
+  newSerial = $state("");
   newRefinery = $state("PAMP Suisse 999.9");
   newGrams = $state(10);
   buybackUsd = $derived(Number((this.unitUsd * RULES.buybackRate).toFixed(2)));
@@ -91,6 +91,8 @@ class MarketStore {
     if (r.ok) {
       await this.loadVault();
       ui.notify("New gold bar added to vault!");
+    } else {
+      ui.notify(r.data.error || "Something went wrong. Please try again.");
     }
   }
 }

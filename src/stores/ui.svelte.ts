@@ -14,6 +14,8 @@ class UiStore {
   /** Which guide Help shows; null follows the screen being looked at. */
   helpTopic = $state<HelpId | null>(null);
   guideOpen = $state(false);
+  /** The small "how it works" card a new visitor gets until it is closed. */
+  introOpen = $state(false);
   /** Which picture guide is running. */
   tour = $state<TourId>("welcome");
   textSize = $state<TextSize>("normal");
@@ -33,13 +35,12 @@ class UiStore {
     }
     if (typeof window !== "undefined" && window.location.hash !== "#/" + tab) window.location.hash = "#/" + tab;
   }
-  /** Text size, and whether this phone has seen the welcome guide. */
+  /** Text size, and whether this phone is new here. */
   loadPrefs() {
     try {
       const size = localStorage.getItem("cmx_text_size");
       if (size === "small" || size === "large") this.setTextSize(size);
-      // A shared link to an offer or store should open there, not be walked away from.
-      this.guideOpen = !localStorage.getItem("cmx_guide_seen") && ["/", "/buy"].includes(window.location.pathname);
+      this.introOpen = !localStorage.getItem("cmx_guide_seen");
     } catch {}
   }
   setTextSize(size: TextSize) {
@@ -58,6 +59,10 @@ class UiStore {
   }
   closeGuide() {
     this.guideOpen = false;
+    this.closeIntro();
+  }
+  closeIntro() {
+    this.introOpen = false;
     try { localStorage.setItem("cmx_guide_seen", "1"); } catch {}
   }
   notify(msg: string) {

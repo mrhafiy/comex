@@ -1,5 +1,4 @@
 <script lang="ts">
-  import HelpLink from "./HelpLink.svelte";
   import CopyButton from "./CopyButton.svelte";
   import { session } from "../stores/session.svelte";
   import { market } from "../stores/market.svelte";
@@ -59,7 +58,6 @@
   <button type="button" class="seg-btn {shopView === 'vendors' ? 'active' : ''} u-fs-76" style="padding:7px;" data-tour="shop-vendors" onclick={() => (shopView = "vendors")}>Vendors ({shop.verifiedVendors.length})</button>
 </div>
 
-<HelpLink topic={shopView === "vendors" ? "stores" : "shop"} />
 {#if shopView === "vendors"}
   <VendorTab />
 {:else}
@@ -135,7 +133,7 @@
             <div>{item.purity} • <strong>{item.grams.toFixed(2)}g</strong> ({item.cmx} CMX)</div>
             <div>
               <span class="u-bold u-gold">{market.fmtPi(item.cmx * market.unitUsd + item.fee)}</span>
-              <span class="u-muted">≈ ${(item.cmx * market.unitUsd + item.fee).toFixed(2)} {market.fmtLocal(item.cmx * market.unitUsd + item.fee)} (incl. ${item.fee} upah)</span>
+              <span class="u-muted">≈ ${(item.cmx * market.unitUsd + item.fee).toFixed(2)} {market.fmtLocal(item.cmx * market.unitUsd + item.fee)} (incl. ${item.fee} workmanship)</span>
             </div>
           </div>
           <button class="act-btn u-noshrink u-nowrap" style="padding:10px 14px;" data-tour="shop-select" onclick={() => openCheckout(item)}>Select</button>
